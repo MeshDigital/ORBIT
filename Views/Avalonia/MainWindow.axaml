@@ -132,6 +132,30 @@
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
 
+        <!-- Looks like a text box, and opens the real one on top of itself -->
+        <Style Selector="Button.search-launcher">
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="Padding" Value="10,0"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Background" Value="{StaticResource BrushBg2}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource BrushBorder1}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="{StaticResource RadiusMd}"/>
+        </Style>
+        <Style Selector="Button.search-launcher PathIcon">
+            <Setter Property="Width" Value="14"/>
+            <Setter Property="Height" Value="14"/>
+            <Setter Property="Foreground" Value="{StaticResource BrushText2}"/>
+        </Style>
+        <Style Selector="Button.search-launcher TextBlock">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Foreground" Value="{StaticResource BrushText2}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+
         <!-- Transport play/pause: the one solid-accent control in the top bar -->
         <Style Selector="Button.transport-play">
             <Setter Property="Width" Value="30"/>
@@ -221,24 +245,55 @@
                         </Button>
                     </StackPanel>
 
-                    <!-- Connection status dots: Soulseek, Spotify, share health -->
-                    <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
-                        <Button Classes="icon small" Command="{Binding ConnectionViewModel.ShowLoginCommand}"
-                                ToolTip.Tip="{Binding ConnectionViewModel.SoulseekStatusTooltip}">
-                            <Ellipse Classes="status-dot" Fill="{Binding ConnectionViewModel.IsConnected, Converter={StaticResource BoolToColorConverter}}"/>
-                        </Button>
-                        <Border Width="26" Height="26" Background="Transparent" ToolTip.Tip="{Binding ConnectionViewModel.SpotifyStatusTooltip}">
-                            <Ellipse Classes="status-dot" HorizontalAlignment="Center"
-                                     Fill="{Binding ConnectionViewModel.IsSpotifyConnected, Converter={StaticResource BoolToColorConverter}}"/>
-                        </Border>
-                        <Button Classes="icon small" Command="{Binding StatusBar.OpenShareSettingsCommand}"
-                                ToolTip.Tip="{Binding StatusBar.ShareHealthTooltip}">
-                            <Ellipse Classes="status-dot"
-                                     Classes.success="{Binding StatusBar.IsShareHealthy}"
-                                     Classes.warning="{Binding StatusBar.IsShareLow}"
-                                     Classes.error="{Binding StatusBar.IsShareCritical}"/>
-                        </Button>
-                    </StackPanel>
+                    <!-- One status dot for Soulseek, Spotify and sharing, with what the app is doing beside it.
+                         It pulses while something runs. The flyout lists all three. -->
+                    <Button x:Name="ConnectionsButton" Classes="ghost small"
+                            ToolTip.Tip="{Binding Connections.Tooltip}" AutomationProperties.Name="{Binding Connections.AccessibleName}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Ellipse Classes="status-dot" Classes.success="{Binding Connections.IsGood}" Classes.warning="{Binding Connections.IsWarning}"
+                                     Classes.pulse_amber="{Binding IsGlobalActivityActive}"/>
+                            <TextBlock Text="{Binding Connections.Label}" FontSize="{StaticResource TextSizeBodySm}" MaxWidth="200" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                       IsVisible="{Binding !IsMobileMode}"/>
+                        </StackPanel>
+                        <Button.Flyout>
+                            <Flyout Placement="BottomEdgeAlignedLeft">
+                                <StackPanel Width="360" Spacing="12" Margin="4">
+                                    <TextBlock Classes="section" Text="CONNECTIONS"/>
+                                    <Grid ColumnDefinitions="20,*,Auto">
+                                        <Ellipse Classes="status-dot" HorizontalAlignment="Left" Classes.success="{Binding ConnectionViewModel.IsConnected}"/>
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                            <TextBlock Classes="body" Text="Soulseek"/>
+                                            <TextBlock Classes="caption" Text="{Binding Connections.SoulseekText}" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                        <Button Grid.Column="2" Classes="secondary small" Content="Manage" Margin="8,0,0,0" VerticalAlignment="Center"
+                                                Command="{Binding ConnectionViewModel.ShowLoginCommand}" Click="OnConnectionActionClick"/>
+                                    </Grid>
+                                    <Grid ColumnDefinitions="20,*,Auto">
+                                        <Ellipse Classes="status-dot" HorizontalAlignment="Left" Classes.success="{Binding ConnectionViewModel.IsSpotifyConnected}"/>
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                            <TextBlock Classes="body" Text="Spotify"/>
+                                            <TextBlock Classes="caption" Text="{Binding Connections.SpotifyText}" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                        <Button Grid.Column="2" Classes="secondary small" Content="Settings" Margin="8,0,0,0" VerticalAlignment="Center"
+                                                Command="{Binding NavigateSettingsCommand}" Click="OnConnectionActionClick" ToolTip.Tip="Settings, Connection"/>
+                                    </Grid>
+                                    <Grid ColumnDefinitions="20,*,Auto">
+                                        <Ellipse Classes="status-dot" HorizontalAlignment="Left"
+                                                 Classes.success="{Binding StatusBar.IsShareHealthy}"
+                                                 Classes.warning="{Binding StatusBar.IsShareLow}"
+                                                 Classes.error="{Binding StatusBar.IsShareCritical}"/>
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                            <TextBlock Classes="body" Text="Sharing"/>
+                                            <TextBlock Classes="caption" Text="{Binding Connections.SharingText}" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                        <Button Grid.Column="2" Classes="secondary small" Content="Settings" Margin="8,0,0,0" VerticalAlignment="Center"
+                                                Command="{Binding StatusBar.OpenShareSettingsCommand}" Click="OnConnectionActionClick"
+                                                ToolTip.Tip="Settings, Library: the folders you share"/>
+                                    </Grid>
+                                </StackPanel>
+                            </Flyout>
+                        </Button.Flyout>
+                    </Button>
 
                     <!-- Always-visible transport: the full player lives in the sidepanel/bottom
                          drawer, which are often closed, leaving no way to pause from anywhere. -->
@@ -276,7 +331,8 @@
                                 ToolTip.Tip="Fullscreen player">
                             <PathIcon Data="{StaticResource icon_expand}"/>
                         </Button>
-                        <Button Classes="ghost small" Command="{Binding PlayerViewModel.OpenPlayerViewCommand}"
+                        <!-- Gives way to the search box in a very narrow window; a loaded track is named in the player bar. -->
+                        <Button Classes="ghost small" Command="{Binding PlayerViewModel.OpenPlayerViewCommand}" IsVisible="{Binding !IsMobileMode}"
                                 Padding="8,2" MaxWidth="260" HorizontalContentAlignment="Left"
                                 ToolTip.Tip="Open Now Playing">
                             <StackPanel Spacing="0">
@@ -290,17 +346,17 @@
                     </StackPanel>
                 </StackPanel>
 
-                <!-- Center: global status -->
-                <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8"
-                            Margin="16,0">
-                    <Ellipse Classes="status-dot accent pulse_amber"
-                             IsVisible="{Binding IsGlobalActivityActive}"/>
-                    <TextBlock Text="{Binding StatusText}"
-                               FontSize="12"
-                               Foreground="{StaticResource BrushText1}"
-                               TextTrimming="CharacterEllipsis"
-                               VerticalAlignment="Center"/>
-                </StackPanel>
+                <!-- Center: one search for the library, Soulseek and commands. It opens CommandSearchView. -->
+                <Button x:Name="SearchLauncher" Grid.Column="1" Classes="search-launcher" MaxWidth="440" Margin="12,0"
+                        Command="{Binding OpenCommandSearchCommand}"
+                        ToolTip.Tip="Search the library, Soulseek or a command (Ctrl+K)"
+                        AutomationProperties.Name="Search the library, Soulseek or a command">
+                    <Grid ColumnDefinitions="Auto,*,Auto">
+                        <PathIcon Data="{StaticResource icon_search}"/>
+                        <TextBlock Grid.Column="1" Text="Search library, Soulseek, commands" Margin="8,0" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock x:Name="SearchLauncherHint" Grid.Column="2" Classes="mono" Text="Ctrl+K"/>
+                    </Grid>
+                </Button>
 
                 <!-- Right: activity counts + notifications + settings -->
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Spacing="10">
@@ -911,6 +967,9 @@
         <Panel Grid.RowSpan="4" ZIndex="1600" IsVisible="{Binding Setup.Tour.IsOpen, FallbackValue=False}">
             <setupViews:TourOverlay DataContext="{Binding Setup.Tour}"/>
         </Panel>
+
+        <!-- The title bar's search (Ctrl+K) -->
+        <controls:CommandSearchView x:Name="CommandSearchHost" Grid.RowSpan="4" DataContext="{Binding CommandSearch}" ZIndex="1700"/>
 
         <!-- Global keyboard-shortcut cheat-sheet overlay (Ctrl+F1) -->
         <controls:KeyboardOverlayView Grid.RowSpan="4"

@@ -99,6 +99,7 @@ public sealed class BindingRowViewModel : INotifyPropertyChanged
             KeyboardAction.LoadToDeck1       => "Load to Deck A",
             KeyboardAction.LoadToDeck2       => "Load to Deck B",
             KeyboardAction.SearchFocus         => "Focus Search",
+            KeyboardAction.OpenCommandSearch   => "Search Everything",
             KeyboardAction.NavigateHome        => "Go to Home",
             KeyboardAction.NavigateWorkstation => "Go to Workstation",
             KeyboardAction.NavigateLibrary   => "Go to Library",

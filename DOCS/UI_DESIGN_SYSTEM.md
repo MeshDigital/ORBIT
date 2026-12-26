@@ -12,7 +12,7 @@ The contract for every view. If a page needs something not listed here, add a to
 | `Themes/Brushes.axaml` | The shared brushes. They name a colour, never a hex, and follow the theme |
 | `Themes/Icons.axaml` | `icon_*` PathIcon geometries (24x24) |
 | `Themes/Controls.axaml` | The class vocabulary below |
-| `Themes/GlassConsoleStyles.axaml` | Effects: `glass` |
+| `Themes/GlassConsoleStyles.axaml` | Effects: `glass` (floating views only; a test keeps the list) |
 | `Themes/Motion.axaml` | Every animation, and what "Reduce motion" does to it |
 | `src/UI/Tokens/DpiTokens.axaml` | Workstation density tokens (`Ws*`) |
 

@@ -3,6 +3,7 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="clr-namespace:SLSKDONET.ViewModels"
+             xmlns:views="clr-namespace:SLSKDONET.Views.Avalonia"
              xmlns:controls="clr-namespace:SLSKDONET.Views.Avalonia.Controls"
              mc:Ignorable="d" d:DesignWidth="1200" d:DesignHeight="92"
              x:Class="SLSKDONET.Views.Avalonia.PlayerDeck"
@@ -233,9 +234,28 @@
                                     </Flyout>
                                 </Button.Flyout>
                             </Button>
-                            <Button Classes="icon" Classes.active="{Binding IsQueueOpen}"
-                                    Command="{Binding ToggleQueueCommand}" ToolTip.Tip="Queue">
+                            <!-- The queue pops up here, over any page; the side panel's queue is one click further. -->
+                            <Button x:Name="QueueButton" Classes="icon" Classes.active="{Binding IsQueueOpen}" ToolTip.Tip="Queue">
                                 <PathIcon Data="{StaticResource icon_queue}"/>
+                                <Button.Flyout>
+                                    <Flyout Placement="TopEdgeAlignedRight">
+                                        <Grid RowDefinitions="Auto,*" Width="360" MaxHeight="440" Margin="4">
+                                            <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,8">
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock Classes="section" Text="UP NEXT"/>
+                                                    <TextBlock Classes="caption" Text="{Binding UpNextSummary}" IsVisible="{Binding !IsQueueEmpty}"/>
+                                                </StackPanel>
+                                                <Button Grid.Column="1" Classes="ghost small" Content="Clear" Command="{Binding ClearQueueCommand}"
+                                                        IsVisible="{Binding !IsQueueEmpty}" ToolTip.Tip="Remove every track from the queue"/>
+                                                <Button Grid.Column="2" Classes="icon small" Margin="4,0,0,0" Command="{Binding ToggleQueueCommand}"
+                                                        Click="OnQueueSidePanelClick" ToolTip.Tip="Open or close the queue in the side panel">
+                                                    <PathIcon Data="{StaticResource icon_open_external}"/>
+                                                </Button>
+                                            </Grid>
+                                            <views:PlayerQueueList Grid.Row="1"/>
+                                        </Grid>
+                                    </Flyout>
+                                </Button.Flyout>
                             </Button>
                             <Button Classes="icon" Command="{Binding ToggleMuteCommand}" ToolTip.Tip="Mute">
                                 <Panel>

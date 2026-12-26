@@ -76,6 +76,10 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
     public HomeViewModel HomeViewModel { get; }
     public TimelineViewModel TimelineViewModel { get; }
     public StatusBarViewModel StatusBar { get; }
+    /// <summary>The title bar's one status dot: Soulseek, Spotify and sharing together.</summary>
+    public SLSKDONET.ViewModels.Shell.ConnectionSummaryViewModel Connections { get; }
+    /// <summary>The title bar's search (Ctrl+K): library, Soulseek and commands.</summary>
+    public SLSKDONET.ViewModels.Shell.CommandSearchViewModel CommandSearch { get; }
     // Phase 24: Stem Workspace
     
     // Operation Glass Console: Unified Intelligence Center
@@ -190,6 +194,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         HomeViewModel = homeViewModel;
         TimelineViewModel = timelineViewModel;
         StatusBar = new StatusBarViewModel(eventBus, _dependencyHealthService);
+        Connections = new SLSKDONET.ViewModels.Shell.ConnectionSummaryViewModel(ConnectionViewModel, StatusBar);
         
         // Setup Global Shell Fallbacks
         _rightPanelService.SetFallback(PlayerViewModel, "NOW PLAYING", "");
@@ -312,6 +317,10 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         ToggleTopBarCommand = new RelayCommand(() => IsTopCommandBarVisible = !IsTopCommandBarVisible);
         TogglePerformanceOverlayCommand = new RelayCommand(() => IsPerformanceOverlayVisible = !IsPerformanceOverlayVisible);
         SendFeedbackCommand = new AsyncRelayCommand(() => _dialogService.ShowFeedbackDialogAsync());
+
+        OpenCommandSearchCommand = new RelayCommand(OpenCommandSearch);
+        CommandSearch = new SLSKDONET.ViewModels.Shell.CommandSearchViewModel(
+            BuildAppCommands(), _libraryService, ShowLibrarySearch, SearchViewModel.OpenSearch, _logger);
 
 
         // Downloads Page Commands — all Pause/Resume/Retry/Cancel live on DownloadCenterViewModel
@@ -513,6 +522,8 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
 
             // Explicitly dispose injected ViewModels that implement IDisposable
             PlayerViewModel.PropertyChanged -= OnPlayerViewModelPropertyChanged;
+            Connections.Dispose();
+            CommandSearch.Dispose();
             PlayerViewModel?.Dispose();
             LibraryViewModel?.Dispose();
             SearchViewModel?.Dispose();
@@ -560,7 +571,10 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
     public string StatusText
     {
         get => _statusText;
-        set => SetProperty(ref _statusText, value);
+        set
+        {
+            if (SetProperty(ref _statusText, value)) Connections?.SetAppStatus(value);
+        }
     }
 
     // UI State
@@ -1372,6 +1386,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
     public ICommand NavigateLabsCommand { get; }
     public ICommand PlayPauseCommand { get; }
     public ICommand FocusSearchCommand { get; }
+    public ICommand OpenCommandSearchCommand { get; }
 
     /// <summary>Global keyboard-shortcut cheat-sheet overlay (Ctrl+F1 by default).</summary>
     public SLSKDONET.ViewModels.Workstation.KeyboardOverlayViewModel KeyboardOverlay { get; } = new();
@@ -1500,6 +1515,54 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         // Navigate to search page and focus the search box
         NavigateToSearch();
         _eventBus.Publish(new FocusSearchBoxRequestedEvent());
+    }
+
+    private void OpenCommandSearch()
+    {
+        // These lock the window until they are finished.
+        if (Import?.IsOpen == true || Setup?.IsWizardOpen == true || Maintenance?.IsAnyOpen == true) return;
+        CommandSearch.Open();
+    }
+
+    /// <summary>All tracks, narrowed to what was typed. Other filters go, or they would hide what was found.</summary>
+    private void ShowLibrarySearch(string text)
+    {
+        LibraryViewModel.ShowAllTracks();
+        LibraryViewModel.Tracks.ClearFilters();
+        LibraryViewModel.Tracks.SearchText = text;
+        NavigateToLibrary();
+    }
+
+    /// <summary>What the title bar's search can open or do: only commands that already have a button.</summary>
+    private IReadOnlyList<SLSKDONET.ViewModels.Shell.AppCommand> BuildAppCommands()
+    {
+        var player = PlayerViewModel;
+        return new SLSKDONET.ViewModels.Shell.AppCommand[]
+        {
+            new("Home", "dashboard genres start", NavigateHomeCommand),
+            new("Library", "tracks playlists music", NavigateLibraryCommand),
+            new("Cue Forge", "cues beatgrid grid loops", NavigateCueForgeCommand),
+            new("Search Soulseek", "find get music", NavigateSearchCommand),
+            new("Import a playlist", "spotify csv link", NavigateImportCommand),
+            new("Downloads", "queue inbox projects", NavigateProjectsCommand),
+            new("Intake", "new files folder", NavigateIntakeCommand),
+            new("Auto-Mix", "transitions flow", NavigateFlowBuilderCommand),
+            new("Users", "chat people contacts uploads", NavigateUsersCommand),
+            new("Analysis", "scan bpm key", NavigateAnalysisCommand),
+            new("Settings", "preferences options", NavigateSettingsCommand),
+            new("Backup", "vault restore", NavigateVaultCommand),
+            new("Sets", "labs", NavigateSetsCommand, () => IsCreativeVisible),
+            new("Edit Lab", "labs stems", NavigateEditLabCommand, () => IsCreativeVisible),
+            new("Now Playing", "player", NavigatePlayerCommand),
+            new("Play or pause", "stop resume", PlayPauseCommand),
+            new("Next track", "skip", player.NextTrackCommand),
+            new("Previous track", "back", player.PreviousTrackCommand),
+            new("Show the queue", "up next", player.ToggleQueueCommand),
+            new("Full-screen player", "visualizer expand", player.ToggleExpandedPlayerCommand),
+            new("Mini player", "small", player.ToggleMiniPlayerCommand),
+            new("Theater mode", "zen fullscreen", ToggleZenModeCommand),
+            new("Send feedback", "bug report", SendFeedbackCommand),
+        };
     }
 
     private void ToggleZenMode()

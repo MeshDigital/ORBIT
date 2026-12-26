@@ -13,6 +13,8 @@ public partial class PlayerDeck : UserControl
         InitializeComponent();
     }
 
+    private void OnQueueSidePanelClick(object? sender, global::Avalonia.Interactivity.RoutedEventArgs e) => QueueButton.Flyout?.Hide();
+
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);

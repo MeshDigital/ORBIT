@@ -695,6 +695,17 @@ public partial class SearchViewModel : ReactiveObject, IDisposable
             UnifiedSearchCommand.Execute(null);
     }
 
+    /// <summary>Opens Search and runs <paramref name="query"/>. Offline it only fills it in; a link to import needs no Soulseek.</summary>
+    public void OpenSearch(string query)
+    {
+        if (string.IsNullOrWhiteSpace(query)) return;
+        IsNetworkScope = true;
+        SearchQuery = query.Trim();
+        _navigationService?.NavigateTo("Search");
+        if ((_soulseek?.IsLoggedIn == true || _importProviders.Any(p => p.CanHandle(SearchQuery))) && UnifiedSearchCommand.CanExecute(null))
+            UnifiedSearchCommand.Execute(null);
+    }
+
     private async Task ExecuteUnifiedSearchAsync()
     {
         if (string.IsNullOrWhiteSpace(SearchQuery)) return;

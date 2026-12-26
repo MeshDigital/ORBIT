@@ -69,6 +69,7 @@ public class KeyboardProfile
 
             // Search focus
             Bind(Key.F, KeyModifiers.Control, 0, KeyboardAction.SearchFocus),
+            Bind(Key.K, KeyModifiers.Control, 0, KeyboardAction.OpenCommandSearch),
 
             // Global navigation
             Bind(Key.D1, KeyModifiers.Control, 0, KeyboardAction.NavigateHome),
@@ -93,7 +94,7 @@ public class KeyboardProfile
         return new KeyboardProfile
         {
             Name = "Orbit Default",
-            Version = "2.1",
+            Version = "2.2",
             Description = "Default ORBIT shortcuts: Space=Play/Pause, Left/Right=Seek 10s, Ctrl+F=Focus Search, Ctrl+1–5=Navigation, Alt+Left/Right=Back/Forward, Ctrl+F1=Shortcuts.",
             Bindings = bindings
         };
@@ -107,12 +108,14 @@ public class KeyboardProfile
     public static bool MigrateLegacyDefaults(KeyboardProfile profile)
     {
         bool isV1 = string.Equals(profile.Version, "1.0", StringComparison.OrdinalIgnoreCase);
-        if (!isV1 && !string.Equals(profile.Version, "2.0", StringComparison.OrdinalIgnoreCase))
+        bool isV20 = string.Equals(profile.Version, "2.0", StringComparison.OrdinalIgnoreCase);
+        if (!isV1 && !isV20 && !string.Equals(profile.Version, "2.1", StringComparison.OrdinalIgnoreCase))
             return false;
 
-        // A 2.0 profile already had the rest: a shortcut missing there was removed on purpose.
+        // A 2.x profile already had the rest: a shortcut missing there was removed on purpose.
         var defaults = CreateOrbitDefaultPreset().Bindings
-            .FindAll(b => isV1 || b.Action == KeyboardAction.ToggleMiniPlayer);
+            .FindAll(b => isV1 || b.Action == KeyboardAction.OpenCommandSearch
+                || (isV20 && b.Action == KeyboardAction.ToggleMiniPlayer));
         foreach (var def in defaults)
         {
             bool hasAction = profile.Bindings.Exists(b => b.Action == def.Action);
@@ -131,7 +134,7 @@ public class KeyboardProfile
             });
         }
 
-        profile.Version = "2.1";
+        profile.Version = "2.2";
         return true;
     }
 

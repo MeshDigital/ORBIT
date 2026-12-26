@@ -7,14 +7,14 @@ using Xunit;
 
 namespace SLSKDONET.HeadlessTests;
 
-/// <summary>Home's genre galaxy fills the space beside Discover, on screen without scrolling; a narrow window puts it below.</summary>
+/// <summary>Home's genre galaxy has the whole width for its planets' orbits, on screen without scrolling.</summary>
 [Collection("HeadlessMainWindow")]
 public sealed class HomeLayoutHeadlessTests
 {
     [Theory]
     [InlineData(1440, true)]
     [InlineData(900, false)]
-    public void GenreGalaxy_SitsBesideDiscover_OrBelowItWhenNarrow(double width, bool beside) => HeadlessUiHost.Run(s =>
+    public void GenreGalaxy_IsWidescreen_AndOnScreen(double width, bool actionsBeside) => HeadlessUiHost.Run(s =>
     {
         s.Reset();
         var (w, h) = (s.Window.Width, s.Window.Height);
@@ -29,9 +29,12 @@ public sealed class HomeLayoutHeadlessTests
                 var c = page.FindControl<Control>(name)!;
                 return new Rect(c.TranslatePoint(default, page)!.Value, c.Bounds.Size);
             }
-            var (discover, galaxy) = (In("DiscoverPanel"), In("GenreCard"));
-            Assert.False(discover.Intersects(galaxy), $"{discover} {galaxy}");
-            Assert.Equal(beside, galaxy.X >= discover.Right);
+            var (discover, actions, galaxy) = (In("DiscoverPanel"), In("SuggestedCard"), In("GenreCard"));
+            Assert.Equal(In("DiscoverRow").Width, galaxy.Width, 1.0);
+            Assert.True(galaxy.Width > galaxy.Height * 2.5, $"{galaxy}");
+            Assert.True(galaxy.Y >= discover.Bottom, $"{galaxy} under {discover}");
+            Assert.False(discover.Intersects(actions) || galaxy.Intersects(actions), $"{discover} {galaxy} {actions}");
+            Assert.Equal(actionsBeside, actions.X >= discover.Right);
             Assert.True(galaxy.Bottom <= page.Bounds.Height && galaxy.Right <= page.Bounds.Width, $"{galaxy} in {page.Bounds.Size}");
         }
         finally

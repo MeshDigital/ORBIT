@@ -63,6 +63,10 @@ namespace SLSKDONET.Views.Avalonia
             }
         }
 
+        /// <summary>The page or dialog a connection button opens should not stay behind its flyout.</summary>
+        private void OnConnectionActionClick(object? sender, global::Avalonia.Interactivity.RoutedEventArgs e) =>
+            ConnectionsButton.Flyout?.Hide();
+
         private void ReportUserActivity()
         {
             var now = DateTime.UtcNow;
@@ -80,6 +84,12 @@ namespace SLSKDONET.Views.Avalonia
             InitializeComponent();
             ApplyGlass(true); // until the view model arrives with the saved setting
             MergedTitleBar.Extend(this, true);
+            SearchLauncher.SizeChanged += (_, e) =>
+            {
+                SearchLauncherHint.IsVisible = e.NewSize.Width >= 280; // the words come before the shortcut
+                // No room at all (very narrow, with a job running): no sliver of a box. Ctrl+K still opens the search.
+                SearchLauncher.Opacity = e.NewSize.Width < 32 ? 0 : 1;
+            };
 #if DEBUG
             // Not F12: that is ORBIT's perf-overlay shortcut (DevTools on F12 opened both at once).
             this.AttachDevTools(new global::Avalonia.Input.KeyGesture(global::Avalonia.Input.Key.F12, global::Avalonia.Input.KeyModifiers.Control | global::Avalonia.Input.KeyModifiers.Shift));

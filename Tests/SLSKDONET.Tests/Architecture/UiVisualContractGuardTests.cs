@@ -4,6 +4,8 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
+using System.Xml;
+using System.Xml.Linq;
 using Xunit;
 
 namespace SLSKDONET.Tests.Architecture;
@@ -55,6 +57,49 @@ public class UiVisualContractGuardTests
         foreach (var (a, b) in new[] { (0, 1), (1, 2), (2, 3), (3, 4), (4, 5) })
             Assert.True(Contrast(colors[$"ColorBase{a}"], colors[$"ColorBase{b}"]) >= 1.08, $"ColorBase{a} and ColorBase{b} look the same");
     }
+
+    /// <summary>Views that float over other content. Glass anywhere else puts text on whatever is behind it.</summary>
+    private static readonly HashSet<string> FloatingViews = new(StringComparer.Ordinal)
+    {
+        "ExpandedPlayerView.axaml", "MiniPlayerWindow.axaml", "PlayerDeck.axaml",
+    };
+
+    private static readonly Regex GlassUse = new(
+        @"BrushGlass\w*|GlassBackgroundBrush|ColorGlass\w*|\bClasses(?:\.glass)?\s*=\s*""(?:[^""{]*\s)?glass(?:\s[^""]*)?""|\bClasses\.glass\b", RegexOptions.Compiled);
+
+    /// <summary>Lists, cards, panels and pages are solid; only what floats may be see-through.</summary>
+    [Fact]
+    public void Glass_IsOnlyOnFloatingSurfaces()
+    {
+        var offenders = new List<string>();
+        foreach (var file in Directory.EnumerateFiles(Path.Combine(RepoGuard.Root, "Views"), "*.axaml", SearchOption.AllDirectories))
+        {
+            if (FloatingViews.Contains(Path.GetFileName(file))) continue;
+            var lines = File.ReadAllLines(file);
+            for (var i = 0; i < lines.Length; i++)
+                if (GlassUse.IsMatch(lines[i])) offenders.Add($"{Path.GetFileName(file)}:{i + 1}: {lines[i].Trim()}");
+        }
+        Assert.True(offenders.Count == 0, "Glass belongs on floating surfaces only (UI_DESIGN_SYSTEM.md):\n" + string.Join("\n", offenders));
+    }
+
+    /// <summary>Glass on glass turns to mud: a glass control may not sit inside a glass panel.</summary>
+    [Fact]
+    public void Glass_IsNeverOnGlass()
+    {
+        var offenders = new List<string>();
+        foreach (var file in Directory.EnumerateFiles(Path.Combine(RepoGuard.Root, "Views"), "*.axaml", SearchOption.AllDirectories))
+        {
+            foreach (var panel in XDocument.Load(file, LoadOptions.SetLineInfo).Descendants().Where(IsGlassPanel))
+                offenders.AddRange(panel.Descendants().Where(IsGlassPanel)
+                    .Select(inner => $"{Path.GetFileName(file)}:{((IXmlLineInfo)inner).LineNumber}"));
+        }
+        Assert.True(offenders.Count == 0, "A glass panel sits inside a glass panel: " + string.Join(", ", offenders));
+    }
+
+    private static bool IsGlassPanel(XElement e) =>
+        e.Name.LocalName == "Border"
+        && ((e.Attribute("Classes")?.Value.Split(' ').Contains("glass") ?? false)
+            || (e.Attribute("Background")?.Value.Contains("Glass", StringComparison.Ordinal) ?? false));
 
     /// <summary>Status colours are used as text, on every surface that carries running text.</summary>
     [Theory]

@@ -105,7 +105,9 @@ public enum KeyboardAction
     TogglePerformanceOverlay,
     SendFeedback,
     /// <summary>Swap the main window for the mini player and back (default: Ctrl+M).</summary>
-    ToggleMiniPlayer
+    ToggleMiniPlayer,
+    /// <summary>The title bar's search: library, Soulseek and commands (default: Ctrl+K).</summary>
+    OpenCommandSearch
 }
 
 /// <summary>
@@ -136,6 +138,7 @@ public static class KeyboardActionInfo
         KeyboardAction.SeekBackward,
         KeyboardAction.SeekForward,
         KeyboardAction.SearchFocus,
+        KeyboardAction.OpenCommandSearch,
         KeyboardAction.NavigateHome,
         KeyboardAction.NavigateSearch,
         KeyboardAction.NavigateLibrary,
@@ -244,6 +247,7 @@ public static class KeyboardActionInfo
         Add(ActionCategory.Global, new[]
         {
             KeyboardAction.SearchFocus,
+            KeyboardAction.OpenCommandSearch,
             KeyboardAction.NavigateHome,
             KeyboardAction.NavigateSearch,
             KeyboardAction.NavigateLibrary,

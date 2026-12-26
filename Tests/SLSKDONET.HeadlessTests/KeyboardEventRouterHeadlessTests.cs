@@ -606,6 +606,7 @@ public sealed class KeyboardEventRouterHeadlessTests
                 KeyboardAction.SeekBackward,
                 KeyboardAction.SeekForward,
                 KeyboardAction.SearchFocus,
+                KeyboardAction.OpenCommandSearch,
                 KeyboardAction.NavigateHome,
                 KeyboardAction.NavigateSearch,
                 KeyboardAction.NavigateLibrary,

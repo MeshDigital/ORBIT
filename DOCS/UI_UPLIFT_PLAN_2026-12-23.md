@@ -188,7 +188,7 @@ or with no track, the top transport is back. The deck has its own window row, so
 - Title and artwork change at the last bass swap or cut, otherwise where the incoming track gets louder. Like is off from
   then until the engine reports the new track, because it would still act on the outgoing one.
 - Section 4b: pitch and crossfade length sit with the EQ, the rest of the side panel's items in "More". The queue button
-  still opens the side panel's queue; the queue flyout is not built. Narrower than 1080 px, the volume slider moves in with the EQ.
+  opens the queue in a pop-up with the same rows as the side panel, which is one click further. Narrower than 1080 px, the volume slider moves in with the EQ.
 - Checked in the real app with real playback (a 4-bar "Relaxed" mix): countdown, blend, title change, next track, seeking,
   "Edit transition", switching the setting live. About 35% of one core, like the old bar; 48% with the timeline open.
 - Also with real playback: a 32-bar crossfade in Overlap and a 32-bar Drop Handover in Lanes. The countdown, the bass swap
@@ -213,13 +213,14 @@ The Avalonia 11.3 update (#796) should land before U2 or after U4, not between t
   brings the normal title bar back.
 - Seen in the real app: window buttons, maximise, double-click, F11, Zen, the full-screen player and a 550 px window.
   Windows is told where the maximise button is, which is what opens snap layouts; the pop-up itself was not seen.
-- Not built: the single search box in the title bar.
+- The title bar's search (Ctrl+K) opens pages and actions, and searches the library or Soulseek. Built 2026-12-26.
+- One status dot replaces the three. It says the state in words too, and its flyout lists Soulseek, Spotify and sharing.
 
 ## 7. Guard against drift
 
 - Update `DOCS/UI_DESIGN_SYSTEM.md` in the same PR as each step (layers, the 12 px floating radius, art-tint rule).
 - `UiActionParityGuardTests` is in place from the start.
-- New tests: `glass` only on floating surfaces, no un-classed `TabControl`, text contrast.
+- Tests (`UiVisualContractGuardTests`): `glass` only on floating surfaces, no un-classed `TabControl`, text contrast.
 - Photograph every page before and after with `Tests/UiSnapshot`, and check Mica and focus by hand in the real app.
 
 ## 8. Decisions for the owner
@@ -287,7 +288,8 @@ Measured at 1440 x 900.
 
 - **Tabbed pages** (Get music, Settings, Backup) no longer repeat their name under the tab. Search and its results start
   54 px higher; recent searches and "..." moved into the search row.
-- **Home:** music first (Discover), then what needs you and what is running, then the library figures, then the galaxy.
+- **Home:** music first (Discover), then what needs you and what is running, then the library figures.
+  The genre galaxy has the full width right under Discover: its planets need the room for their orbits.
 - **Import:** two columns (Spotify and files, tracklist and YouTube); one column when the page is under 900 px.
 - **Settings:** the seven categories are a list down the left (`tabs-side`); back on top under 800 px.
 - **Analysis:** coverage sits right under the figures, so all eight engines show at 1100 x 900 (#871). Refresh and Force

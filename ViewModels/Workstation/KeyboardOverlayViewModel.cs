@@ -143,6 +143,7 @@ public sealed class KeyboardOverlayViewModel : INotifyPropertyChanged
         KeyboardAction.SlipMode         => "Slip Mode",
         KeyboardAction.SlipReverse      => "Slip Reverse",
         KeyboardAction.SearchFocus         => "Focus Search",
+        KeyboardAction.OpenCommandSearch   => "Search Everything",
         KeyboardAction.NavigateHome        => "Go to Home",
         KeyboardAction.NavigateSearch      => "Go to Search",
         KeyboardAction.NavigateLibrary     => "Go to Library",

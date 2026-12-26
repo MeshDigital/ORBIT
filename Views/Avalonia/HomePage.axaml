@@ -90,9 +90,9 @@
 
         <ScrollViewer Grid.Row="1">
             <StackPanel Spacing="16">
-                <!-- Music first: playlists to go on with, what just came in, and your genres -->
-                <!-- The columns line up with the three cards below; a narrow page puts the galaxy underneath. -->
-                <Grid x:Name="DiscoverRow" ColumnDefinitions="*,16,*,16,*" RowDefinitions="Auto,Auto">
+                <!-- Music first: playlists to go on with, what just came in, and what needs you.
+                     The columns line up with the cards below; a narrow page puts the actions under the galaxy. -->
+                <Grid x:Name="DiscoverRow" ColumnDefinitions="*,16,*,16,*" RowDefinitions="Auto,Auto,Auto">
                 <StackPanel Spacing="12" x:Name="DiscoverPanel" Grid.ColumnSpan="3">
                     <Grid ColumnDefinitions="Auto,*">
                         <TextBlock Grid.Column="0" Classes="h2" Text="Discover" VerticalAlignment="Center"/>
@@ -183,7 +183,35 @@
                         <TextBlock Classes="caption" Text="No completed downloads yet." HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding ShowRecentDownloadsEmptyState}"/>
                     </Grid>
                 </StackPanel>
-                    <Border views:DarkScope.IsOn="True" x:Name="GenreCard" Grid.Column="4" Classes="card" MinHeight="196" ClipToBounds="True">
+                    <Border x:Name="SuggestedCard" Grid.Column="4" Classes="card">
+                        <Grid RowDefinitions="Auto,*" IsVisible="{Binding !IsLoadingDashboard}">
+                            <TextBlock Grid.Row="0" Classes="section" Text="SUGGESTED ACTIONS"/>
+                            <TextBlock Grid.Row="1" Classes="caption" Text="Nothing needs attention right now." Margin="0,8,0,0"
+                                       IsVisible="{Binding !ActiveMissions.Count}"/>
+                            <!-- A long list scrolls here, so it never pushes the galaxy off the screen. -->
+                            <ScrollViewer Grid.Row="1" MaxHeight="152" Margin="0,8,0,0" VerticalScrollBarVisibility="Auto">
+                                <ItemsControl ItemsSource="{Binding ActiveMissions}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="Models:MissionOperation">
+                                            <Grid ColumnDefinitions="*,Auto" MinHeight="32" Margin="0,0,0,4">
+                                                <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+                                                    <TextBlock Classes="body" Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+                                                    <ProgressBar Classes="meter" Value="{Binding Progress}" Maximum="1.0" Margin="0,0,12,0" IsVisible="{Binding IsRunning}"/>
+                                                    <TextBlock Classes="caption" Text="{Binding StatusText}" IsVisible="{Binding IsRunning}"/>
+                                                </StackPanel>
+                                                <Button Grid.Column="1" Classes="secondary small" Content="Start"
+                                                        Command="{ReflectionBinding $parent[UserControl].DataContext.RunMissionCommand}"
+                                                        CommandParameter="{Binding}" IsVisible="{Binding !IsRunning}"/>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </Grid>
+                    </Border>
+
+                    <!-- The planets need the whole width for their orbits, so the galaxy always has a row of its own. -->
+                    <Border views:DarkScope.IsOn="True" x:Name="GenreCard" Grid.Row="1" Grid.ColumnSpan="5" Margin="0,16,0,0" Classes="card" Height="240" ClipToBounds="True">
                         <Grid>
                             <controls:GenreGalaxyCanvas Genres="{Binding TopGenres}"
                                                         SelectGenreCommand="{Binding SelectGenreCommand}"
@@ -206,33 +234,9 @@
                     </Border>
                 </Grid>
 
-                <!-- Now: what needs you · what is running · how the app is doing -->
+                <!-- Now: what is running · how the app is doing -->
                 <Grid ColumnDefinitions="*,16,*,16,*">
-                    <Border Grid.Column="0" Classes="card">
-                        <Grid RowDefinitions="Auto,*" IsVisible="{Binding !IsLoadingDashboard}">
-                            <TextBlock Grid.Row="0" Classes="section" Text="SUGGESTED ACTIONS"/>
-                            <TextBlock Grid.Row="1" Classes="caption" Text="Nothing needs attention right now." Margin="0,8,0,0"
-                                       IsVisible="{Binding !ActiveMissions.Count}"/>
-                            <ItemsControl Grid.Row="1" ItemsSource="{Binding ActiveMissions}" Margin="0,8,0,0">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="Models:MissionOperation">
-                                        <Grid ColumnDefinitions="*,Auto" MinHeight="32" Margin="0,0,0,4">
-                                            <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
-                                                <TextBlock Classes="body" Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
-                                                <ProgressBar Classes="meter" Value="{Binding Progress}" Maximum="1.0" Margin="0,0,12,0" IsVisible="{Binding IsRunning}"/>
-                                                <TextBlock Classes="caption" Text="{Binding StatusText}" IsVisible="{Binding IsRunning}"/>
-                                            </StackPanel>
-                                            <Button Grid.Column="1" Classes="secondary small" Content="Start"
-                                                    Command="{ReflectionBinding $parent[UserControl].DataContext.RunMissionCommand}"
-                                                    CommandParameter="{Binding}" IsVisible="{Binding !IsRunning}"/>
-                                        </Grid>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </Grid>
-                    </Border>
-
-                    <Border Grid.Column="2" Classes="card">
+                    <Border Grid.ColumnSpan="3" Classes="card">
                         <Grid RowDefinitions="Auto,*">
                             <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
                                 <TextBlock Classes="section" Text="LIVE OPERATIONS"/>

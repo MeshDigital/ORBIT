@@ -375,4 +375,17 @@ public class KeyboardMappingServiceTests
         Assert.DoesNotContain(saved.Bindings, b => b.Action == KeyboardAction.ToggleTopBar);
         Assert.False(KeyboardProfile.MigrateLegacyDefaults(saved)); // once
     }
+
+    [Fact]
+    public void AProfileFromTheLastVersion_GetsTheSearchKey_ButNotAMiniPlayerKeyTheUserRemoved()
+    {
+        var saved = KeyboardProfile.GetBuiltIn(BuiltInPreset.OrbitDefault);
+        saved.Version = "2.1";
+        saved.Bindings.RemoveAll(b => b.Action is KeyboardAction.ToggleMiniPlayer or KeyboardAction.OpenCommandSearch);
+
+        Assert.True(KeyboardProfile.MigrateLegacyDefaults(saved));
+        Assert.Single(saved.Bindings, b => b.Action == KeyboardAction.OpenCommandSearch && b.Key == global::Avalonia.Input.Key.K);
+        Assert.DoesNotContain(saved.Bindings, b => b.Action == KeyboardAction.ToggleMiniPlayer);
+        Assert.False(KeyboardProfile.MigrateLegacyDefaults(saved)); // once
+    }
 }

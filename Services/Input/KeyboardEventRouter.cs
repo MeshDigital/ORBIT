@@ -210,6 +210,9 @@ public sealed class KeyboardEventRouter : IDisposable
             case KeyboardAction.SearchFocus:
                 return ExecICommand(main.FocusSearchCommand);
 
+            case KeyboardAction.OpenCommandSearch:
+                return ExecICommand(main.OpenCommandSearchCommand);
+
             // ── Global navigation ────────────────────────────────────────────
             case KeyboardAction.NavigateHome:
                 return ExecICommand(main.NavigateHomeCommand);
