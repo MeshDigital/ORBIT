@@ -26,7 +26,7 @@
             <Setter Property="Opacity" Value="1"/>
         </Style>
         <!-- Set by size in the code-behind: what gives way first when the window is narrow. -->
-        <Style Selector=":is(UserControl).narrow Slider#VolumeSlider, :is(UserControl).narrow TextBlock#NextLabel, :is(UserControl).narrow Border#Spectrum">
+        <Style Selector=":is(UserControl).narrow Slider#VolumeSlider, :is(UserControl).narrow TextBlock#NextLabel, :is(UserControl).narrow Border#Spectrum, :is(UserControl).narrow Button#LyricsButton">
             <Setter Property="IsVisible" Value="False"/>
         </Style>
         <Style Selector="StackPanel#NarrowVolume">
@@ -61,7 +61,7 @@
                                 CornerRadius="{StaticResource RadiusMd}" ClipToBounds="True"
                                 HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
                                 Command="{Binding ToggleExpandedPlayerCommand}"
-                                ToolTip.Tip="Open now playing overlay">
+                                ToolTip.Tip="Open the full-screen player">
                             <Panel>
                                 <PathIcon Data="{StaticResource icon_music}" Foreground="{StaticResource BrushText3}"/>
                                 <Image Source="{Binding CurrentTrack.Artwork.Image}" Stretch="UniformToFill"
@@ -234,6 +234,10 @@
                                     </Flyout>
                                 </Button.Flyout>
                             </Button>
+                            <Button x:Name="LyricsButton" Classes="icon" Classes.active="{Binding Lyrics.IsOpen, FallbackValue=False}"
+                                    Command="{Binding ToggleLyricsCommand}" ToolTip.Tip="Lyrics">
+                                <PathIcon Data="{StaticResource icon_mic}"/>
+                            </Button>
                             <!-- The queue pops up here, over any page; the side panel's queue is one click further. -->
                             <Button x:Name="QueueButton" Classes="icon" Classes.active="{Binding IsQueueOpen}" ToolTip.Tip="Queue">
                                 <PathIcon Data="{StaticResource icon_queue}"/>
@@ -293,8 +297,9 @@
                                         <MenuItem Header="Add to playlist…" Command="{Binding AddCurrentTrackToProjectCommand}"/>
                                         <MenuItem Header="Reveal in Explorer" Command="{Binding RevealCurrentTrackCommand}"/>
                                         <Separator/>
+                                        <MenuItem Header="Lyrics" Command="{Binding ToggleLyricsCommand}"/>
                                         <MenuItem Header="Mini player" Command="{Binding ToggleMiniPlayerCommand}"/>
-                                        <MenuItem Header="Now playing overlay" Command="{Binding ToggleExpandedPlayerCommand}"/>
+                                        <MenuItem Header="Full-screen player" Command="{Binding ToggleExpandedPlayerCommand}"/>
                                         <MenuItem Header="Theater mode" Command="{Binding ToggleTheaterModeCommand}"/>
                                         <MenuItem Header="Next compact visual style" Command="{Binding CycleVisualStyleCommand}"/>
                                     </MenuFlyout>
