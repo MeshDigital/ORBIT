@@ -90,8 +90,10 @@
 
         <ScrollViewer Grid.Row="1">
             <StackPanel Spacing="16">
-                <!-- Music first: playlists to go on with, and what just came in -->
-                <StackPanel Spacing="12">
+                <!-- Music first: playlists to go on with, what just came in, and your genres -->
+                <!-- The columns line up with the three cards below; a narrow page puts the galaxy underneath. -->
+                <Grid x:Name="DiscoverRow" ColumnDefinitions="*,16,*,16,*" RowDefinitions="Auto,Auto">
+                <StackPanel Spacing="12" x:Name="DiscoverPanel" Grid.ColumnSpan="3">
                     <Grid ColumnDefinitions="Auto,*">
                         <TextBlock Grid.Column="0" Classes="h2" Text="Discover" VerticalAlignment="Center"/>
                         <Border Grid.Column="1" Classes="segmented" Margin="16,0,0,0" VerticalAlignment="Center">
@@ -181,6 +183,28 @@
                         <TextBlock Classes="caption" Text="No completed downloads yet." HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding ShowRecentDownloadsEmptyState}"/>
                     </Grid>
                 </StackPanel>
+                    <Border views:DarkScope.IsOn="True" x:Name="GenreCard" Grid.Column="4" Classes="card" MinHeight="196" ClipToBounds="True">
+                        <Grid>
+                            <controls:GenreGalaxyCanvas Genres="{Binding TopGenres}"
+                                                        SelectGenreCommand="{Binding SelectGenreCommand}"
+                                                        IsVisible="{Binding HasTopGenres}"
+                                                        HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="-12"/>
+                            <TextBlock Classes="caption" Text="Loading…" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding IsLoadingDashboard}"/>
+                            <StackPanel Classes="empty-state">
+                                <StackPanel.IsVisible>
+                                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                        <Binding Path="!HasTopGenres"/>
+                                        <Binding Path="!IsLoadingDashboard"/>
+                                    </MultiBinding>
+                                </StackPanel.IsVisible>
+                                <PathIcon Data="{StaticResource icon_chart}"/>
+                                <TextBlock Classes="h3" Text="No genre data yet"/>
+                                <TextBlock Classes="caption" Text="Analyse or enrich your library to fill this view."/>
+                            </StackPanel>
+                            <TextBlock Classes="section" Text="GENRE GALAXY" VerticalAlignment="Top" HorizontalAlignment="Left"/>
+                        </Grid>
+                    </Border>
+                </Grid>
 
                 <!-- Now: what needs you · what is running · how the app is doing -->
                 <Grid ColumnDefinitions="*,16,*,16,*">
@@ -467,45 +491,11 @@
                             </StackPanel>
                         </Border>
                     </Grid>
-
-                    <Border views:DarkScope.IsOn="True" Classes="card" Height="200" ClipToBounds="True">
-                        <Grid>
-                            <controls:GenreGalaxyCanvas Genres="{Binding TopGenres}"
-                                                        SelectGenreCommand="{Binding SelectGenreCommand}"
-                                                        IsVisible="{Binding HasTopGenres}"
-                                                        HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="-12"/>
-                            <StackPanel Classes="empty-state" IsVisible="{Binding !HasTopGenres}">
-                                <PathIcon Data="{StaticResource icon_chart}"/>
-                                <TextBlock Classes="h3" Text="No genre data yet"/>
-                                <TextBlock Classes="caption" Text="Analyse or enrich your library to fill this view."/>
-                            </StackPanel>
-                            <TextBlock Classes="section" Text="GENRE GALAXY" VerticalAlignment="Top" HorizontalAlignment="Left"/>
-                        </Grid>
-                    </Border>
                 </StackPanel>
 
-                <!-- Recovery log · best peers -->
-                <Grid ColumnDefinitions="2*,16,*">
-                    <Border Grid.Column="0" Classes="card">
-                        <Grid RowDefinitions="Auto,*">
-                            <TextBlock Grid.Row="0" Classes="section" Text="RECOVERY LOG" Margin="0,0,0,8"/>
-                            <ScrollViewer Grid.Row="1" MaxHeight="150" VerticalScrollBarVisibility="Auto" IsVisible="{Binding ResilienceLog.Count}">
-                                <ItemsControl ItemsSource="{Binding ResilienceLog}">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate x:DataType="x:String">
-                                            <TextBlock Classes="caption" Text="{Binding}" TextWrapping="Wrap" Margin="0,0,0,4"/>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </ScrollViewer>
-                            <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top" IsVisible="{Binding !ResilienceLog.Count}">
-                                <Ellipse Classes="status-dot success"/>
-                                <TextBlock Classes="caption" Text="No recovery events. System healthy." TextWrapping="Wrap"/>
-                            </StackPanel>
-                        </Grid>
-                    </Border>
-
-                    <Border Grid.Column="2" Classes="card" IsVisible="{Binding HasTopPeers}">
+                <!-- Recovery log · best peers; the log takes the whole row when there are no peers -->
+                <DockPanel>
+                    <Border DockPanel.Dock="Right" Classes="card" MaxWidth="440" Margin="16,0,0,0" IsVisible="{Binding HasTopPeers}">
                         <StackPanel Spacing="8">
                             <TextBlock Classes="section" Text="TOP PEERS"/>
                             <ItemsControl ItemsSource="{Binding TopPeers}">
@@ -529,7 +519,26 @@
                             </ItemsControl>
                         </StackPanel>
                     </Border>
-                </Grid>
+
+                    <Border Classes="card">
+                        <Grid RowDefinitions="Auto,*">
+                            <TextBlock Grid.Row="0" Classes="section" Text="RECOVERY LOG" Margin="0,0,0,8"/>
+                            <ScrollViewer Grid.Row="1" MaxHeight="150" VerticalScrollBarVisibility="Auto" IsVisible="{Binding ResilienceLog.Count}">
+                                <ItemsControl ItemsSource="{Binding ResilienceLog}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="x:String">
+                                            <TextBlock Classes="caption" Text="{Binding}" TextWrapping="Wrap" Margin="0,0,0,4"/>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                            <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top" IsVisible="{Binding !ResilienceLog.Count}">
+                                <Ellipse Classes="status-dot success"/>
+                                <TextBlock Classes="caption" Text="No recovery events. System healthy." TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                </DockPanel>
             </StackPanel>
         </ScrollViewer>
     </Grid>

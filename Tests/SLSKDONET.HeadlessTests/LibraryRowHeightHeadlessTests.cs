@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.DependencyInjection;
 using SLSKDONET.Models;
@@ -54,6 +55,18 @@ public sealed class LibraryRowHeightHeadlessTests
             Assert.InRange(icon.Bounds.Width, 24, 32);
             Assert.StartsWith("Auto · echo-out · tempo jump", (string)ToolTip.GetTip(icon)!);
             AssertOneHeight(s);
+            Assert.Equal(0, icon.Opacity); // a row action: only there while you point at the row or tab to it
+            var row0 = Rows(s)[0];
+            s.Window.MouseMove(row0.TranslatePoint(new Point(row0.Bounds.Width / 2, 20), s.Window)!.Value);
+            Settle(s);
+            Assert.Equal(1, icon.Opacity);
+            s.Window.MouseMove(new Point(2, 2));
+            Settle(s);
+            Assert.Equal(0, icon.Opacity);
+            icon.Focus(Avalonia.Input.NavigationMethod.Tab);
+            Settle(s);
+            Assert.Equal(1, icon.Opacity);
+            Assert.True(icon.Command!.CanExecute(icon.DataContext));
 
             library.Tracks.IsMixModeEnabled = true;
             WaitUntil(s, () => Rows(s).Length == 5 && Badges(s).Length == 4);
@@ -64,6 +77,7 @@ public sealed class LibraryRowHeightHeadlessTests
             foreach (var badge in Badges(s))
             {
                 Assert.True(badge.Command!.CanExecute(badge.DataContext));
+                Assert.Equal(1, badge.Opacity); // Mix mode shows them all
                 var row = badge.GetVisualAncestors().OfType<Border>().First(b => b.Classes.Contains("track-row"));
                 var top = badge.TranslatePoint(default, row)!.Value;
                 Assert.True(top.Y >= 0 && top.Y + badge.Bounds.Height <= row.Bounds.Height, $"badge at {top}, {badge.Bounds.Size}");

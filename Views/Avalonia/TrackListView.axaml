@@ -143,6 +143,13 @@
             <Setter Property="BorderBrush" Value="{StaticResource BrushBorder1}"/>
             <Setter Property="BorderThickness" Value="1"/>
         </Style>
+        <!-- Outside Mix mode it is a row action like the others: there when you point at the row, or tab to it. -->
+        <Style Selector="Button.transition-badge:not(.in-mix)">
+            <Setter Property="Opacity" Value="0"/>
+        </Style>
+        <Style Selector="Border.track-row:pointerover Button.transition-badge, Button.transition-badge:focus-visible">
+            <Setter Property="Opacity" Value="1"/>
+        </Style>
         <Style Selector="Button.transition-badge.strong">
             <Setter Property="Background" Value="{StaticResource BrushSuccessSubtle}"/>
             <Setter Property="BorderBrush" Value="{StaticResource BrushSuccessBorder}"/>
@@ -635,6 +642,7 @@
                                         Command="{ReflectionBinding $parent[UserControl].DataContext.OpenMixTransitionCommand}"
                                         CommandParameter="{Binding}"
                                         Classes="transition-badge"
+                                        Classes.in-mix="{ReflectionBinding $parent[UserControl].DataContext.IsMixModeEnabled}"
                                         Classes.strong="{Binding IsTransitionStrong}"
                                         Classes.good="{Binding IsTransitionGood}"
                                         Classes.fair="{Binding IsTransitionFair}"
