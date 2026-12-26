@@ -465,7 +465,7 @@ namespace SLSKDONET.ViewModels
         public void PlayTrack(string filePath, string title, string artist, double? loudnessLufs = null)
         {
             if (!_resuming) ClearResumePoint();
-            _ = LoadTrackCore(filePath, title, artist, autoPlay: true, loudnessLufs);
+            LoadOrReport(filePath, title, artist, autoPlay: true, loudnessLufs);
         }
 
         /// <summary>
@@ -476,7 +476,61 @@ namespace SLSKDONET.ViewModels
         /// buffer before the pause takes effect.
         /// </summary>
         public void LoadTrackPaused(string filePath, string title, string artist, double? loudnessLufs = null)
-            => _ = LoadTrackCore(filePath, title, artist, autoPlay: false, loudnessLufs);
+            => LoadOrReport(filePath, title, artist, autoPlay: false, loudnessLufs);
+
+        private void LoadOrReport(string filePath, string title, string artist, bool autoPlay, double? loudnessLufs)
+        {
+            if (LoadTrackCore(filePath, title, artist, autoPlay, loudnessLufs)) return;
+            ReportUnplayable(new[] { new UnplayableTrack(title, Missing: !System.IO.File.Exists(filePath)) }, playing: false);
+        }
+
+        internal const string FileMissingText = "File not found";
+        internal const string FileUnreadableText = "Couldn't play this file";
+
+        /// <summary>A track the player could not open.</summary>
+        internal readonly record struct UnplayableTrack(string Title, bool Missing);
+
+        /// <summary>The one message for everything that couldn't be played on the way to a track that could
+        /// (<paramref name="playing"/>), or to the end of the queue.</summary>
+        internal static (string Title, string Message) DescribeUnplayable(IReadOnlyList<UnplayableTrack> failed, bool playing)
+        {
+            string names = failed.Count switch
+            {
+                1 => failed[0].Title,
+                2 => $"{failed[0].Title} and {failed[1].Title}",
+                _ => $"{failed[0].Title} and {failed.Count - 1} others",
+            };
+            bool one = failed.Count == 1;
+            string reason = failed.All(f => f.Missing) ? (one ? "The file is no longer there." : "The files are no longer there.")
+                : failed.Any(f => f.Missing) ? "Some files are missing, others are damaged or in a format ORBIT can't read."
+                : one ? "The file is damaged or in a format ORBIT can't read."
+                : "The files are damaged or in a format ORBIT can't read.";
+            string title = playing ? (one ? "Skipped a track" : $"Skipped {failed.Count} tracks")
+                : one ? "Couldn't play this track" : $"None of these {failed.Count} tracks could be played";
+            return (title, $"{names}. {reason}");
+        }
+
+        private void ReportUnplayable(IReadOnlyList<UnplayableTrack> failed, bool playing)
+        {
+            if (failed.Count == 0) return;
+            var (title, message) = DescribeUnplayable(failed, playing);
+            _notificationService?.Show(title, message, playing ? NotificationType.Warning : NotificationType.Error);
+        }
+
+        /// <summary>Shows a short reason in place of the artist for a few seconds.</summary>
+        private void ShowPlaybackError(string message) => Dispatcher.UIThread.Post(() =>
+        {
+            IsLoading = false;
+            HasPlaybackError = true;
+            PlaybackError = message;
+
+            // Cancel any previous auto-dismiss, then schedule a new one
+            _errorDismissCts?.Cancel();
+            _errorDismissCts?.Dispose();
+            var cts = new System.Threading.CancellationTokenSource();
+            _errorDismissCts = cts;
+            _ = DismissErrorAfterDelayAsync(cts.Token);
+        });
 
         private bool LoadTrackCore(string filePath, string title, string artist, bool autoPlay, double? loudnessLufs = null, double? fileBpm = null)
         {
@@ -517,21 +571,7 @@ namespace SLSKDONET.ViewModels
             {
                 Serilog.Log.Warning(ex, "[Player] Could not play {File}", filePath);
 
-                // Phase 9.2: Show error state with thread-safe updates
-                Dispatcher.UIThread.Post(() =>
-                {
-                    IsLoading = false;
-                    HasPlaybackError = true;
-                    PlaybackError = $"Playback failed: {ex.Message}";
-
-                    // Cancel any previous auto-dismiss, then schedule a new one
-                    _errorDismissCts?.Cancel();
-                    _errorDismissCts?.Dispose();
-                    var cts = new System.Threading.CancellationTokenSource();
-                    _errorDismissCts = cts;
-                    _ = DismissErrorAfterDelayAsync(cts.Token);
-                });
-
+                ShowPlaybackError(System.IO.File.Exists(filePath) ? FileUnreadableText : FileMissingText);
                 IsPlaying = false;
                 return false;
             }

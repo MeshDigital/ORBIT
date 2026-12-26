@@ -11,13 +11,13 @@ public static class CueForgeResponsiveLayout
     /// track list on a 1440 px laptop.</summary>
     public const double TightToolbarWidthThreshold = 1200;
 
-    /// <summary>All pads, the loop row and its read-out; the dock's starting height on a laptop.</summary>
-    public const double MinAutoDockHeight = 212;
+    /// <summary>All pads and the loop row; the dock's starting height on a laptop.</summary>
+    public const double MinAutoDockHeight = 184;
     /// <summary>The tab strip above the panels in a narrow workspace; the loop row was cut off without it.</summary>
     public const double TabStripHeight = 44;
 
     /// <summary>The dock never gets smaller than this: two rows of pads, or about four cue rows.</summary>
-    public const double MinDockHeight = 200;
+    public const double MinDockHeight = 184;
     public const double MaxDockHeight = 900;
 
     /// <summary>The detail waveform keeps at least this much before the dock gives way.</summary>
@@ -50,8 +50,8 @@ public static class CueForgeResponsiveLayout
     public static double DockHeight(double roomForWaveformAndDock, double preferred) =>
         Math.Max(MinDockHeight, Math.Min(preferred, roomForWaveformAndDock - MinWaveformHeight));
 
-    /// <summary>The dock's height before you ever drag it: about a third of the room, 212–400 px. The
+    /// <summary>The dock's height before you ever drag it: about a third of the room, 184–400 px. The
     /// waveform gets most of the height (UI uplift U5); a bigger screen also gives the cue list more rows.</summary>
     public static double AutoDockHeight(double roomForWaveformAndDock, bool tabs = false) =>
-        Math.Clamp(Math.Round(roomForWaveformAndDock * 0.32), MinAutoDockHeight + (tabs ? TabStripHeight : 0), 400);
+        Math.Clamp(Math.Round(roomForWaveformAndDock * 0.31), MinAutoDockHeight + (tabs ? TabStripHeight : 0), 400);
 }

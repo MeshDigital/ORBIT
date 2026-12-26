@@ -65,6 +65,34 @@ public sealed class WorkspaceSizesHeadlessTests
     }
 
     [Fact]
+    public void CueForge_WhilePlaying_TheWaveformKeepsItsRoom_AndTheToolbarStaysOneRow()
+    {
+        Laptop(s =>
+        {
+            var player = s.MainVm.PlayerViewModel;
+            try
+            {
+                var page = OpenCueForge(s);
+                player.CurrentTrack = new PlaylistTrackViewModel(new SLSKDONET.Models.PlaylistTrack { Id = Guid.NewGuid(), Artist = "Sub Focus", Title = "Solar System", Format = "flac", Bitrate = 987 });
+                player.IsPlayerVisible = true;
+                typeof(PlayerViewModel).GetProperty(nameof(PlayerViewModel.IsTrackOpen))!.SetValue(player, true);
+                Settle(s);
+                var deck = s.Window.GetVisualDescendants().OfType<PlayerDeck>().Single(d => d.IsEffectivelyVisible);
+                Assert.Equal("FLAC 987 kbps", deck.FindControl<TextBlock>("DeckFormat")!.Text);
+                var toolbar = page.FindControl<Border>("ToolbarBorder")!;
+                Assert.InRange(toolbar.Bounds.Height, 1, 48);
+                AssertInside(toolbar, toolbar);
+                Assert.True(page.FindControl<PathIcon>("LayersIcon")!.IsEffectivelyVisible); // its text gives way, the button doesn't
+                AssertInside(page.FindControl<Border>("PadsPanel")!, page.FindControl<Border>("PadsPanel")!);
+                var waveform = page.FindControl<CueForgeWaveformControl>("Waveform")!;
+                Assert.True(waveform.Bounds.Height >= 0.40 * 900, $"waveform {waveform.Bounds.Height}, deck {deck.Bounds.Height}, dock {page.FindControl<Border>("PadsPanel")!.Bounds.Height}, "
+                    + $"workspace {page.FindControl<Grid>("WorkspaceGrid")!.Bounds.Size}, border {page.FindControl<Border>("WaveformBorder")!.Bounds.Height}");
+            }
+            finally { player.CurrentTrack = null; Settle(s); }
+        }, 1400, 900);
+    }
+
+    [Fact]
     public void CueForge_NarrowWindow_TheTabbedDockStillShowsTheLoopRow()
     {
         Laptop(s =>

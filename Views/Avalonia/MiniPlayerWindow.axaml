@@ -43,7 +43,9 @@
                     <Panel Grid.Column="1" Margin="8,0" VerticalAlignment="Center">
                         <StackPanel IsVisible="{Binding !IsDeckOnIncomingTrack}">
                             <TextBlock Classes="body" FontWeight="SemiBold" Text="{Binding TrackTitle}" TextTrimming="CharacterEllipsis"/>
-                            <TextBlock Classes="body-sm" Text="{Binding TrackArtist}" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Classes="body-sm" Text="{Binding TrackArtist}" TextTrimming="CharacterEllipsis" IsVisible="{Binding !HasPlaybackError}"/>
+                            <TextBlock Classes="body-sm error" Text="{Binding PlaybackError}" TextTrimming="CharacterEllipsis"
+                                       IsVisible="{Binding HasPlaybackError}"/>
                         </StackPanel>
                         <StackPanel IsVisible="{Binding IsDeckOnIncomingTrack}">
                             <TextBlock Classes="body" FontWeight="SemiBold" Text="{Binding DeckNextTrack.Title}" TextTrimming="CharacterEllipsis"/>

@@ -173,7 +173,7 @@ public partial class CueForgePage : UserControl
             double room = WorkspaceGrid.Bounds.Height
                 - WorkspaceGrid.RowDefinitions[0].ActualHeight
                 - WorkspaceGrid.RowDefinitions[1].ActualHeight
-                - 18; // the waveform's vertical margins + the splitter.
+                - 14; // the waveform's vertical margins + the splitter.
             if (chosen <= 0) height = CueForgeResponsiveLayout.AutoDockHeight(room, _usingTabs);
             height = CueForgeResponsiveLayout.DockHeight(room, height);
         }

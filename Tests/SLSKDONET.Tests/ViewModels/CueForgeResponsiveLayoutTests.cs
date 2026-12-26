@@ -31,9 +31,9 @@ public class CueForgeResponsiveLayoutTests
     }
 
     [Theory]
-    [InlineData(870, 278)]   // 1920x1080: about a third, the waveform gets the rest (UI uplift U5)
+    [InlineData(870, 270)]   // 1920x1080: about a third, the waveform gets the rest (UI uplift U5)
     [InlineData(1400, 400)]  // 4K-ish: capped
-    [InlineData(420, 212)]   // laptop: all pads and the loop rows (DockHeight still shrinks it if it must)
+    [InlineData(420, 184)]   // laptop: all pads and the loop row (DockHeight still shrinks it if it must)
     public void UntouchedDock_SizesItselfToTheWindow(double room, double expected)
     {
         Assert.Equal(expected, CueForgeResponsiveLayout.AutoDockHeight(room));
@@ -51,7 +51,7 @@ public class CueForgeResponsiveLayoutTests
 
     [Fact]
     public void TabbedDock_GetsRoomForItsTabStrip() =>
-        Assert.Equal(212 + CueForgeResponsiveLayout.TabStripHeight, CueForgeResponsiveLayout.AutoDockHeight(420, tabs: true));
+        Assert.Equal(184 + CueForgeResponsiveLayout.TabStripHeight, CueForgeResponsiveLayout.AutoDockHeight(420, tabs: true));
 
     [Theory]
     [InlineData(859, false)]  // the compact toolbar takes over

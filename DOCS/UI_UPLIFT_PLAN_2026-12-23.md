@@ -243,10 +243,11 @@ Measured at 1440 x 900.
 |---|---|---|
 | Library: tracks, with playlists and details open | 651 px (45%) | 797 px (55%) |
 | Cue Forge: waveform drawing, no player deck | 242 px (27%) | at least 405 px (45%) |
-| Cue Forge: waveform drawing, track playing in the player deck (real app) | not measured | about 312 px (35%); 278 px before the slimmer deck |
+| Cue Forge: waveform drawing, track playing in the player deck (real app) | not measured | at least 360 px (40%) at 1400 x 900; about 300 px (33%) before 2026-12-26 |
 
-- **The 45% target is not met while the player deck is on screen.** The deck takes 62-90 px. The Dock button, or
-  dragging the splitter, gives the waveform more.
+- **The 45% target is not met while the player deck is on screen.** The deck takes 62-90 px. The toolbar stays
+  one row, the loop controls share one row (the loop itself reads in the HOT CUES header) and the dock starts lower,
+  which gives 40%. The Dock button, or dragging the splitter, gives the waveform more.
 - **Library:** the details and playlist panels follow the window until you drag them (details 300-400 px, playlists
   260-340 px). A width you dragged is kept. A saved 400 px was the old fixed default, so it counts as "never dragged".
 - **Track columns:** Vocals now counts when columns are fitted (it used to run off the right edge), Rating fits its

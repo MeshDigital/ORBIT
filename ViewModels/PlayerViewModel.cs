@@ -1513,6 +1513,7 @@ namespace SLSKDONET.ViewModels
                         // queue. "Playing Album" already fired before this event was processed, so
                         // without this the user sees that toast and then silence with zero clue why.
                         Serilog.Log.Warning("[PlayerViewModel] PlayAlbumRequestEvent had {Count} track(s) but none had a file that still exists on disk", evt.Tracks.Count());
+                        ReportUnplayable(evt.Tracks.Select(t => new UnplayableTrack(t.Title ?? "Unknown", Missing: true)).ToList(), playing: false);
                     }
                 });
             }).DisposeWith(_disposables);

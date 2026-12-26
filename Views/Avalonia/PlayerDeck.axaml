@@ -81,11 +81,24 @@
                         <Panel Grid.Column="2" Margin="8,0,12,0" VerticalAlignment="Center">
                             <StackPanel Classes="identity" IsVisible="{Binding !IsDeckOnIncomingTrack}">
                                 <TextBlock Classes="body" FontWeight="SemiBold" Text="{Binding TrackTitle}" TextTrimming="CharacterEllipsis"/>
-                                <TextBlock Classes="body-sm" Text="{Binding TrackArtist}" TextTrimming="CharacterEllipsis"/>
+                                <!-- Artist, then format and bitrate. A track that can't be played says so here. -->
+                                <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding !HasPlaybackError}">
+                                    <TextBlock Classes="body-sm" Text="{Binding TrackArtist}" TextTrimming="CharacterEllipsis" MaxWidth="200"/>
+                                    <TextBlock x:Name="DeckFormat" Grid.Column="1" Classes="caption mono" Text="{Binding CurrentTrack.PlayerFormatText}"
+                                               Margin="8,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                               ToolTip.Tip="File format and bitrate"/>
+                                </Grid>
+                                <TextBlock x:Name="DeckError" Classes="body-sm error" Text="{Binding PlaybackError}" TextTrimming="CharacterEllipsis"
+                                           ToolTip.Tip="{Binding PlaybackError}" IsVisible="{Binding HasPlaybackError}"/>
                             </StackPanel>
                             <StackPanel Classes="identity" IsVisible="{Binding IsDeckOnIncomingTrack}">
                                 <TextBlock Classes="body" FontWeight="SemiBold" Text="{Binding DeckNextTrack.Title}" TextTrimming="CharacterEllipsis"/>
-                                <TextBlock Classes="body-sm" Text="{Binding DeckNextTrack.Artist}" TextTrimming="CharacterEllipsis"/>
+                                <Grid ColumnDefinitions="Auto,*">
+                                    <TextBlock Classes="body-sm" Text="{Binding DeckNextTrack.Artist}" TextTrimming="CharacterEllipsis" MaxWidth="200"/>
+                                    <TextBlock Grid.Column="1" Classes="caption mono" Text="{Binding DeckNextTrack.PlayerFormatText}"
+                                               Margin="8,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                               ToolTip.Tip="File format and bitrate"/>
+                                </Grid>
                             </StackPanel>
                         </Panel>
                     </Grid>

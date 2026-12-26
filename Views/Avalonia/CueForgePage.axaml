@@ -156,6 +156,19 @@
         <Style Selector="Border#ToolbarBorder.tight-toolbar TextBlock#BarBeatLabel">
             <Setter Property="Margin" Value="4,0,0,0"/>
         </Style>
+        <Style Selector="Border#ToolbarBorder.tight-toolbar TextBlock#InVocalsText, Border#ToolbarBorder.compact-toolbar TextBlock#InVocalsText, Border#ToolbarBorder.tight-toolbar TextBlock#LayersText, Border#ToolbarBorder.tight-toolbar TextBlock#SnapText">
+            <Setter Property="IsVisible" Value="False"/>
+        </Style>
+        <Style Selector="PathIcon#LayersIcon">
+            <Setter Property="IsVisible" Value="False"/>
+        </Style>
+        <Style Selector="Border#ToolbarBorder.tight-toolbar PathIcon#LayersIcon">
+            <Setter Property="IsVisible" Value="True"/>
+        </Style>
+        <Style Selector="StackPanel#LoopRow > Button.ghost">
+            <Setter Property="Padding" Value="4,0"/>
+            <Setter Property="MinWidth" Value="24"/>
+        </Style>
         <Style Selector="ToggleButton.drop-bar">
             <Setter Property="Margin" Value="0,0,4,4"/>
         </Style>
@@ -398,10 +411,12 @@
                         <TextBlock Classes="mono" Text="{Binding CurrentPlayPositionDisplay}" VerticalAlignment="Center"/>
                         <TextBlock x:Name="BarBeatLabel" Classes="caption" Text="{Binding CurrentBarBeatDisplay}" VerticalAlignment="Center"/>
                     </StackPanel>
-                    <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" IsVisible="{Binding IsInVocalRegion}"
+                    <!-- Keeps its place (opacity): appearing while playing must not push the toolbar onto a second row. -->
+                    <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center"
+                                Opacity="{Binding IsInVocalRegion, Converter={StaticResource BoolToOpacityConverter}, ConverterParameter='1;0'}"
                                 ToolTip.Tip="Vocals at the playhead: avoid starting a mix here">
                         <PathIcon Data="{StaticResource mic_regular}" Width="12" Height="12" Foreground="{StaticResource BrushWarning}"/>
-                        <TextBlock Classes="caption warning" Text="Vocals"/>
+                        <TextBlock x:Name="InVocalsText" Classes="caption warning" Text="Vocals"/>
                     </StackPanel>
                 </StackPanel>
 
@@ -438,10 +453,10 @@
 
                 <!-- Grid + view -->
                 <StackPanel x:Name="ViewGroup" Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center">
-                    <ToggleButton Classes="chip" IsChecked="{Binding Session.SnapToGrid}" ToolTip.Tip="Quantise: snap new and dragged cues to the beat grid (Q; hold Shift while dragging to place freely)">
+                    <ToggleButton Classes="chip" IsChecked="{Binding Session.SnapToGrid}" AutomationProperties.Name="Snap" ToolTip.Tip="Snap (quantise): put new and dragged cues on the beat grid (Q; hold Shift while dragging to place freely)">
                         <StackPanel Orientation="Horizontal" Spacing="4">
                             <PathIcon Data="{StaticResource cf_magnet}" Width="12" Height="12"/>
-                            <TextBlock Text="Snap"/>
+                            <TextBlock x:Name="SnapText" Text="Snap"/>
                         </StackPanel>
                     </ToggleButton>
                     <ComboBox Classes="small" Width="76" ItemsSource="{x:Static vm:CueEditorSession.SnapResolutions}"
@@ -458,7 +473,11 @@
                     <ToggleButton Classes="chip" IsChecked="{Binding FollowPlayhead}" ToolTip.Tip="Follow the playhead while playing (F)">
                         <PathIcon Data="{StaticResource cf_follow}" Width="12" Height="12"/>
                     </ToggleButton>
-                    <Button x:Name="LayersButton" Classes="ghost small" Content="Layers" ToolTip.Tip="Choose waveform overlays and vertical gain">
+                    <Button x:Name="LayersButton" Classes="ghost small" AutomationProperties.Name="Layers" ToolTip.Tip="Layers: choose waveform overlays and vertical gain">
+                        <Panel>
+                            <TextBlock x:Name="LayersText" Text="Layers"/>
+                            <PathIcon x:Name="LayersIcon" Data="{StaticResource icon_waves}" Width="14" Height="14"/>
+                        </Panel>
                         <Button.Flyout>
                             <Flyout Placement="BottomEdgeAlignedLeft">
                                 <StackPanel Width="220" Spacing="8">
@@ -546,7 +565,7 @@
         <Grid x:Name="WorkspaceGrid" Grid.Column="1" Grid.Row="2" IsVisible="{Binding HasTrackLoaded}">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
-                <RowDefinition Height="40"/>
+                <RowDefinition Height="36"/>
                 <RowDefinition Height="*"/>
                 <RowDefinition Height="6"/>
                 <RowDefinition Height="272"/>
@@ -639,7 +658,7 @@
             </StackPanel>
 
             <!-- Overview: whole track, visible window, playhead. Click/drag to jump. -->
-            <Border views:DarkScope.IsOn="True" Grid.Row="1" Classes="inset" Margin="16,8,16,0" Padding="0" ClipToBounds="True"
+            <Border views:DarkScope.IsOn="True" Grid.Row="1" Classes="inset" Margin="16,4,16,0" Padding="0" ClipToBounds="True"
                     ToolTip.Tip="Overview: click or drag to jump">
                 <ctrl:CueForgeOverviewControl
                     WaveformLow="{Binding WaveformLow}" WaveformMid="{Binding WaveformMid}" WaveformHigh="{Binding WaveformHigh}"
@@ -653,7 +672,7 @@
             </Border>
 
             <!-- Detail waveform -->
-            <Border views:DarkScope.IsOn="True" x:Name="WaveformBorder" Grid.Row="2" Classes="inset" Margin="16,8,16,4" Padding="0" ClipToBounds="True" MinHeight="120">
+            <Border views:DarkScope.IsOn="True" x:Name="WaveformBorder" Grid.Row="2" Classes="inset" Margin="16,4,16,4" Padding="0" ClipToBounds="True" MinHeight="120">
                 <Grid RowDefinitions="*,Auto,Auto,Auto">
                     <Panel Grid.Row="0">
                         <ctrl:CueForgeWaveformControl x:Name="Waveform"
@@ -794,8 +813,9 @@
                     <DockPanel>
                         <Border DockPanel.Dock="Top" Classes="panel-header">
                             <Grid ColumnDefinitions="*,Auto">
-                                <TextBlock Classes="section" Text="HOT CUES" VerticalAlignment="Center"/>
-                                <TextBlock Grid.Column="1" Classes="caption" Text="Right-click a pad for more" VerticalAlignment="Center"/>
+                                <TextBlock Classes="section" Text="HOT CUES" VerticalAlignment="Center" ToolTip.Tip="Right-click a pad for more"/>
+                                <TextBlock x:Name="LoopReadout" Grid.Column="1" Classes="caption mono" Text="{Binding Session.ActiveLoopDisplay}" Margin="0,0,8,0"
+                                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="The current loop"/>
                             </Grid>
                         </Border>
 
@@ -830,9 +850,9 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
-                        <!-- Two rows: set a loop / its length, then what's set and what to do with it. -->
-                        <StackPanel Margin="12,4,12,8" Spacing="4" VerticalAlignment="Top">
-                            <StackPanel Orientation="Horizontal" Spacing="4">
+                        <!-- One row: set a loop, its length, play it, delete it. What is set reads in the header. -->
+                        <StackPanel Margin="12,4,12,8" VerticalAlignment="Top">
+                            <StackPanel x:Name="LoopRow" Orientation="Horizontal" Spacing="2">
                                 <Button Classes="secondary small" Content="In" Command="{Binding Session.SetLoopInCommand}" ToolTip.Tip="Loop in at the playhead (I)"/>
                                 <Button Classes="secondary small" Content="Out" Command="{Binding Session.SetLoopOutCommand}" ToolTip.Tip="Loop out at the playhead (O)"/>
                                 <Border Classes="divider vertical" Height="16" Margin="4,0"/>
@@ -853,21 +873,15 @@
                                 </Button>
                                 <Button Classes="ghost small" Content="½" Command="{Binding Session.LoopHalfCommand}" ToolTip.Tip="Halve the loop (,)"/>
                                 <Button Classes="ghost small" Content="×2" Command="{Binding Session.LoopDoubleCommand}" ToolTip.Tip="Double the loop (.)"/>
-                            </StackPanel>
-                            <Grid ColumnDefinitions="Auto,*,Auto,Auto">
-                                <TextBlock Classes="section" Text="LOOP" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                                <TextBlock Grid.Column="1" Classes="caption mono" Text="{Binding Session.ActiveLoopDisplay}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                                <ToggleButton Grid.Column="2" Classes="chip" IsChecked="{Binding IsAuditioningLoop, Mode=TwoWay}" IsEnabled="{Binding Session.HasActiveLoop}"
-                                              ToolTip.Tip="Play the loop over and over">
-                                    <StackPanel Orientation="Horizontal" Spacing="4">
-                                        <PathIcon Data="{StaticResource cf_loop}" Width="12" Height="12"/>
-                                        <TextBlock Text="Preview"/>
-                                    </StackPanel>
+                                <Border Classes="divider vertical" Height="16" Margin="4,0"/>
+                                <ToggleButton Classes="chip" IsChecked="{Binding IsAuditioningLoop, Mode=TwoWay}" IsEnabled="{Binding Session.HasActiveLoop}"
+                                              Padding="8,0" ToolTip.Tip="Preview: play the loop over and over" AutomationProperties.Name="Preview the loop">
+                                    <PathIcon Data="{StaticResource cf_loop}" Width="12" Height="12"/>
                                 </ToggleButton>
-                                <Button Grid.Column="3" Classes="icon small danger" Command="{Binding Session.ClearLoopCommand}" ToolTip.Tip="Delete the loop" Margin="4,0,0,0">
+                                <Button Classes="icon small danger" Command="{Binding Session.ClearLoopCommand}" ToolTip.Tip="Delete the loop">
                                     <PathIcon Data="{StaticResource cf_delete}" Width="14" Height="14"/>
                                 </Button>
-                            </Grid>
+                            </StackPanel>
                         </StackPanel>
                     </DockPanel>
                 </Border>
