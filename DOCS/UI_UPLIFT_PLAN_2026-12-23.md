@@ -298,6 +298,9 @@ Measured at 1440 x 900.
 - **Library rows (2026-12-26):** rows with a transition badge were still taller. Now every row is 41 px. The badge sits at the
   end of the title: with its label in Mix mode (the artist folds under the title when space is short, so no column is
   lost), otherwise as an icon. The tooltip always names the transition. `LibraryRowHeightHeadlessTests` checks it.
+- **Library toolbar (2026-12-26):** in Mix mode the filters were cut off, and More filters was pushed out. The toolbar now
+  counts the Mix buttons and Clear, and moves what doesn't fit into More filters. Grid review counts as an active
+  filter, so Clear resets it. `LibraryToolbarHeadlessTests` checks widths from 380 to 1300 px.
 - Not changed: Sets and Edit Lab.
 
 ### U6 as built: motion

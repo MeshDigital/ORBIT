@@ -435,6 +435,7 @@ public partial class TrackListViewModel : ReactiveObject, IDisposable
         {
             if (_isGridReviewFilter == value) return;
             this.RaiseAndSetIfChanged(ref _isGridReviewFilter, value);
+            this.RaisePropertyChanged(nameof(HasActiveFilters));
             if (!value)
             {
                 _gridReviewHashes = null;
@@ -877,7 +878,7 @@ public partial class TrackListViewModel : ReactiveObject, IDisposable
     /// <summary>True when anything narrows the list. Drives the toolbar's "Clear" button and the
     /// "no matches" empty state (vs. the "this playlist is empty" one).</summary>
     public bool HasActiveFilters =>
-        !string.IsNullOrWhiteSpace(_searchText) || !_isFilterAll || _isFilterLiked || _isFilterNeedsReview
+        !string.IsNullOrWhiteSpace(_searchText) || !_isFilterAll || _isFilterLiked || _isFilterNeedsReview || _isGridReviewFilter
         || !string.IsNullOrEmpty(_camelotKeyFilter) || !string.IsNullOrEmpty(_qualityTierFilter)
         || !string.IsNullOrEmpty(_vocalFilter)
         || _isBouncerActive || !string.IsNullOrEmpty(_vibeFilter)
@@ -901,6 +902,7 @@ public partial class TrackListViewModel : ReactiveObject, IDisposable
         _filterArtist = string.Empty; this.RaisePropertyChanged(nameof(FilterArtist));
         _filterTitle = string.Empty; this.RaisePropertyChanged(nameof(FilterTitle));
         _isFilterNeedsReview = false; this.RaisePropertyChanged(nameof(IsFilterNeedsReview));
+        _isGridReviewFilter = false; _gridReviewHashes = null; this.RaisePropertyChanged(nameof(IsGridReviewFilter));
         _isFilterDownloaded = false; this.RaisePropertyChanged(nameof(IsFilterDownloaded));
         _isFilterPending = false; this.RaisePropertyChanged(nameof(IsFilterPending));
         _isFilterLiked = false; _likedHashes = null; this.RaisePropertyChanged(nameof(IsFilterLiked));
@@ -994,19 +996,26 @@ public partial class TrackListViewModel : ReactiveObject, IDisposable
 
     // Toolbar responsiveness (TrackListColumnLayout.FitToolbar): what doesn't fit moves into the
     // Filters menu instead of being clipped (the search box and chips used to be cut off mid-word).
-    private (bool TierChips, bool StatusSegment) _toolbar = (true, true);
+    private TrackListToolbar _toolbar = new(true, true, true);
     public bool ShowTierChips => _toolbar.TierChips;
     public bool ShowStatusSegment => _toolbar.StatusSegment;
+    public bool ShowGridReviewChip => _toolbar.GridReview;
+    public bool ShowDoubleDropChip => IsMixModeEnabled && _toolbar.DoubleDrop;
+    public bool ShowDoubleDropInMenu => IsMixModeEnabled && !_toolbar.DoubleDrop;
     public bool ShowTierFiltersInMenu => !_toolbar.TierChips;
     public bool IsToolbarNarrow => !_toolbar.StatusSegment;
 
     private void RefitToolbar()
     {
-        var fitted = TrackListColumnLayout.FitToolbar(_listWidth);
-        if (fitted == _toolbar) return;
+        var fitted = TrackListColumnLayout.FitToolbar(_listWidth, _isMixModeEnabled);
+        var changed = fitted != _toolbar;
         _toolbar = fitted;
+        this.RaisePropertyChanged(nameof(ShowDoubleDropChip)); // these two also follow Mix mode itself
+        this.RaisePropertyChanged(nameof(ShowDoubleDropInMenu));
+        if (!changed) return;
         this.RaisePropertyChanged(nameof(ShowTierChips));
         this.RaisePropertyChanged(nameof(ShowStatusSegment));
+        this.RaisePropertyChanged(nameof(ShowGridReviewChip));
         this.RaisePropertyChanged(nameof(ShowTierFiltersInMenu));
         this.RaisePropertyChanged(nameof(IsToolbarNarrow));
     }
@@ -1872,6 +1881,7 @@ public partial class TrackListViewModel : ReactiveObject, IDisposable
                 if (value) FlowWarningDismissed = false;
                 this.RaisePropertyChanged(nameof(ShowFlowWarningBanner));
                 RefitColumns();
+                RefitToolbar();
                 // Only downloaded tracks show while Mix mode is on, so the list must refresh on
                 // both transitions, not just hide the badges.
                 RefreshFilteredTracks();

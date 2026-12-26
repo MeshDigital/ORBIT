@@ -192,10 +192,11 @@
                     <ToggleButton Classes="chip" Content="Low bitrate" IsChecked="{Binding IsTierLowFilter, Mode=TwoWay}"
                                   IsVisible="{Binding ShowTierChips}" ToolTip.Tip="Lossy files under 320 kbps"/>
                     <ToggleButton Classes="chip" Content="Grid review" IsChecked="{Binding IsGridReviewFilter, Mode=TwoWay}"
+                                  IsVisible="{Binding ShowGridReviewChip}"
                                   ToolTip.Tip="Tracks whose beat grid is low-confidence and unverified"/>
 
                     <!-- Always shown: the vocals filter and the vocal scan live here. On a narrow list the quality
-                         chips (and below 560 px the status segment) move in here too. -->
+                         chips, Grid review and the status segment move in here too. -->
                     <Button Classes="icon small" Classes.active="{Binding HasActiveFilters}"
                             ToolTip.Tip="More filters">
                         <PathIcon Data="{StaticResource icon_filter}" Width="16" Height="16"/>
@@ -215,6 +216,9 @@
                                           IsVisible="{Binding ShowTierFiltersInMenu}"/>
                                 <MenuItem Header="Low bitrate (under 320)" ToggleType="CheckBox" IsChecked="{Binding IsTierLowFilter, Mode=TwoWay}"
                                           IsVisible="{Binding ShowTierFiltersInMenu}"/>
+                                <MenuItem Header="Grid review" ToggleType="CheckBox" IsChecked="{Binding IsGridReviewFilter, Mode=TwoWay}"
+                                          IsVisible="{Binding !ShowGridReviewChip}"
+                                          ToolTip.Tip="Tracks whose beat grid is low-confidence and unverified"/>
                                 <Separator IsVisible="{Binding ShowTierFiltersInMenu}"/>
                                 <MenuItem Header="Vocals: All" ToggleType="Radio" GroupName="VocalFilterMenu" IsChecked="{Binding IsVocalFilterAll, Mode=TwoWay}"/>
                                 <MenuItem Header="Vocals: Vocal" ToggleType="Radio" GroupName="VocalFilterMenu" IsChecked="{Binding IsVocalFilterVocal, Mode=TwoWay}"/>
@@ -227,6 +231,9 @@
                                           ToolTip.Tip="Estimate how much singing each track has, for tracks not scanned yet. Runs in the background; you can pause it."/>
                                 <MenuItem Header="Stop vocal scan" Command="{Binding StopQuickVocalScanCommand}"
                                           IsVisible="{Binding IsQuickVocalScanRunning}"/>
+                                <Separator IsVisible="{Binding ShowDoubleDropInMenu}"/>
+                                <MenuItem Header="Mix: allow double drops" ToggleType="CheckBox" IsChecked="{Binding AllowDoubleDropInMix, Mode=TwoWay}"
+                                          IsVisible="{Binding ShowDoubleDropInMenu}"/>
                             </MenuFlyout>
                         </Button.Flyout>
                     </Button>
@@ -284,12 +291,12 @@
                             ToolTip.Tip="Leave Mix mode: hide the transition badges and show tracks that aren't downloaded again. Playback continues.">
                         <StackPanel Orientation="Horizontal" Spacing="4">
                             <PathIcon Data="{StaticResource icon_mix}" Width="14" Height="14"/>
-                            <TextBlock Text="Mix" IsVisible="{Binding !IsToolbarNarrow}"/>
+                            <TextBlock Text="Mix" IsVisible="{Binding ShowTierChips}"/>
                             <PathIcon Data="{StaticResource icon_close}" Width="10" Height="10"/>
                         </StackPanel>
                     </Button>
                     <ToggleButton Classes="chip" IsChecked="{Binding AllowDoubleDropInMix, Mode=TwoWay}"
-                                  IsVisible="{Binding IsMixModeEnabled}"
+                                  IsVisible="{Binding ShowDoubleDropChip}"
                                   ToolTip.Tip="Optional: let Auto-Mix continue both tracks past the first drop (Drop Sync / Rolling double-drop overlap). Off keeps the normal clean handover.">
                         <TextBlock Text="Double drop"/>
                     </ToggleButton>

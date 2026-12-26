@@ -7,6 +7,9 @@ public readonly record struct TrackListColumns(
     bool QueueAction = true, bool InsertAction = true, bool ArtistColumn = true, bool Preparation = true,
     bool Vocals = false, bool MixLabel = false);
 
+/// <summary>Which filters show in the toolbar itself; the others are in its More filters menu.</summary>
+public readonly record struct TrackListToolbar(bool TierChips, bool StatusSegment, bool GridReview, bool DoubleDrop = true);
+
 /// <summary>
 /// Fits the track list's columns to the space it has. Hidden columns take no space. When the list
 /// is too narrow, secondary information steps aside in this order: Forensics, Preparation, Rating,
@@ -34,16 +37,29 @@ public static class TrackListColumnLayout
     /// the queue and smart-insert hover actions and a separate artist column.</summary>
     public const double AlwaysShownWidth = MinimumWidth + QueueWidth + InsertWidth + ArtistWidth;
 
-    /// <summary>The toolbar row above the list (search · status · quality chips · More filters · Mix ·
-    /// Columns) is ~885 px wide in full. Below <see cref="TierChipsMinWidth"/> the three quality chips
-    /// move into the More filters menu; below <see cref="StatusSegmentMinWidth"/> the status segment
-    /// follows, the search box narrows and the Mix label hides. Unknown width (0) shows the full
-    /// toolbar. The More filters button is always shown (vocals filter, vocal scan), so the chip
-    /// threshold includes its ~36 px.</summary>
-    public const double TierChipsMinWidth = 916, StatusSegmentMinWidth = 650;
+    // Toolbar widths, each with the 8 px gap before it; LibraryToolbarHeadlessTests checks them in the real window.
+    // Base = padding, search box, More filters and Columns. Clear is always reserved, so using a filter never moves others.
+    private const double ToolbarBase = 360, ToolbarNarrowSearchSaves = 80, ClearWidth = 60,
+        StatusWidth = 220, GridReviewWidth = 100, TierChipsWidth = 260, MixButtonsWidth = 156, MixTextWidth = 28;
 
-    public static (bool TierChips, bool StatusSegment) FitToolbar(double availableWidth) =>
-        availableWidth <= 0 ? (true, true) : (availableWidth >= TierChipsMinWidth, availableWidth >= StatusSegmentMinWidth);
+    /// <summary>Fits the toolbar row above the list. What doesn't fit moves into the More filters menu: first the
+    /// quality chips, then Grid review, then the status segment (Grid review comes back if that leaves room). More
+    /// filters and leaving Mix mode always stay; Mix mode's Double drop moves last. Unknown width (0) shows everything.</summary>
+    public static TrackListToolbar FitToolbar(double availableWidth, bool mixMode = false)
+    {
+        var all = new TrackListToolbar(true, true, true);
+        if (availableWidth <= 0) return all;
+
+        double Needed(TrackListToolbar t) => ToolbarBase + ClearWidth
+            + (t.StatusSegment ? StatusWidth : -ToolbarNarrowSearchSaves) + (t.GridReview ? GridReviewWidth : 0)
+            + (t.TierChips ? TierChipsWidth : 0) + (mixMode ? MixButtonsWidth + (t.TierChips ? MixTextWidth : 0) : 0);
+
+        TrackListToolbar[] steps = [all, new(false, true, true), new(false, true, false), new(false, false, true)];
+        foreach (var step in steps)
+            if (Needed(step) <= availableWidth) return step;
+        var least = new TrackListToolbar(false, false, false);
+        return least with { DoubleDrop = Needed(least) <= availableWidth };
+    }
 
     public static TrackListColumns Fit(
         double availableWidth,
