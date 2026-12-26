@@ -474,6 +474,10 @@
     <Setter Property="Padding" Value="24"/>
     <Setter Property="BoxShadow" Value="{DynamicResource ShadowLg}"/>
   </Style>
+  <!-- splits-on-hover: the live mix's two waveforms lie over each other, and part while the mouse is on them. -->
+  <Style Selector="controls|TransitionOverlayControl.splits-on-hover:pointerover">
+    <Setter Property="Split" Value="1"/>
+  </Style>
   <!-- divider: 1px hairline. Add .vertical for a 1px column (set Height yourself). -->
   <Style Selector="Border.divider">
     <Setter Property="Height" Value="1"/>

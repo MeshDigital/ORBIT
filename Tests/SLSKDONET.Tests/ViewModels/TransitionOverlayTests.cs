@@ -489,4 +489,19 @@ public class TransitionOverlayTests
         CanonicalDuration = 300_000,
         ResolvedFilePath = "C:/music/" + title + ".flac",
     };
+
+    [Fact]
+    public void Split_PutsTheOutgoingTrackAbove_WithoutTouchingTheOther()
+    {
+        const double top = 14, height = 98; // the ruler, and the whole control
+        var none = TransitionOverlayControl.LaneTransform(0, height, upper: true);
+        Assert.True(none.IsIdentity);
+        var above = TransitionOverlayControl.LaneTransform(1, height, upper: true);
+        var below = TransitionOverlayControl.LaneTransform(1, height, upper: false);
+        double middle = (top + height) / 2;
+        Assert.InRange(new Avalonia.Point(0, top).Transform(above).Y, top, middle);
+        Assert.True(new Avalonia.Point(0, height).Transform(above).Y < middle);
+        Assert.True(new Avalonia.Point(0, top).Transform(below).Y > middle);
+        Assert.InRange(new Avalonia.Point(0, height).Transform(below).Y, middle, height);
+    }
 }

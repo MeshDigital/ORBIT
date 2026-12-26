@@ -319,7 +319,7 @@
                                     Command="{Binding OpenDeckNextInCueForgeCommand}" IsVisible="{Binding CanEditDeckMix}"
                                     ToolTip.Tip="Edit the incoming track's cues"/>
                         </Grid>
-                        <controls:TransitionOverlayControl Grid.Row="1"
+                        <controls:TransitionOverlayControl Classes="splits-on-hover" Grid.Row="1"
                                                            AutomationProperties.Name="Mix timeline"
                                                            Model="{Binding LiveMix}"
                                                            FollowBars="{Binding DeckTimelineBars}"

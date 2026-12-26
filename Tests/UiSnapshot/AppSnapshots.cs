@@ -75,7 +75,7 @@ static partial class AppSnapshots
         problems.Report("start");
 
         var pages = (Environment.GetEnvironmentVariable("SNAP_PAGES")
-            ?? "Home,Search,Import,Projects,Users,Library,CueForge,Analysis,Intake,Vault,Player,FlowBuilder,Sets,EditLab,Settings,Dialogs,Setup,Playing,Deck").Split(',');
+            ?? "Home,Search,Import,Projects,Users,Library,CueForge,Analysis,Intake,Vault,Player,FlowBuilder,Sets,EditLab,Settings,SignIn,Dialogs,Setup,Playing,Deck").Split(',');
         var navigation = provider.GetRequiredService<INavigationService>();
         var n = 0;
         // SNAP_STEPS=playlist,track: of the deeper steps, only these.
@@ -92,6 +92,23 @@ static partial class AppSnapshots
         foreach (var page in pages)
         {
             main.Maintenance?.Duplicates?.Close(); // the Library's last picture leaves it open
+            if (page == "SignIn")
+            {
+                var splash = new SplashScreen();
+                splash.Show();
+                splash.UpdateStatus("Loading core services…", 35);
+                Shoot("Splash", splash);
+                splash.Close();
+                var connection = main.ConnectionViewModel;
+                connection.IsLoginOverlayVisible = true;
+                Shoot("SignIn");
+                connection.Username = "night_shift";
+                provider.GetRequiredService<IEventBus>().Publish(new ConnectionLifecycleStateChangedEvent("LoggingIn", "Disconnected", "login rejected: INVALIDPASS"));
+                window.GetVisualDescendants().OfType<TextBox>().First(t => t.Name == "PasswordBox").Text = "secret"; // made up
+                Shoot("SignIn-failed");
+                (connection.IsLoginOverlayVisible, connection.StatusText) = (false, "Disconnected");
+                continue;
+            }
             if (page == "Dialogs")
             {
                 foreach (var (name, dialog) in Dialogs(provider, playlist))
@@ -376,7 +393,11 @@ static partial class AppSnapshots
         });
         yield return ("starting", () => At(-6));
         yield return ("mixing", () => At(16));
-        yield return ("swapped", () => At(30));
+        // As under the mouse: the two waveforms apart.
+        yield return ("mixing-split", () => Overlay().Split = 1);
+        yield return ("swapped", () => { Overlay().ClearValue(SLSKDONET.Views.Avalonia.Controls.TransitionOverlayControl.SplitProperty); At(30); });
+        SLSKDONET.Views.Avalonia.Controls.TransitionOverlayControl Overlay() => window.GetVisualDescendants().OfType<PlayerDeck>().First()
+            .GetVisualDescendants().OfType<SLSKDONET.Views.Avalonia.Controls.TransitionOverlayControl>().First();
         yield return ("mini-mixing", () => { At(16); _mini = new MiniPlayerWindow { DataContext = player }; _mini.Show(); });
         yield return ("mini-shade-mixing", () => _mini!.IsShade = true);
         yield return ("mini-shade", () => At(-40));

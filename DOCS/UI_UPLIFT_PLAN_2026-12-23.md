@@ -184,6 +184,12 @@ Auto-Mix's set list shows whole transition names; the two keys stay on the track
 is missing on the artist line, quietly. Home: suggested actions and system status share one column, the last 7 days are
 part of Live operations, and the genre galaxy follows the theme.
 
+**Logo and sign-in (2026-12-26):** `OrbitMark` (an open orbit, a body on it, play in the middle) is drawn from the theme's
+colours; the startup screen and the sign-in card (`SignInView`) use it. Sign-in: cursor in the first empty field, Enter
+connects, Esc closes, the eye shows the password, and a refusal is explained in words. The program's icon is still the old
+one. **Mix under the mouse:** in Overlap the two live waveforms slide apart, outgoing above, and close again when the mouse
+leaves (`TransitionOverlayControl.Split`, class `splits-on-hover`); with "Reduce motion" they switch at once.
+
 **U1 as built:** Mica only, no acrylic fallback (acrylic shows the windows behind, which can make the nav text
 unreadable). Without Mica, or with Glass off, the same translucent shell sits on solid `Bg0`. Checked in the real app
 on Windows 11: Mica visible, Glass switched off and on live, Zen mode in and out. The rounded content layer costs
