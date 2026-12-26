@@ -125,7 +125,7 @@ public sealed class TrayIconController : IDisposable
         if (Application.Current is not { } app) return;
 
         // Cross-platform fallback (macOS / Linux, or if Win32 host failed).
-        // The multi-resolution .ico (16…256) instead of one 790 px PNG: OS picks the exact
+        // The multi-resolution .ico (16…256) instead of one large PNG: OS picks the exact
         // small-icon size for the current DPI, so the tray glyph stays crisp at 16/20/24/32 px.
         WindowIcon icon;
         using (var stream = AssetLoader.Open(new Uri(IconUri)))

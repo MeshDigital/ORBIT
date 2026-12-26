@@ -186,8 +186,8 @@ part of Live operations, and the genre galaxy follows the theme.
 
 **Logo and sign-in (2026-12-26):** `OrbitMark` (an open orbit, a body on it, play in the middle) is drawn from the theme's
 colours; the startup screen and the sign-in card (`SignInView`) use it. Sign-in: cursor in the first empty field, Enter
-connects, Esc closes, the eye shows the password, and a refusal is explained in words. The program's icon is still the old
-one. **Mix under the mouse:** in Overlap the two live waveforms slide apart, outgoing above, and close again when the mouse
+connects, Esc closes, the eye shows the password, and a refusal is explained in words. The program's icon
+is the same mark on a dark tile, drawn by `Tools/packaging/make-app-icon.ps1`. **Mix under the mouse:** in Overlap the two live waveforms slide apart, outgoing above, and close again when the mouse
 leaves (`TransitionOverlayControl.Split`, class `splits-on-hover`); with "Reduce motion" they switch at once.
 
 **U1 as built:** Mica only, no acrylic fallback (acrylic shows the windows behind, which can make the nav text
