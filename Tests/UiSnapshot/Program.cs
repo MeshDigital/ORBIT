@@ -406,7 +406,7 @@ sealed class NoWriter : IIntakeLibraryWriter
 {
     public string LibraryRoot => Path.GetTempPath();
     public string TargetPathFor(IntakeItemEntity item) => throw new NotSupportedException();
-    public Task<int> ImportFilesAsync(IReadOnlyList<string> paths, CancellationToken ct) => throw new NotSupportedException();
+    public Task<IntakeImportReport> ImportFilesAsync(IReadOnlyList<string> paths, CancellationToken ct) => throw new NotSupportedException();
     public Task<string> ReplaceAsync(IntakeItemEntity item, string newFile, CancellationToken ct) => throw new NotSupportedException();
     public Task<int> QueueUpgradesAsync(string title, IReadOnlyList<IntakeItemEntity> items, CancellationToken ct) => throw new NotSupportedException();
     public Task<int> SyncFolderPlaylistsAsync(string group, IReadOnlyList<IntakeFolderPlaylist> playlists, CancellationToken ct) => throw new NotSupportedException();
