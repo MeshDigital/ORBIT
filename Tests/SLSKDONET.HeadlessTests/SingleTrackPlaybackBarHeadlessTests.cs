@@ -90,6 +90,18 @@ public sealed class SingleTrackPlaybackBarHeadlessTests
                     Assert.NotNull(deck);
                     Assert.True(deck!.Bounds.Width > 0 && deck.Bounds.Height > 0);
 
+                    // The seek row comes once the audio is open. A machine without a sound device (GitHub's Windows
+                    // runners) can't open it: there the bar has to say why instead.
+                    var player = s.MainVm.PlayerViewModel;
+                    WaitUntil(s, () => player.IsTrackOpen || player.HasPlaybackError);
+                    if (!player.IsTrackOpen)
+                    {
+                        Assert.True(player.HasPlaybackError, "The track neither opened nor said why.");
+                        Assert.Contains(deck.GetVisualDescendants().OfType<TextBlock>(),
+                            t => t.IsEffectivelyVisible && !string.IsNullOrEmpty(t.Text) && t.Text == player.PlaybackError);
+                        return;
+                    }
+
                     var waveform = deck.GetVisualDescendants()
                         .OfType<WaveformControl>()
                         .FirstOrDefault(w => w.IsEffectivelyVisible);
