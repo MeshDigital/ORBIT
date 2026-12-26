@@ -1,12 +1,12 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vmDiag="clr-namespace:SLSKDONET.ViewModels.Diagnostics"
+        Classes="float"
         x:Class="SLSKDONET.Views.Avalonia.Dialogs.FeedbackDialog"
         x:DataType="vmDiag:FeedbackDialogViewModel"
         Title="Send feedback" Width="480" SizeToContent="Height"
         WindowStartupLocation="CenterOwner"
         CanResize="False"
-        Background="{StaticResource BrushBg2}" TransparencyLevelHint="AcrylicBlur"
         ExtendClientAreaToDecorationsHint="True">
 
     <StackPanel Margin="24" Spacing="16">

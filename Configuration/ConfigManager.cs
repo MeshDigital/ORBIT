@@ -250,6 +250,9 @@ public class ConfigManager
                 WindowX = double.TryParse(config["Window:X"], out var wx) ? wx : double.NaN,
                 WindowY = double.TryParse(config["Window:Y"], out var wy) ? wy : double.NaN,
                 WindowMaximized = bool.TryParse(config["Window:Maximized"], out var wm) && wm,
+                MiniPlayerX = double.TryParse(config["Window:MiniPlayerX"], out var miniX) ? miniX : double.NaN,
+                MiniPlayerY = double.TryParse(config["Window:MiniPlayerY"], out var miniY) ? miniY : double.NaN,
+                MiniPlayerShade = bool.TryParse(config["Window:MiniPlayerShade"], out var miniShade) && miniShade,
                 CloseToTray = !bool.TryParse(config["Window:CloseToTray"], out var ctt) || ctt, // Default true
 
                 // [Dashboard]
@@ -286,7 +289,9 @@ public class ConfigManager
 
                 // [Discover]
                 DiscoverUseBeatport = !bool.TryParse(config["Discover:UseBeatport"], out var dub) || dub,
-                ContextPanelWidth = int.TryParse(config["Layout:ContextPanelWidth"], out var cpw) ? cpw : 400,
+                // 400 was the fixed default every profile saved, so it means "never dragged" too.
+                ContextPanelWidth = int.TryParse(config["Layout:ContextPanelWidth"], out var cpw) && cpw != 400 ? cpw : 0,
+                NavMenuWidth = int.TryParse(config["Layout:NavMenuWidth"], out var nmw) ? nmw : 72,
                 DiscoverUseDeezer = !bool.TryParse(config["Discover:UseDeezer"], out var dud) || dud,
 
                 // [Enrichment]
@@ -308,6 +313,13 @@ public class ConfigManager
 
                 // [Privacy]
                 EnableKeyboardTelemetry = bool.TryParse(config["Privacy:EnableKeyboardTelemetry"], out var ekt) && ekt,
+
+                // [Appearance]
+                GlassEnabled = !bool.TryParse(config["Appearance:Glass"], out var glass) || glass, // Default true
+                Theme = Enum.TryParse<AppThemeChoice>(config["Appearance:Theme"], ignoreCase: true, out var theme) && Enum.IsDefined(theme) ? theme : AppThemeChoice.Dark,
+                ReduceMotion = bool.TryParse(config["Appearance:ReduceMotion"], out var reduceMotion) && reduceMotion, // Default false
+                PlayerDeckEnabled = !bool.TryParse(config["Appearance:PlayerDeck"], out var playerDeck) || playerDeck, // Default true
+                PlayerDeckLanes = bool.TryParse(config["Appearance:PlayerDeckLanes"], out var deckLanes) && deckLanes,
 
                 // [Advanced]
                 EnableNetworkActivityMonitor = !bool.TryParse(config["Advanced:EnableNetworkActivityMonitor"], out var enam) || enam, // Default true
@@ -529,6 +541,9 @@ public class ConfigManager
         iniContent.AppendLine($"X = {config.WindowX}");
         iniContent.AppendLine($"Y = {config.WindowY}");
         iniContent.AppendLine($"Maximized = {config.WindowMaximized}");
+        iniContent.AppendLine($"MiniPlayerX = {config.MiniPlayerX}");
+        iniContent.AppendLine($"MiniPlayerY = {config.MiniPlayerY}");
+        iniContent.AppendLine($"MiniPlayerShade = {config.MiniPlayerShade}");
         iniContent.AppendLine($"CloseToTray = {config.CloseToTray}");
 
         iniContent.AppendLine();
@@ -576,6 +591,7 @@ public class ConfigManager
         iniContent.AppendLine();
         iniContent.AppendLine("[Layout]");
         iniContent.AppendLine($"ContextPanelWidth = {config.ContextPanelWidth}");
+        iniContent.AppendLine($"NavMenuWidth = {config.NavMenuWidth}");
         iniContent.AppendLine();
         iniContent.AppendLine("[Discover]");
         iniContent.AppendLine($"UseBeatport = {config.DiscoverUseBeatport}");
@@ -606,6 +622,13 @@ public class ConfigManager
         iniContent.AppendLine($"EnableKeyboardTelemetry = {config.EnableKeyboardTelemetry}");
 
         iniContent.AppendLine();
+        iniContent.AppendLine("[Appearance]");
+        iniContent.AppendLine($"Glass = {config.GlassEnabled}");
+        iniContent.AppendLine($"Theme = {config.Theme}");
+        iniContent.AppendLine($"ReduceMotion = {config.ReduceMotion}");
+        iniContent.AppendLine($"PlayerDeck = {config.PlayerDeckEnabled}");
+        iniContent.AppendLine($"PlayerDeckLanes = {config.PlayerDeckLanes}");
+
         iniContent.AppendLine("[Advanced]");
         iniContent.AppendLine($"EnableNetworkActivityMonitor = {config.EnableNetworkActivityMonitor}");
         iniContent.AppendLine($"LabsEnabled = {config.LabsEnabled}");

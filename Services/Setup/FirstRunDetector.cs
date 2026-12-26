@@ -68,7 +68,9 @@ public static class FirstRunDetector
     // 25 = v0.5.4: drops on the beat (#907), Auto-Mix Drop Handover default + double-drop opt-in (#906),
     //      Mix / Mix now (#902), Search ranks the original first (#881), downloads no longer dropped as stalled
     //      (#878), minor keys repaired (#872), Cue Forge and Analysis tabs (#899, #901).
-    public const int CurrentSetupVersion = 25;
+    // 26 = the release after v0.5.4: the UI uplift (8-entry menu, player deck, title-bar search, mini player, light theme),
+    //      plus what master gained since: one-tempo mixes, waiting in peers' queues, upload limits, Library freezes fixed.
+    public const int CurrentSetupVersion = 26;
 
     /// <param name="fallbackDownloadDirectory">
     /// The folder ORBIT fills in when config.ini has none (<see cref="Configuration.AppConfig.FallbackDownloadDirectory"/>).

@@ -517,9 +517,10 @@ namespace SLSKDONET.ViewModels
             // A queued track that is missing or fails to open is skipped rather than ending
             // playback there. Bounded to one pass over the queue so a queue of nothing but broken
             // files can't loop forever.
+            var failed = new List<UnplayableTrack>();
             for (int attempts = 0; attempts < Math.Max(1, Queue.Count); attempts++)
             {
-                if (index < 0 || index >= Queue.Count) return;
+                if (index < 0 || index >= Queue.Count) break;
 
                 var track = Queue[index];
                 SetNowPlayingState(index, track);
@@ -533,21 +534,25 @@ namespace SLSKDONET.ViewModels
                 else
                 {
                     Serilog.Log.Warning("[Player] Queued track has no file on disk, skipping: {Artist} - {Title} ({Path})", track.Artist, track.Title, filePath);
+                    ShowPlaybackError(FileMissingText);
                 }
 
                 if (loaded)
                 {
                     SchedulePreloadNext();
+                    ReportUnplayable(failed, playing: true);
                     return;
                 }
+                failed.Add(new UnplayableTrack(track.Title ?? "Unknown", Missing: string.IsNullOrEmpty(filePath) || !System.IO.File.Exists(filePath)));
 
                 if (IsShuffling || RepeatMode == RepeatMode.One ||
                     NextPlayableIndex(index + 1, wrap: RepeatMode == RepeatMode.All) is not int next || next == index)
                 {
-                    return;
+                    break;
                 }
                 index = next;
             }
+            ReportUnplayable(failed, playing: false);
         }
 
         /// <summary>
@@ -715,6 +720,7 @@ namespace SLSKDONET.ViewModels
             if (version != _transitionAttachVersion) return;
             // Previous during this mix goes back to just before the outgoing track's drop.
             _mixOutgoingStructure = (outgoing.Model?.TrackUniqueHash, decision.OutgoingStructure);
+            _mixIncomingStructure = (preloadedPath, decision.IncomingStructure);
 
             if (decision.Path == SLSKDONET.Services.Transitions.PlaybackTransitionPath.Planned && decision.Plan is { } plan)
             {

@@ -435,6 +435,7 @@ public partial class TrackListViewModel : ReactiveObject, IDisposable
         {
             if (_isGridReviewFilter == value) return;
             this.RaiseAndSetIfChanged(ref _isGridReviewFilter, value);
+            this.RaisePropertyChanged(nameof(HasActiveFilters));
             if (!value)
             {
                 _gridReviewHashes = null;
@@ -877,7 +878,7 @@ public partial class TrackListViewModel : ReactiveObject, IDisposable
     /// <summary>True when anything narrows the list. Drives the toolbar's "Clear" button and the
     /// "no matches" empty state (vs. the "this playlist is empty" one).</summary>
     public bool HasActiveFilters =>
-        !string.IsNullOrWhiteSpace(_searchText) || !_isFilterAll || _isFilterLiked || _isFilterNeedsReview
+        !string.IsNullOrWhiteSpace(_searchText) || !_isFilterAll || _isFilterLiked || _isFilterNeedsReview || _isGridReviewFilter
         || !string.IsNullOrEmpty(_camelotKeyFilter) || !string.IsNullOrEmpty(_qualityTierFilter)
         || !string.IsNullOrEmpty(_vocalFilter)
         || _isBouncerActive || !string.IsNullOrEmpty(_vibeFilter)
@@ -901,6 +902,7 @@ public partial class TrackListViewModel : ReactiveObject, IDisposable
         _filterArtist = string.Empty; this.RaisePropertyChanged(nameof(FilterArtist));
         _filterTitle = string.Empty; this.RaisePropertyChanged(nameof(FilterTitle));
         _isFilterNeedsReview = false; this.RaisePropertyChanged(nameof(IsFilterNeedsReview));
+        _isGridReviewFilter = false; _gridReviewHashes = null; this.RaisePropertyChanged(nameof(IsGridReviewFilter));
         _isFilterDownloaded = false; this.RaisePropertyChanged(nameof(IsFilterDownloaded));
         _isFilterPending = false; this.RaisePropertyChanged(nameof(IsFilterPending));
         _isFilterLiked = false; _likedHashes = null; this.RaisePropertyChanged(nameof(IsFilterLiked));
@@ -983,7 +985,7 @@ public partial class TrackListViewModel : ReactiveObject, IDisposable
     // What is actually shown: your column choices, minus the least important columns when the
     // list is too narrow for them (e.g. with the context panel open) — see TrackListColumnLayout.
     private double _listWidth;
-    private TrackListColumns _columns = new(true, true, true, true, true);
+    private TrackListColumns _columns = new(true, true, true, true, true, Vocals: true);
 
     /// <summary>Set by the view whenever the track list is resized.</summary>
     public double ListWidth
@@ -994,19 +996,26 @@ public partial class TrackListViewModel : ReactiveObject, IDisposable
 
     // Toolbar responsiveness (TrackListColumnLayout.FitToolbar): what doesn't fit moves into the
     // Filters menu instead of being clipped (the search box and chips used to be cut off mid-word).
-    private (bool TierChips, bool StatusSegment) _toolbar = (true, true);
+    private TrackListToolbar _toolbar = new(true, true, true);
     public bool ShowTierChips => _toolbar.TierChips;
     public bool ShowStatusSegment => _toolbar.StatusSegment;
+    public bool ShowGridReviewChip => _toolbar.GridReview;
+    public bool ShowDoubleDropChip => IsMixModeEnabled && _toolbar.DoubleDrop;
+    public bool ShowDoubleDropInMenu => IsMixModeEnabled && !_toolbar.DoubleDrop;
     public bool ShowTierFiltersInMenu => !_toolbar.TierChips;
     public bool IsToolbarNarrow => !_toolbar.StatusSegment;
 
     private void RefitToolbar()
     {
-        var fitted = TrackListColumnLayout.FitToolbar(_listWidth);
-        if (fitted == _toolbar) return;
+        var fitted = TrackListColumnLayout.FitToolbar(_listWidth, _isMixModeEnabled);
+        var changed = fitted != _toolbar;
         _toolbar = fitted;
+        this.RaisePropertyChanged(nameof(ShowDoubleDropChip)); // these two also follow Mix mode itself
+        this.RaisePropertyChanged(nameof(ShowDoubleDropInMenu));
+        if (!changed) return;
         this.RaisePropertyChanged(nameof(ShowTierChips));
         this.RaisePropertyChanged(nameof(ShowStatusSegment));
+        this.RaisePropertyChanged(nameof(ShowGridReviewChip));
         this.RaisePropertyChanged(nameof(ShowTierFiltersInMenu));
         this.RaisePropertyChanged(nameof(IsToolbarNarrow));
     }
@@ -1037,12 +1046,13 @@ public partial class TrackListViewModel : ReactiveObject, IDisposable
         get => _isVocalsColumnVisible;
         set
         {
-            if (this.RaiseAndSetIfChanged(ref _isVocalsColumnVisible, value) == value)
-                this.RaisePropertyChanged(nameof(ShowVocalsColumn));
+            if (_isVocalsColumnVisible == value) return;
+            this.RaiseAndSetIfChanged(ref _isVocalsColumnVisible, value);
+            RefitColumns();
         }
     }
 
-    public bool ShowVocalsColumn => _isVocalsColumnVisible && _columns.Energy;
+    public bool ShowVocalsColumn => _columns.Vocals;
 
     public bool ShowEnergyColumn => _columns.Energy;
     public bool ShowFormatColumn => _columns.Format;
@@ -1055,6 +1065,9 @@ public partial class TrackListViewModel : ReactiveObject, IDisposable
     public bool ShowArtistColumn => _columns.ArtistColumn;
     /// <summary>Narrow list: the artist is shown as a second line under the title instead.</summary>
     public bool ShowArtistUnderTitle => !_columns.ArtistColumn;
+
+    /// <summary>Mix mode with room for it: transition badges show their label, not just the icon.</summary>
+    public bool ShowMixLabel => _columns.MixLabel;
 
     private void RefitColumns()
     {
@@ -1069,7 +1082,9 @@ public partial class TrackListViewModel : ReactiveObject, IDisposable
             _forensicsColumnWidth,
             _durationColumnWidth,
             _ratingColumnWidth,
-            _preparationColumnWidth);
+            _preparationColumnWidth,
+            wantVocals: _isVocalsColumnVisible,
+            wantMixLabel: _isMixModeEnabled);
         if (fitted == _columns) return;
         _columns = fitted;
         this.RaisePropertyChanged(nameof(ShowEnergyColumn));
@@ -1083,6 +1098,7 @@ public partial class TrackListViewModel : ReactiveObject, IDisposable
         this.RaisePropertyChanged(nameof(ShowInsertAction));
         this.RaisePropertyChanged(nameof(ShowArtistColumn));
         this.RaisePropertyChanged(nameof(ShowArtistUnderTitle));
+        this.RaisePropertyChanged(nameof(ShowMixLabel));
     }
     
     // ListBox Selection Binding
@@ -1864,6 +1880,8 @@ public partial class TrackListViewModel : ReactiveObject, IDisposable
                 // badge showing).
                 if (value) FlowWarningDismissed = false;
                 this.RaisePropertyChanged(nameof(ShowFlowWarningBanner));
+                RefitColumns();
+                RefitToolbar();
                 // Only downloaded tracks show while Mix mode is on, so the list must refresh on
                 // both transitions, not just hide the badges.
                 RefreshFilteredTracks();

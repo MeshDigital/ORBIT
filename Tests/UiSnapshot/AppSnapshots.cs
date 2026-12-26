@@ -33,7 +33,8 @@ using SLSKDONET.Views.Avalonia.Dialogs;
 /// ORBIT's real main window, services and navigation on a throwaway profile with a library of 72
 /// made-up tracks, opening each page the way the sidebar does. Nothing is played or sent online, and
 /// the background services the app starts after its window are left alone.
-/// Prints warnings and binding errors per page. Opt-in: SNAP_ONLY=app (SNAP_PAGES=Library,Home to pick).
+/// Prints warnings and binding errors per page. Opt-in: SNAP_ONLY=app (SNAP_PAGES=Library,Home to pick,
+/// SNAP_THEME=Light for the light theme).
 /// </summary>
 static partial class AppSnapshots
 {
@@ -60,6 +61,8 @@ static partial class AppSnapshots
 
         var config = provider.GetRequiredService<AppConfig>();
         config.LabsEnabled = true;
+        if (Enum.TryParse<AppThemeChoice>(Environment.GetEnvironmentVariable("SNAP_THEME"), out var theme)) config.Theme = theme;
+        SLSKDONET.Views.Avalonia.AppTheme.Apply(config.Theme);
         (config.WindowWidth, config.WindowHeight) = (width, height); // the window restores these after it opens
         var main = provider.GetRequiredService<MainViewModel>();
         var window = new MainWindow { DataContext = main, Width = width, Height = height };
@@ -72,9 +75,11 @@ static partial class AppSnapshots
         problems.Report("start");
 
         var pages = (Environment.GetEnvironmentVariable("SNAP_PAGES")
-            ?? "Home,Search,Import,Projects,Users,Library,CueForge,Analysis,Intake,Vault,Player,FlowBuilder,Sets,EditLab,Settings,Dialogs,Setup,Playing").Split(',');
+            ?? "Home,Search,Import,Projects,Users,Library,CueForge,Analysis,Intake,Vault,Player,FlowBuilder,Sets,EditLab,Settings,Dialogs,Setup,Playing,Deck").Split(',');
         var navigation = provider.GetRequiredService<INavigationService>();
         var n = 0;
+        // SNAP_STEPS=playlist,track: of the deeper steps, only these.
+        var steps = Environment.GetEnvironmentVariable("SNAP_STEPS")?.Split(',');
         void Shoot(string name, Window? other = null)
         {
             WorkstationSnapshots.Settle(pump, other is null ? 2500 : 1000);
@@ -97,12 +102,14 @@ static partial class AppSnapshots
                 }
                 continue;
             }
-            if (page is "Setup" or "Playing")
+            if (page is "Setup" or "Playing" or "Deck")
             {
-                foreach (var (name, open) in page == "Setup" ? Setup(main, window) : Playing(provider, main, playlist, window))
+                foreach (var (name, open) in page == "Setup" ? Setup(main, window)
+                    : page == "Deck" ? Deck(provider, main, playlist, window) : Playing(provider, main, playlist, window))
                 {
                     open();
-                    Shoot($"{page}-{name}");
+                    if (_mini is { } mini) Shoot($"{page}-{name}", mini);
+                    else Shoot($"{page}-{name}");
                 }
                 continue;
             }
@@ -110,11 +117,37 @@ static partial class AppSnapshots
             Shoot(page);
             foreach (var (name, open) in Deeper(page, provider, window, playlist))
             {
+                if (steps != null && !steps.Contains(name)) continue;
                 open();
                 Shoot($"{page}-{name}");
             }
         }
         window.Close();
+    }
+
+    /// <summary>
+    /// The same made-up library as a profile the real app can open: setup and tour done, no account, nothing
+    /// online. For checks a headless photo can't make (Mica, focus, real rendering).
+    /// </summary>
+    public static void DemoProfile(string profile, Action pump)
+    {
+        if (Directory.EnumerateFileSystemEntries(profile).Any())
+            throw new InvalidOperationException($"{profile} is not empty; a demo profile needs its own new folder.");
+        Environment.SetEnvironmentVariable("ORBIT_PROFILE_DIR", profile);
+        Environment.SetEnvironmentVariable("ORBIT_DB_PATH", null);
+
+        var services = new ServiceCollection();
+        SLSKDONET.App.ConfigureSharedServices(services);
+        var provider = services.BuildServiceProvider();
+        Wait(Task.Run(() => provider.GetRequiredService<DatabaseService>().InitAsync()), pump);
+        Seed(profile);
+
+        var config = provider.GetRequiredService<AppConfig>();
+        config.SetupCompleted = config.TourCompleted = config.LabsEnabled = true;
+        config.SetupVersion = SLSKDONET.Services.Setup.FirstRunDetector.CurrentSetupVersion;
+        config.AutoConnectEnabled = config.EnableUpdateCheck = false;
+        provider.GetRequiredService<ConfigManager>().Save(config);
+        Console.WriteLine($"Demo profile ready. Start it with: ORBIT.exe --profile \"{profile}\"");
     }
 
     /// <summary>What a user opens next on a page.</summary>
@@ -127,7 +160,8 @@ static partial class AppSnapshots
                 yield return ("playlist", () => library.Projects.SelectedProject = library.Projects.AllProjects.First(p => p.Id == playlist));
                 yield return ("track", () => Select(1));
                 yield return ("tracks", () => Select(3));
-                yield return ("all", () => library.Projects.LoadAllTracksCommand.Execute(null));
+                yield return ("mix", () => library.Tracks.IsMixModeEnabled = true);
+                yield return ("all", () => { library.Tracks.IsMixModeEnabled = false; library.Projects.LoadAllTracksCommand.Execute(null); });
                 yield return ("liked", () => library.ShowLikedTracksCommand.Execute(null));
                 yield return ("folders", () => library.OpenSourcesCommand.Execute(null));
                 yield return ("health", () => { library.IsSourcesOpen = false; library.OpenLibraryHealthCommand.Execute(null); });
@@ -297,6 +331,66 @@ static partial class AppSnapshots
         if (player.IsAmbientMode) player.ToggleAmbientModeCommand.Execute(null); // the idle timer turns it on
     }
 
+    /// <summary>The new player deck through a mix: coming up, starting, at the bass swap, as lanes, narrow.
+    /// The engine is not running, so the numbers it would report are set by hand.</summary>
+    /// <summary>Set while the photo is of the mini player instead of the main window.</summary>
+    private static MiniPlayerWindow? _mini;
+
+    private static IEnumerable<(string Name, Action Open)> Deck(IServiceProvider provider, MainViewModel main, Guid playlist, Window window)
+    {
+        var library = provider.GetRequiredService<LibraryViewModel>();
+        var events = provider.GetRequiredService<IEventBus>();
+        var player = main.PlayerViewModel;
+        void Set(string name, object? value) => typeof(PlayerViewModel).GetProperty(name)!.SetValue(player, value);
+        void SetField(string name, object? value) => typeof(PlayerViewModel)
+            .GetField(name, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.SetValue(player, value);
+        void At(double seconds)
+        {
+            SetField("_preloadedQueueIndex", (int?)1);
+            SetField("_liveMixName", "Drop Handover");
+            Set(nameof(PlayerViewModel.DeckNextTrack), player.Queue[1]);
+            Set(nameof(PlayerViewModel.LiveMixPositionSeconds), seconds);
+            player.Position = (float)((player.LiveMix!.SourceTrigger + seconds) / Duration);
+            typeof(PlayerViewModel).GetMethod("UpdateDeck", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.Invoke(player, null);
+        }
+        yield return ("library", () => provider.GetRequiredService<INavigationService>().NavigateTo("Library"));
+        yield return ("playlist", () => library.Projects.SelectedProject = library.Projects.AllProjects.First(p => p.Id == playlist));
+        yield return ("coming-up", () =>
+        {
+            events.Publish(new PlayerDeckChangedEvent(true, false));
+            player.ClearQueueCommand.Execute(null);
+            foreach (var track in library.Tracks.FilteredTracks.Cast<PlaylistTrackViewModel>().Take(8)) player.Queue.Add(track);
+            player.CurrentTrack = player.Queue[0];
+            (player.TrackTitle, player.TrackArtist) = (player.Queue[0].Title, player.Queue[0].Artist);
+            player.IsPlayerVisible = true;
+            Set(nameof(PlayerViewModel.IsTrackOpen), true);
+            var bar = 4 * 60 / 174.0;
+            Set(nameof(PlayerViewModel.LiveMix), new TransitionOverlayModel
+            {
+                ProjectBpm = 174, OutgoingBpm = 174, IncomingBpm = 174, SourceTrigger = 80 * bar, TargetTrigger = 16 * bar, WindowSeconds = 32 * bar,
+                PreSeconds = 20 * bar, PostSeconds = 20 * bar, OutgoingDuration = Duration, IncomingDuration = Duration,
+                OutgoingGain = new[] { 1f, 1f, 1f, 0.6f, 0f }, IncomingGain = new[] { 0f, 0.5f, 1f, 1f, 1f },
+                Markers = new[] { new OverlayMarker(16 * bar, "Bass swap"), new OverlayMarker(24 * bar, "Drop in") },
+            });
+            At(-40);
+        });
+        yield return ("starting", () => At(-6));
+        yield return ("mixing", () => At(16));
+        yield return ("swapped", () => At(30));
+        yield return ("mini-mixing", () => { At(16); _mini = new MiniPlayerWindow { DataContext = player }; _mini.Show(); });
+        yield return ("mini-shade-mixing", () => _mini!.IsShade = true);
+        yield return ("mini-shade", () => At(-40));
+        yield return ("mini", () => _mini!.IsShade = false);
+        _mini?.Close();
+        _mini = null;
+        yield return ("lanes", () => { At(16);  events.Publish(new PlayerDeckChangedEvent(true, true)); });
+        var width = window.Width;
+        yield return ("narrow", () => window.Width = 900);
+        window.Width = width;
+        yield return ("settings", () => provider.GetRequiredService<INavigationService>().NavigateTo("Settings"));
+        events.Publish(new PlayerDeckChangedEvent(true, false));
+    }
+
     /// <summary>The windows DialogService opens, with the same view models.</summary>
     private static IEnumerable<(string Name, Window Dialog)> Dialogs(IServiceProvider provider, Guid playlist)
     {
@@ -391,7 +485,8 @@ static partial class AppSnapshots
             db.AudioFeatures.Add(Features($"t{i}", bpm, key, genre, energy));
             var bar = 4 * 60 / bpm;
             foreach (var (bars, type, label, slot) in new[] { (0, CuePointType.Intro, "Intro", 0), (32, CuePointType.Build, "Build", 1), (48, CuePointType.Drop, "Drop 1", 2), (112, CuePointType.Outro, "Outro", 3) })
-                if (bars * bar < Duration) db.CuePoints.Add(new CuePointEntity { TrackUniqueHash = $"t{i}", TimestampInSeconds = bars * bar, Type = type, Label = label, SlotIndex = slot, IsAutoGenerated = true });
+                if (bars * bar < Duration) db.CuePoints.Add(new CuePointEntity { TrackUniqueHash = $"t{i}", TimestampInSeconds = bars * bar, Type = type, Label = label, SlotIndex = slot, IsAutoGenerated = true,
+                    Color = SLSKDONET.Services.Rekordbox.RekordboxCueColors.HexForRole(Enum.Parse<CueRole>(type.ToString())) }); // coloured, as Generate does
         }
 
         var offset = 0;

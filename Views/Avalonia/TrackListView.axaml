@@ -79,10 +79,6 @@
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="CornerRadius" Value="{StaticResource RadiusSm}"/>
         </Style>
-        <!-- Harmonic-mixing highlight (keys compatible with the selected track) -->
-        <Style Selector="Border.track-row.harmonic-match:not(.selected)">
-            <Setter Property="Background" Value="{StaticResource BrushAccentSubtle}"/>
-        </Style>
 
         <Style Selector="Border.key-badge">
             <Setter Property="CornerRadius" Value="{StaticResource RadiusSm}"/>
@@ -91,8 +87,12 @@
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="BorderBrush" Value="Transparent"/>
         </Style>
-        <Style Selector="Border.key-badge.harmonic-match">
-            <Setter Property="BorderBrush" Value="{StaticResource BrushAccent}"/>
+        <!-- Key fits the selected track: a dot beside the badge. Tinting the row made it look selected. -->
+        <Style Selector="Ellipse.harmonic-dot">
+            <Setter Property="Width" Value="6"/>
+            <Setter Property="Height" Value="6"/>
+            <Setter Property="Fill" Value="{StaticResource BrushAccent}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
         <Style Selector="Border.key-badge.exact-match">
             <Setter Property="BorderBrush" Value="{StaticResource BrushText0}"/>
@@ -132,11 +132,23 @@
         </Style>
 
         <Style Selector="Button.transition-badge">
-            <Setter Property="Padding" Value="8,2"/>
+            <Setter Property="Padding" Value="8,0"/>
+            <Setter Property="Height" Value="24"/>
+            <Setter Property="MinHeight" Value="24"/>
+            <Setter Property="MinWidth" Value="24"/>
+            <!-- With its 8 px margin this is TrackListColumnLayout.MixLabelWidth. -->
+            <Setter Property="MaxWidth" Value="142"/>
             <Setter Property="CornerRadius" Value="{StaticResource RadiusSm}"/>
             <Setter Property="Background" Value="{StaticResource BrushBg3}"/>
             <Setter Property="BorderBrush" Value="{StaticResource BrushBorder1}"/>
             <Setter Property="BorderThickness" Value="1"/>
+        </Style>
+        <!-- Outside Mix mode it is a row action like the others: there when you point at the row, or tab to it. -->
+        <Style Selector="Button.transition-badge:not(.in-mix)">
+            <Setter Property="Opacity" Value="0"/>
+        </Style>
+        <Style Selector="Border.track-row:pointerover Button.transition-badge, Button.transition-badge:focus-visible">
+            <Setter Property="Opacity" Value="1"/>
         </Style>
         <Style Selector="Button.transition-badge.strong">
             <Setter Property="Background" Value="{StaticResource BrushSuccessSubtle}"/>
@@ -187,10 +199,11 @@
                     <ToggleButton Classes="chip" Content="Low bitrate" IsChecked="{Binding IsTierLowFilter, Mode=TwoWay}"
                                   IsVisible="{Binding ShowTierChips}" ToolTip.Tip="Lossy files under 320 kbps"/>
                     <ToggleButton Classes="chip" Content="Grid review" IsChecked="{Binding IsGridReviewFilter, Mode=TwoWay}"
+                                  IsVisible="{Binding ShowGridReviewChip}"
                                   ToolTip.Tip="Tracks whose beat grid is low-confidence and unverified"/>
 
                     <!-- Always shown: the vocals filter and the vocal scan live here. On a narrow list the quality
-                         chips (and below 560 px the status segment) move in here too. -->
+                         chips, Grid review and the status segment move in here too. -->
                     <Button Classes="icon small" Classes.active="{Binding HasActiveFilters}"
                             ToolTip.Tip="More filters">
                         <PathIcon Data="{StaticResource icon_filter}" Width="16" Height="16"/>
@@ -210,6 +223,9 @@
                                           IsVisible="{Binding ShowTierFiltersInMenu}"/>
                                 <MenuItem Header="Low bitrate (under 320)" ToggleType="CheckBox" IsChecked="{Binding IsTierLowFilter, Mode=TwoWay}"
                                           IsVisible="{Binding ShowTierFiltersInMenu}"/>
+                                <MenuItem Header="Grid review" ToggleType="CheckBox" IsChecked="{Binding IsGridReviewFilter, Mode=TwoWay}"
+                                          IsVisible="{Binding !ShowGridReviewChip}"
+                                          ToolTip.Tip="Tracks whose beat grid is low-confidence and unverified"/>
                                 <Separator IsVisible="{Binding ShowTierFiltersInMenu}"/>
                                 <MenuItem Header="Vocals: All" ToggleType="Radio" GroupName="VocalFilterMenu" IsChecked="{Binding IsVocalFilterAll, Mode=TwoWay}"/>
                                 <MenuItem Header="Vocals: Vocal" ToggleType="Radio" GroupName="VocalFilterMenu" IsChecked="{Binding IsVocalFilterVocal, Mode=TwoWay}"/>
@@ -222,6 +238,9 @@
                                           ToolTip.Tip="Estimate how much singing each track has, for tracks not scanned yet. Runs in the background; you can pause it."/>
                                 <MenuItem Header="Stop vocal scan" Command="{Binding StopQuickVocalScanCommand}"
                                           IsVisible="{Binding IsQuickVocalScanRunning}"/>
+                                <Separator IsVisible="{Binding ShowDoubleDropInMenu}"/>
+                                <MenuItem Header="Mix: allow double drops" ToggleType="CheckBox" IsChecked="{Binding AllowDoubleDropInMix, Mode=TwoWay}"
+                                          IsVisible="{Binding ShowDoubleDropInMenu}"/>
                             </MenuFlyout>
                         </Button.Flyout>
                     </Button>
@@ -279,12 +298,12 @@
                             ToolTip.Tip="Leave Mix mode: hide the transition badges and show tracks that aren't downloaded again. Playback continues.">
                         <StackPanel Orientation="Horizontal" Spacing="4">
                             <PathIcon Data="{StaticResource icon_mix}" Width="14" Height="14"/>
-                            <TextBlock Text="Mix" IsVisible="{Binding !IsToolbarNarrow}"/>
+                            <TextBlock Text="Mix" IsVisible="{Binding ShowTierChips}"/>
                             <PathIcon Data="{StaticResource icon_close}" Width="10" Height="10"/>
                         </StackPanel>
                     </Button>
                     <ToggleButton Classes="chip" IsChecked="{Binding AllowDoubleDropInMix, Mode=TwoWay}"
-                                  IsVisible="{Binding IsMixModeEnabled}"
+                                  IsVisible="{Binding ShowDoubleDropChip}"
                                   ToolTip.Tip="Optional: let Auto-Mix continue both tracks past the first drop (Drop Sync / Rolling double-drop overlap). Off keeps the normal clean handover.">
                         <TextBlock Text="Double drop"/>
                     </ToggleButton>
@@ -542,11 +561,10 @@
 
             <controls:VirtualGrid.ItemTemplate>
                 <DataTemplate DataType="vm:PlaylistTrackViewModel">
-                    <Border Classes="track-row"
-                            Classes.harmonic-match="{Binding IsHarmonicMatch}"
+                    <!-- One height for every row: 40 plus the line under it. The focus outline must not add to it. -->
+                    <Border Classes="track-row" Height="41"
                             Focusable="True">
-                        <Grid RowDefinitions="40,Auto">
-                        <Grid Grid.Row="0">
+                        <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="60"/>
                                 <ColumnDefinition Width="Auto"/>
@@ -571,7 +589,7 @@
                                         <!-- No art: colour + letter tile so missing-art rows stay distinguishable. -->
                                         <Border Background="{Binding FallbackArtBrush}" IsVisible="{Binding Artwork.Image, Converter={x:Static ObjectConverters.IsNull}}">
                                             <TextBlock Text="{Binding FallbackArtLetter}" FontSize="{StaticResource TextSizeBodySm}" FontWeight="SemiBold"
-                                                       Foreground="{StaticResource BrushText0}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                       Foreground="{StaticResource BrushOnCover}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                         </Border>
                                     </Panel>
                                 </Border>
@@ -609,20 +627,48 @@
                             </Panel>
 
                             <!-- Title. In a narrow list the artist folds onto a second line here. -->
-                            <StackPanel Grid.Column="4" Margin="12,0" VerticalAlignment="Center" Spacing="0">
-                                <TextBlock Text="{Binding Title}" Classes="body" Foreground="{StaticResource BrushText0}" FontWeight="Medium"
-                                           TextTrimming="CharacterEllipsis" MaxLines="1"/>
-                                <TextBlock Text="{Binding Artist}" Classes="caption" Foreground="{StaticResource BrushText1}"
-                                           TextTrimming="CharacterEllipsis" MaxLines="1"
-                                           IsVisible="{ReflectionBinding $parent[UserControl].DataContext.ShowArtistUnderTitle}"/>
-                            </StackPanel>
+                            <Grid Grid.Column="4" ColumnDefinitions="*,Auto" Margin="12,0">
+                                <StackPanel VerticalAlignment="Center" Spacing="0">
+                                    <TextBlock Text="{Binding Title}" Classes="body" Foreground="{StaticResource BrushText0}" FontWeight="Medium"
+                                               TextTrimming="CharacterEllipsis" MaxLines="1"/>
+                                    <TextBlock Text="{Binding Artist}" Classes="caption" Foreground="{StaticResource BrushText1}"
+                                               TextTrimming="CharacterEllipsis" MaxLines="1"
+                                               IsVisible="{ReflectionBinding $parent[UserControl].DataContext.ShowArtistUnderTitle}"/>
+                                </StackPanel>
+                                <!-- Transition into the next row. Inside the row, so every row keeps one height; the label shows in
+                                     Mix mode when it fits, otherwise the icon alone (the tooltip always names the transition). -->
+                                <Button Grid.Column="1"
+                                        IsVisible="{Binding ShowMixTransitionBadge}"
+                                        Command="{ReflectionBinding $parent[UserControl].DataContext.OpenMixTransitionCommand}"
+                                        CommandParameter="{Binding}"
+                                        Classes="transition-badge"
+                                        Classes.in-mix="{ReflectionBinding $parent[UserControl].DataContext.IsMixModeEnabled}"
+                                        Classes.strong="{Binding IsTransitionStrong}"
+                                        Classes.good="{Binding IsTransitionGood}"
+                                        Classes.fair="{Binding IsTransitionFair}"
+                                        Classes.caution="{Binding IsTransitionCaution}"
+                                        Margin="8,0,0,0" VerticalAlignment="Center"
+                                        Cursor="Hand"
+                                        AutomationProperties.Name="{Binding TransitionTooltip}"
+                                        ToolTip.Tip="{Binding TransitionTooltip}">
+                                    <DockPanel>
+                                        <Panel DockPanel.Dock="Left" VerticalAlignment="Center">
+                                            <PathIcon Data="{StaticResource icon_alert}" Width="10" Height="10" Foreground="{StaticResource BrushText0}" IsVisible="{Binding HasTransitionWarning}"/>
+                                            <PathIcon Data="{StaticResource icon_edit}" Width="10" Height="10" Foreground="{StaticResource BrushText0}" IsVisible="{Binding !HasTransitionWarning}"/>
+                                        </Panel>
+                                        <TextBlock Text="{Binding TransitionPresetLabel}" Classes="caption" FontWeight="SemiBold" Foreground="{StaticResource BrushText0}"
+                                                   Margin="4,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxLines="1"
+                                                   IsVisible="{ReflectionBinding $parent[UserControl].DataContext.ShowMixLabel}"/>
+                                    </DockPanel>
+                                </Button>
+                            </Grid>
 
                             <!-- Energy contour (analysed audio) -->
                             <Panel Grid.Column="5" Width="{ReflectionBinding $parent[UserControl].DataContext.EnergyColumnWidth}" IsVisible="{ReflectionBinding $parent[UserControl].DataContext.ShowEnergyColumn}">
                                 <controls:SparklineControl
                                     Points="{Binding EnergyCurvePoints}"
-                                    LineBrush="{StaticResource BrushAccent}"
-                                    FillBrush="{StaticResource BrushAccentSubtle}"
+                                    LineBrush="{StaticResource BrushText2}"
+                                    FillBrush="{StaticResource BrushHover}"
                                     LineThickness="1.2"
                                     Height="20" Margin="8,0"
                                     VerticalAlignment="Center"
@@ -631,7 +677,7 @@
                             </Panel>
 
                             <!-- BPM + Camelot key -->
-                            <StackPanel Grid.Column="6" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="8,0" IsVisible="{Binding HasBpm}">
+                            <StackPanel Grid.Column="6" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="8,0,4,0" IsVisible="{Binding HasBpm}">
                                 <!-- Grid needs review (#221): fixed-width marker, not a pill; the tooltip carries the confidence. -->
                                 <Panel Width="12" VerticalAlignment="Center">
                                     <PathIcon Data="{StaticResource icon_alert}" Width="12" Height="12"
@@ -640,15 +686,17 @@
                                               ToolTip.Tip="{Binding GridReviewTip}"/>
                                 </Panel>
                                 <TextBlock Text="{Binding BpmDisplay}" Classes="mono" Width="28" TextAlignment="Right" VerticalAlignment="Center"/>
-                                <Border Classes="key-badge"
-                                        Classes.harmonic-match="{Binding IsHarmonicMatch}"
-                                        Classes.exact-match="{Binding IsExactKeyMatch}"
-                                        Background="{Binding ColorBrush}"
-                                        VerticalAlignment="Center"
-                                        ToolTip.Tip="{Binding KeyDisplay}">
-                                    <TextBlock Text="{Binding CamelotDisplay}" Classes="mono" FontSize="{StaticResource TextSizeCaption}" FontWeight="SemiBold"
-                                               Foreground="{Binding KeyTextBrush}" HorizontalAlignment="Center"/>
-                                </Border>
+                                <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                    <Border Classes="key-badge"
+                                            Classes.exact-match="{Binding IsExactKeyMatch}"
+                                            Background="{Binding ColorBrush}"
+                                            VerticalAlignment="Center"
+                                            ToolTip.Tip="{Binding KeyDisplay}">
+                                        <TextBlock Text="{Binding CamelotDisplay}" Classes="mono" FontSize="{StaticResource TextSizeCaption}" FontWeight="SemiBold"
+                                                   Foreground="{Binding KeyTextBrush}" HorizontalAlignment="Center"/>
+                                    </Border>
+                                    <Ellipse Classes="harmonic-dot" IsVisible="{Binding IsHarmonicMatch}" ToolTip.Tip="Key mixes well with the selected track"/>
+                                </StackPanel>
                             </StackPanel>
 
                             <!-- Quality tier badge: format + bitrate -->
@@ -673,32 +721,36 @@
                             </Panel>
 
                             <!-- Rating + like -->
-                            <StackPanel Grid.Column="10" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" Margin="12,0" Width="{ReflectionBinding $parent[UserControl].DataContext.RatingColumnWidth}"
-                                        IsVisible="{ReflectionBinding $parent[UserControl].DataContext.ShowRatingColumn}">
-                                <controls:StarRatingControl Rating="{Binding Rating, Mode=TwoWay}" StarSize="11"/>
-                                <ToggleButton IsChecked="{Binding IsLiked, Mode=TwoWay}"
-                                              Background="Transparent" BorderThickness="0" Padding="0" Cursor="Hand"
-                                              ToolTip.Tip="Like">
-                                    <Panel>
-                                        <PathIcon Data="{StaticResource icon_heart_outline}" Width="12" Height="12" Foreground="{StaticResource BrushText3}" IsVisible="{Binding !IsLiked}"/>
-                                        <PathIcon Data="{StaticResource icon_heart}" Width="12" Height="12" Foreground="{StaticResource BrushError}" IsVisible="{Binding IsLiked}"/>
-                                    </Panel>
-                                </ToggleButton>
-                            </StackPanel>
+                            <Panel Grid.Column="10" Width="{ReflectionBinding $parent[UserControl].DataContext.RatingColumnWidth}"
+                                   IsVisible="{ReflectionBinding $parent[UserControl].DataContext.ShowRatingColumn}">
+                                <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" Margin="12,0,0,0">
+                                    <controls:StarRatingControl Rating="{Binding Rating, Mode=TwoWay}" StarSize="11"/>
+                                    <ToggleButton IsChecked="{Binding IsLiked, Mode=TwoWay}"
+                                                  Background="Transparent" BorderThickness="0" Padding="0" Cursor="Hand"
+                                                  ToolTip.Tip="Like">
+                                        <Panel>
+                                            <PathIcon Data="{StaticResource icon_heart_outline}" Width="12" Height="12" Foreground="{StaticResource BrushText3}" IsVisible="{Binding !IsLiked}"/>
+                                            <PathIcon Data="{StaticResource icon_heart}" Width="12" Height="12" Foreground="{StaticResource BrushError}" IsVisible="{Binding IsLiked}"/>
+                                        </Panel>
+                                    </ToggleButton>
+                                </StackPanel>
+                            </Panel>
 
                             <!-- Wide lists: explicit preparation state with a direct repair action.
                                  This optional column folds away before narrow rows can clip. -->
-                            <Panel Grid.Column="11" Width="{ReflectionBinding $parent[UserControl].DataContext.PreparationColumnWidth}" Margin="12,0" VerticalAlignment="Center"
+                            <Panel Grid.Column="11" Width="{ReflectionBinding $parent[UserControl].DataContext.PreparationColumnWidth}" VerticalAlignment="Center"
                                    IsVisible="{ReflectionBinding $parent[UserControl].DataContext.ShowPreparationColumn}">
-                                <Button Classes="secondary small" Content="{Binding PreparationStatus}"
-                                        Command="{Binding PreparationRepairCommand}"
-                                        IsVisible="{Binding HasPreparationRepairAction}"
-                                        ToolTip.Tip="{Binding PreparationTooltip}"/>
-                                <TextBlock Text="{Binding PreparationStatus}" Classes="caption"
-                                           Foreground="{Binding PreparationColor}"
-                                           TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
-                                           IsVisible="{Binding !HasPreparationRepairAction}"
-                                           ToolTip.Tip="{Binding PreparationTooltip}"/>
+                                <Panel Margin="12,0">
+                                    <Button Classes="secondary small" Content="{Binding PreparationStatus}"
+                                            Command="{Binding PreparationRepairCommand}"
+                                            IsVisible="{Binding HasPreparationRepairAction}"
+                                            ToolTip.Tip="{Binding PreparationTooltip}"/>
+                                    <TextBlock Text="{Binding PreparationStatus}" Classes="caption"
+                                               Foreground="{Binding PreparationColor}"
+                                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                               IsVisible="{Binding !HasPreparationRepairAction}"
+                                               ToolTip.Tip="{Binding PreparationTooltip}"/>
+                                </Panel>
                             </Panel>
 
                             <!-- V3 Library quick vocal scan bar (bar, not a pill; #674) -->
@@ -710,32 +762,10 @@
                                         HorizontalAlignment="Left" Margin="8,0"
                                         IsVisible="{Binding HasVocalScan}">
                                     <Border Width="{Binding VocalBarWidth}" Height="6" CornerRadius="3"
-                                            Background="{StaticResource BrushAccent}"
+                                            Background="{StaticResource BrushText1}"
                                             HorizontalAlignment="Left"/>
                                 </Border>
                             </Panel>
-                        </Grid>
-
-                        <!-- Mix transition badge between this row and the next (Mix mode). -->
-                        <Button Grid.Row="1"
-                                IsVisible="{Binding ShowMixTransitionBadge}"
-                                Command="{ReflectionBinding $parent[UserControl].DataContext.OpenMixTransitionCommand}"
-                                CommandParameter="{Binding}"
-                                Classes="transition-badge"
-                                Classes.strong="{Binding IsTransitionStrong}"
-                                Classes.good="{Binding IsTransitionGood}"
-                                Classes.fair="{Binding IsTransitionFair}"
-                                Classes.caution="{Binding IsTransitionCaution}"
-                                Margin="60,0,0,8"
-                                HorizontalAlignment="Left"
-                                Cursor="Hand"
-                                ToolTip.Tip="{Binding TransitionTooltip}">
-                            <StackPanel Orientation="Horizontal" Spacing="4">
-                                <PathIcon Data="{StaticResource icon_alert}" Width="10" Height="10" Foreground="{StaticResource BrushText0}" IsVisible="{Binding HasTransitionWarning}"/>
-                                <PathIcon Data="{StaticResource icon_edit}" Width="10" Height="10" Foreground="{StaticResource BrushText0}" IsVisible="{Binding !HasTransitionWarning}"/>
-                                <TextBlock Text="{Binding TransitionPresetLabel}" Classes="caption" FontWeight="SemiBold" Foreground="{StaticResource BrushText0}"/>
-                            </StackPanel>
-                        </Button>
                         </Grid>
                     </Border>
                 </DataTemplate>

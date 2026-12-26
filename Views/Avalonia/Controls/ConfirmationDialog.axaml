@@ -3,6 +3,7 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d" d:DesignWidth="400" d:DesignHeight="200"
+        Classes="float"
         x:Class="SLSKDONET.Views.Avalonia.Controls.ConfirmationDialog"
         Title="Confirmation"
         SizeToContent="WidthAndHeight"
@@ -11,7 +12,7 @@
         CanResize="False"
         SystemDecorations="Full">
 
-    <Border Padding="24" Background="{DynamicResource BrushBg2}">
+    <Border Padding="24">
         <Grid RowDefinitions="*,Auto">
 
             <!-- Message Area -->

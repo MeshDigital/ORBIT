@@ -468,6 +468,81 @@ public partial class SettingsViewModel : INotifyPropertyChanged, IDisposable
 
     public bool HasPersonalGenre => PersonalGenre is not null;
 
+    /// <summary>The desktop shows softly through the top bar and navigation. Applies at once.</summary>
+    public bool GlassEnabled
+    {
+        get => _config.GlassEnabled;
+        set
+        {
+            if (_config.GlassEnabled == value) return;
+            _config.GlassEnabled = value;
+            OnPropertyChanged();
+            SaveSettings();
+            _eventBus.Publish(new GlassEnabledChangedEvent(value));
+        }
+    }
+
+    /// <summary>0 as Windows, 1 dark, 2 light. Applies at once.</summary>
+    public int ThemeIndex
+    {
+        get => (int)_config.Theme;
+        set
+        {
+            // -1: the list is being rebuilt, not a choice.
+            if (value < 0 || value == ThemeIndex) return;
+            _config.Theme = (AppThemeChoice)value;
+            OnPropertyChanged();
+            SaveSettings();
+            _eventBus.Publish(new ThemeChangedEvent(_config.Theme));
+        }
+    }
+
+    /// <summary>No animations, in every window. Applies at once.</summary>
+    public bool ReduceMotion
+    {
+        get => _config.ReduceMotion;
+        set
+        {
+            if (_config.ReduceMotion == value) return;
+            _config.ReduceMotion = value;
+            OnPropertyChanged();
+            SaveSettings();
+            _eventBus.Publish(new ReduceMotionChangedEvent(value));
+        }
+    }
+
+    /// <summary>The new player deck instead of the top transport and the bottom bar. Applies at once.</summary>
+    public bool PlayerDeckEnabled
+    {
+        get => _config.PlayerDeckEnabled;
+        set
+        {
+            if (_config.PlayerDeckEnabled == value) return;
+            _config.PlayerDeckEnabled = value;
+            OnPropertyChanged();
+            SavePlayerDeck();
+        }
+    }
+
+    /// <summary>The deck's mix view: 0 overlapping waveforms, 1 a lane each.</summary>
+    public int PlayerDeckMixView
+    {
+        get => _config.PlayerDeckLanes ? 1 : 0;
+        set
+        {
+            if (value < 0 || value == PlayerDeckMixView) return;
+            _config.PlayerDeckLanes = value == 1;
+            OnPropertyChanged();
+            SavePlayerDeck();
+        }
+    }
+
+    private void SavePlayerDeck()
+    {
+        SaveSettings();
+        _eventBus.Publish(new PlayerDeckChangedEvent(_config.PlayerDeckEnabled, _config.PlayerDeckLanes));
+    }
+
     /// <summary>Epic #517 (#536): enables Labs pages (Sets, Workstation, Edit Lab) and knowledge agents.</summary>
     public bool LabsEnabled
     {

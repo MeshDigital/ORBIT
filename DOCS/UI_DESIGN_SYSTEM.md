@@ -8,10 +8,12 @@ The contract for every view. If a page needs something not listed here, add a to
 | File | Holds |
 |---|---|
 | `FluentTheme` (App.axaml) | Base templates, re-accented to mint-teal (`ColorPaletteResources Accent`) |
-| `Themes/DesignTokens.axaml` | **All colour values.** Brushes, legacy aliases, Fluent resource overrides, scales |
+| `Themes/DesignTokens.axaml` | **All colour values,** once for Dark and once for Light, and the scales |
+| `Themes/Brushes.axaml` | The shared brushes. They name a colour, never a hex, and follow the theme |
 | `Themes/Icons.axaml` | `icon_*` PathIcon geometries (24x24) |
 | `Themes/Controls.axaml` | The class vocabulary below |
-| `Themes/GlassConsoleStyles.axaml` | Effects: `glass`, `skeleton`, `pulsing`, `scanning`, `stalled` |
+| `Themes/GlassConsoleStyles.axaml` | Effects: `glass` (floating views only; a test keeps the list) |
+| `Themes/Motion.axaml` | Every animation, and what "Reduce motion" does to it |
 | `src/UI/Tokens/DpiTokens.axaml` | Workstation density tokens (`Ws*`) |
 
 `Themes/AvaloniaTheme.axaml` is only the entry point. **Never `StyleInclude` it from a Window or
@@ -24,22 +26,29 @@ Use brushes (`Brush*`) in views. `Color*` only where a `Color` is required (grad
 **Surfaces.** Each level is a few shades lighter than the one below.
 | Brush | Hex | Use |
 |---|---|---|
-| `BrushBg0` | #0F1012 | Shell chrome (top bar, nav), sunken wells (`inset`), input fill |
-| `BrushBg1` | #151618 | Page background |
-| `BrushBg2` | #1B1C1F | Panels, cards, side panes, dialogs |
-| `BrushBg3` | #222327 | Controls: buttons, combo boxes, toasts |
-| `BrushBg4` | #2A2C30 | Opaque hover / selected segment |
-| `BrushBg5` | #34363B | Pressed, meter track |
+| `BrushBg0` | #0D0E10 | Solid shell base, sunken wells (`inset`), input fill |
+| `BrushShell` | #0D0E10 at 35% | Top bar and nav only. Sits on Mica, or on Bg0 when Glass is off |
+| `BrushDeck` | #212327 at 60% | Player bar only: it lies on the window itself, so the desktop colours show through |
+| `BrushFloat` / `BrushFloatEdge` | #24262B at 99%, lit top | Everything that floats over a page. Use `Border.float`, `Border.dialog` or `Window.float` instead of the brush |
+| `BrushBg1` | #17181B | Page background |
+| `BrushBg2` | #212327 | Panels, cards, side panes |
+| `BrushBg3` | #2C2F34 | Controls: buttons, combo boxes |
+| `BrushBg4` | #373A40 | Opaque hover / selected segment |
+| `BrushBg5` | #454950 | Pressed, meter track |
 | `BrushHover` / `BrushPressed` | white 7% / 12% | Translucent hover/pressed on any surface |
 | `BrushSelected` | accent 12% | Selected row / nav item |
-| `BrushScrim` / `BrushScrimStrong` | | Modal backdrop / full-screen takeover |
+| `BrushScrim` / `BrushScrimSoft` / `BrushScrimStrong` | | Modal backdrop / behind Ctrl+K search / full-screen takeover |
+
+**Glass.** Only the window frame and the player bar are clearly see-through; there is no live blur, so text behind a
+clearer pop-up would shine through. Settings → Appearance → Glass off adds `Themes/GlassOff.axaml`, which makes the
+same colours solid. `UiVisualContractGuardTests` checks where glass must be, where it may not be, and that text on it is readable.
 
 **Borders.** `BrushBorder0` hairline divider · `BrushBorder1` default control/card border ·
 `BrushBorder2` hover/emphasis. All three are translucent white, so they work on every surface.
 
-**Text.** `BrushText0` #E8EAED primary · `BrushText1` #A8ADB5 secondary · `BrushText2` #7A808A
-muted/section labels · `BrushText3` #5C626B hints, placeholders, empty-state icons ·
-`BrushTextDisabled` #6A7079 disabled controls. **Never add `Opacity` to a disabled control:** it is
+**Text.** `BrushText0` #E8EAED primary · `BrushText1` #B4B9C1 secondary · `BrushText2` #A0A6AF
+muted/section labels · `BrushText3` #949AA4 hints, placeholders, empty-state icons ·
+`BrushTextDisabled` #7A808A disabled controls. **Never add `Opacity` to a disabled control:** it is
 already muted, and dimming it twice makes the label unreadable (`ReadabilityTests`).
 
 **Text on a data colour** (key badges): bind to `Utils/ReadableText.On(brush)`, which picks dark or
@@ -59,7 +68,7 @@ only when it should differ.
 **Scales.**
 - Spacing (4px grid): `SpaceXxs 2 · SpaceXs 4 · SpaceSm 8 · SpaceMd 12 · SpaceLg 16 · SpaceXl 24 · Space2xl 32 · Space3xl 48`
 - Padding presets: `PaddingSm 8,4 · PaddingMd 12,8 · PaddingLg 16,12 · PaddingPanel 16 · PaddingPage 24,16 · PaddingButton 12,6 · PaddingButtonSm 10,4`
-- Radius: `RadiusXs 2 · RadiusSm 4` (segments, tags) `· RadiusMd 6` (buttons, inputs, chips) `· RadiusLg 8` (cards, panels, toasts) `· RadiusXl 12` (dialogs) `· RadiusFull`
+- Radius: `RadiusXs 2 · RadiusSm 4` (segments, tags) `· RadiusMd 6` (buttons, inputs, chips) `· RadiusLg 8` (cards, panels, toasts) `· RadiusXl 12` (dialogs, the floating player deck) `· RadiusFull`
 - Type: `TextSizeDisplay 28 · H1 20 · H2 16 · H3 14 · Body 13 · BodySm 12 · Caption 11 · Mono 12 · Value 18`
 - Heights: `ControlHeight 32 · ControlHeightSm 28 · ToolbarHeight 44`
 - Icons: `IconSizeXs 12 · Sm 14 · Md 16` (default) `· Lg 20 · Xl 28` (empty state)
@@ -91,6 +100,8 @@ Prefer the new classes.
 
 ### Navigation
 `Button.nav` (+ `.selected`) for sidebar items: `StackPanel{PathIcon, TextBlock}`.
+`Border.page-tabs` > `StackPanel` > `Button.page-tab` (+ `.selected`) for pages that share one menu entry. Only the
+main window uses it, above the page.
 `Button.group-header` for collapsible sidebar section headers (content: `TextBlock.section`).
 
 ### Chips and segmented control
@@ -219,6 +230,9 @@ back to an emoji.
 - **Page header:** the left side holds the title (`h1`) with a `subtitle` under it. The right side
   holds the primary actions: at most one `primary` and the rest `secondary`/`ghost`/`icon`.
   Header height is about 56px.
+  Under page tabs (Get music, Settings, Backup) the tab is the title: don't repeat it as an `h1`.
+- **Categories of a long form:** `TabControl.tabs-underline.tabs-side`, a list down the left. Put it back on top with the
+  `narrow` class when the page gets too narrow (`SettingsPage.axaml`).
 - **One toolbar row max**, below the header: `Border.toolbar`. Search on the left (`TextBox.search`),
   filter chips next to it, view toggles (`segmented`) on the right. If it doesn't fit, move the
   rarely used items into a "More" `DropDownButton`. Don't add a second row. Put the items in
@@ -237,6 +251,25 @@ back to an emoji.
   content gives the standard 40px.
 - **An empty list is only good news after the check:** show "None found" once the check has finished
   without problems; until then say "Not checked yet", and name what couldn't be reached.
+
+## Dark and light
+
+- A new colour goes into **both** sets in `DesignTokens.axaml` under the same name, with a brush in `Brushes.axaml`. Tests check
+  the names and that text reaches 4.5:1. Colours that identify something (cues, tags) are the same in both.
+- Views use the brushes as before (`StaticResource BrushText1`); they follow the theme by themselves.
+- A colour named in code and shown as text or icon: `ThemedBrush.Of(color)`, not `new SolidColorBrush(color)`.
+- Waveform editors, visualizers and anything over artwork stay dark: put `views:DarkScope.IsOn="True"` as the first attribute on
+  the element around them. A separate view file inside needs it on its own root too.
+- Photograph both: `SNAP_THEME=Light` with the UiSnapshot tool.
+
+## Motion
+
+- All animations live in `Themes/Motion.axaml` (`MotionGuardTests`), so "Reduce motion" reaches them. Name each new one
+  under "Reduced motion" at the end of that file.
+- 100 ms for hover, 200 ms for pages and panels, a spring for press.
+- `fade` (add `quick` for small things): any control whose `Opacity` switches between 0 and 1.
+- `pulse_amber`, `pulsing`: something is busy. They stop when the element or any parent is hidden.
+- Never add or remove a style file at run time: Avalonia restyles everything and open tabs jump back to the first.
 
 ## Do / Don't
 

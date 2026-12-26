@@ -50,6 +50,90 @@ public class ConfigManagerPersistenceGapTests
     }
 
     [Fact]
+    public void SaveLoad_RoundTripsTheMiniPlayersPlace_AndHasNoneByDefault()
+    {
+        var tempPath = Path.Combine(Path.GetTempPath(), $"orbit-config-mini-{Guid.NewGuid():N}.ini");
+        try
+        {
+            var manager = new ConfigManager(tempPath);
+            manager.Save(new AppConfig());
+            Assert.True(double.IsNaN(manager.Load().MiniPlayerX));
+            manager.Save(new AppConfig { MiniPlayerX = -900, MiniPlayerY = 300, MiniPlayerShade = true });
+            var loaded = manager.Load();
+            Assert.Equal((-900d, 300d, true), (loaded.MiniPlayerX, loaded.MiniPlayerY, loaded.MiniPlayerShade));
+        }
+        finally
+        {
+            if (File.Exists(tempPath)) File.Delete(tempPath);
+        }
+    }
+
+    [Fact]
+    public void SaveLoad_RoundTripsThePlayerDeck_AndIsOnByDefault()
+    {
+        var tempPath = Path.Combine(Path.GetTempPath(), $"orbit-config-deck-{Guid.NewGuid():N}.ini");
+        try
+        {
+            var manager = new ConfigManager(tempPath);
+            manager.Save(new AppConfig { PlayerDeckEnabled = false, PlayerDeckLanes = true, NavMenuWidth = 210 });
+            var loaded = manager.Load();
+            Assert.False(loaded.PlayerDeckEnabled);
+            Assert.Equal(210, loaded.NavMenuWidth);
+            Assert.True(loaded.PlayerDeckLanes);
+            manager.Save(new AppConfig());
+            Assert.True(manager.Load().PlayerDeckEnabled);
+            Assert.True(new ConfigManager(tempPath + ".none").Load().PlayerDeckEnabled);
+        }
+        finally
+        {
+            if (File.Exists(tempPath))
+                File.Delete(tempPath);
+        }
+    }
+
+    [Fact]
+    public void SaveLoad_RoundTripsTheme_AndIsDarkByDefault()
+    {
+        var tempPath = Path.Combine(Path.GetTempPath(), $"orbit-config-theme-{Guid.NewGuid():N}.ini");
+        try
+        {
+            var manager = new ConfigManager(tempPath);
+            Assert.Equal(AppThemeChoice.Dark, manager.Load().Theme);
+            foreach (var theme in new[] { AppThemeChoice.Light, AppThemeChoice.System, AppThemeChoice.Dark })
+            {
+                manager.Save(new AppConfig { Theme = theme });
+                Assert.Equal(theme, manager.Load().Theme);
+            }
+        }
+        finally
+        {
+            if (File.Exists(tempPath)) File.Delete(tempPath);
+        }
+    }
+
+    [Fact]
+    public void SaveLoad_RoundTripsGlass_AndIsOnByDefault()
+    {
+        var tempPath = Path.Combine(Path.GetTempPath(), $"orbit-config-glass-{Guid.NewGuid():N}.ini");
+        try
+        {
+            var manager = new ConfigManager(tempPath);
+            manager.Save(new AppConfig { GlassEnabled = false, ReduceMotion = true });
+            Assert.False(manager.Load().GlassEnabled);
+            Assert.True(manager.Load().ReduceMotion);
+            manager.Save(new AppConfig());
+            Assert.True(manager.Load().GlassEnabled);
+            Assert.False(manager.Load().ReduceMotion);
+            Assert.True(new ConfigManager(tempPath + ".none").Load().GlassEnabled);
+        }
+        finally
+        {
+            if (File.Exists(tempPath))
+                File.Delete(tempPath);
+        }
+    }
+
+    [Fact]
     public void SaveLoad_RoundTripsSharingLimitsAndTheBlockList()
     {
         // The block list was never saved or loaded, so it was always empty.

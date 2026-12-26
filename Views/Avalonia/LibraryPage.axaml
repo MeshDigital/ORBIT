@@ -45,13 +45,6 @@
         <Style Selector="TreeView#PlaylistTreeView TreeViewItem:selected">
             <Setter Property="BorderBrush" Value="{StaticResource BrushAccent}"/>
         </Style>
-        <Style Selector="TreeView#PlaylistTreeView TreeViewItem">
-            <Setter Property="Transitions">
-                <Transitions>
-                    <DoubleTransition Property="Opacity" Duration="0:0:0.14"/>
-                </Transitions>
-            </Setter>
-        </Style>
         <Style Selector="TreeView#PlaylistTreeView TreeViewItem.drag-source">
             <Setter Property="Opacity" Value="0.45"/>
         </Style>
@@ -65,11 +58,6 @@
             <Setter Property="Background" Value="{StaticResource BrushAccent}"/>
             <Setter Property="Opacity" Value="0"/>
             <Setter Property="IsHitTestVisible" Value="False"/>
-            <Setter Property="Transitions">
-                <Transitions>
-                    <DoubleTransition Property="Opacity" Duration="0:0:0.1"/>
-                </Transitions>
-            </Setter>
         </Style>
         <Style Selector="TreeView#PlaylistTreeView TreeViewItem.drop-before Border.playlist-insertion-indicator.before">
             <Setter Property="Opacity" Value="1"/>
@@ -786,10 +774,8 @@
                  on the whole page, so with a narrow list it floated over the playlist panel). The
                  pane's width bounds it, and the buttons wrap when it is narrow (they used to scroll out of
                  sight, so only Play was left). -->
-            <Border Grid.Row="1" IsVisible="{Binding Tracks.HasSelectedTracks}"
+            <Border Classes="float" Grid.Row="1" IsVisible="{Binding Tracks.HasSelectedTracks}"
                     VerticalAlignment="Bottom" HorizontalAlignment="Center"
-                    Background="{StaticResource BrushBg3}" BorderBrush="{StaticResource BrushBorder1}" BorderThickness="1"
-                    CornerRadius="{StaticResource RadiusLg}" BoxShadow="{StaticResource ShadowLg}"
                     Padding="8,8,0,8" Margin="8,0,8,24" ZIndex="100">
                     <WrapPanel Classes="actions">
                         <TextBlock Classes="mono" Foreground="{StaticResource BrushText0}"

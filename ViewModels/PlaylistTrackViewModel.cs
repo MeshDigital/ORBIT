@@ -157,10 +157,10 @@ public partial class PlaylistTrackViewModel : INotifyPropertyChanged, Library.IL
         : NeedsAnalysis ? AnalyzeTrackCommand
         : OpenInCueForgeCommand;
 
-    public Avalonia.Media.IBrush PreparationColor => IsExportReady ? Avalonia.Media.Brushes.LimeGreen
-        : NeedsFileRepair || IsFailed ? Avalonia.Media.Brushes.OrangeRed
-        : HasPreparationRepairAction ? Avalonia.Media.Brushes.DodgerBlue
-        : Avalonia.Media.Brushes.Gray;
+    public Avalonia.Media.IBrush PreparationColor => IsExportReady ? Utils.ThemedBrush.Of(Avalonia.Media.Colors.LimeGreen)
+        : NeedsFileRepair || IsFailed ? Utils.ThemedBrush.Of(Avalonia.Media.Colors.OrangeRed)
+        : HasPreparationRepairAction ? Utils.ThemedBrush.Of(Avalonia.Media.Colors.DodgerBlue)
+        : Utils.ThemedBrush.Of(Avalonia.Media.Colors.Gray);
 
     private void RaisePreparationPropertiesChanged()
     {
@@ -619,14 +619,14 @@ public partial class PlaylistTrackViewModel : INotifyPropertyChanged, Library.IL
 
     public Avalonia.Media.IBrush StatusColor => State switch
     {
-        PlaylistTrackState.Completed => Avalonia.Media.Brushes.LimeGreen,
-        PlaylistTrackState.Failed => Avalonia.Media.Brushes.OrangeRed,
-        PlaylistTrackState.Cancelled => Avalonia.Media.Brushes.Gray,
-        PlaylistTrackState.Downloading => Avalonia.Media.Brushes.Cyan,
-        PlaylistTrackState.Searching => Avalonia.Media.Brushes.Yellow,
-        PlaylistTrackState.Stalled => Avalonia.Media.Brushes.Orange,
-        PlaylistTrackState.Paused => Model.Status == TrackStatus.OnHold ? Avalonia.Media.Brushes.MediumSlateBlue : Avalonia.Media.Brushes.LightGray,
-        _ => Avalonia.Media.Brushes.LightGray
+        PlaylistTrackState.Completed => Utils.ThemedBrush.Of(Avalonia.Media.Colors.LimeGreen),
+        PlaylistTrackState.Failed => Utils.ThemedBrush.Of(Avalonia.Media.Colors.OrangeRed),
+        PlaylistTrackState.Cancelled => Utils.ThemedBrush.Of(Avalonia.Media.Colors.Gray),
+        PlaylistTrackState.Downloading => Utils.ThemedBrush.Of(Avalonia.Media.Colors.Cyan),
+        PlaylistTrackState.Searching => Utils.ThemedBrush.Of(Avalonia.Media.Colors.Yellow),
+        PlaylistTrackState.Stalled => Utils.ThemedBrush.Of(Avalonia.Media.Colors.Orange),
+        PlaylistTrackState.Paused => Model.Status == TrackStatus.OnHold ? Utils.ThemedBrush.Of(Avalonia.Media.Colors.MediumSlateBlue) : Utils.ThemedBrush.Of(Avalonia.Media.Colors.LightGray),
+        _ => Utils.ThemedBrush.Of(Avalonia.Media.Colors.LightGray)
     };
 
     public string DetailedStatusText => IsFailed 
@@ -913,7 +913,7 @@ public partial class PlaylistTrackViewModel : INotifyPropertyChanged, Library.IL
     public string TransitionPresetLabel
     {
         get => _transitionPresetLabel;
-        set => SetProperty(ref _transitionPresetLabel, value);
+        set { if (SetProperty(ref _transitionPresetLabel, value)) OnPropertyChanged(nameof(TransitionTooltip)); }
     }
 
     private bool _isTransitionFromEarlierMix;
@@ -980,9 +980,10 @@ public partial class PlaylistTrackViewModel : INotifyPropertyChanged, Library.IL
 
     public bool HasTransitionWarning => !string.IsNullOrEmpty(TransitionWarningText);
 
-    public string TransitionTooltip => HasTransitionWarning
+    /// <summary>Names the transition too: a badge without room for its label shows only an icon.</summary>
+    public string TransitionTooltip => TransitionPresetLabel + "\n" + (HasTransitionWarning
         ? TransitionWarningText
-        : "Edit transition into the next track";
+        : "Edit transition into the next track");
 
     /// <summary>The next track's PlaylistTracks.Id, i.e. the "incoming" side of this row's
     /// transition badge — null when this is the last row or Mix mode is off.</summary>

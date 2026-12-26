@@ -48,6 +48,7 @@ public partial class App
             var config = configDispatcher.GetCurrent() ?? new AppConfig();
             string profile = config.RankingProfile ?? "Balanced";
             ResultSorter.SetConfig(config);
+            Views.Avalonia.AppTheme.Apply(config.Theme); // before the first window, so nothing flashes
             Serilog.Log.Information("Loaded ranking strategy: {Profile}", profile);
 
             var splashScreen = new SLSKDONET.Views.Avalonia.SplashScreen();
@@ -294,6 +295,9 @@ public partial class App
 
         try
         {
+            // First: the tray builds its menu once at the start, with the mini player in it.
+            if (mainVm != null)
+                Services.GetRequiredService<Services.Shell.MiniPlayerController>().Start(mainWindow, mainVm.PlayerViewModel);
             Services.GetRequiredService<Services.Shell.TrayIconController>().Start(mainWindow);
         }
         catch (Exception shellEx)

@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="clr-namespace:SLSKDONET.Views.Avalonia"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:conv="clr-namespace:SLSKDONET.Views.Avalonia.Converters"
@@ -27,10 +28,20 @@
     </UserControl.Resources>
 
     <UserControl.Styles>
+        <!-- Categories down the left; back on top when the page is too narrow for both -->
+        <Style Selector="TabControl.tabs-side">
+            <Setter Property="TabStripPlacement" Value="Left"/>
+        </Style>
+        <Style Selector="TabControl.tabs-side.narrow">
+            <Setter Property="TabStripPlacement" Value="Top"/>
+        </Style>
         <Style Selector="StackPanel.tab-body">
             <Setter Property="Spacing" Value="{StaticResource SpaceXl}"/>
-            <Setter Property="MaxWidth" Value="760"/>
+            <Setter Property="MaxWidth" Value="784"/>
             <Setter Property="HorizontalAlignment" Value="Left"/>
+            <Setter Property="Margin" Value="24,0,24,24"/>
+        </Style>
+        <Style Selector="TabControl.narrow StackPanel.tab-body">
             <Setter Property="Margin" Value="0,16,24,24"/>
         </Style>
         <Style Selector="StackPanel.settings-section">
@@ -91,10 +102,7 @@
 
         <!-- ── Header ─────────────────────────────────────────────────────── -->
         <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="24,16,24,0">
-            <StackPanel Spacing="2" VerticalAlignment="Center">
-                <TextBlock Classes="h1" Text="Settings"/>
-                <TextBlock Classes="subtitle" Text="Changes are saved automatically."/>
-            </StackPanel>
+            <TextBlock Classes="subtitle" Text="Changes are saved automatically." VerticalAlignment="Center"/>
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                 <TextBox Classes="search" Width="260"
                          Text="{Binding SettingsSearchText, Mode=TwoWay}"
@@ -112,7 +120,7 @@
             </StackPanel>
         </Grid>
 
-        <TabControl Grid.Row="1" Classes="tabs-underline" Margin="16,8,0,0" Padding="0">
+        <TabControl Grid.Row="1" Classes="tabs-underline tabs-side" Margin="24,16,0,0" Padding="0" SizeChanged="OnTabsSizeChanged">
 
             <!-- ═══════════════ CONNECTION ═══════════════ -->
             <TabItem Header="Connection">
@@ -1397,7 +1405,7 @@
                             <TextBlock Classes="section" Text="WAVEFORM"/>
                             <Border Classes="card">
                                 <StackPanel>
-                                    <Border Classes="inset" Padding="0" Margin="0,12,0,4" ClipToBounds="True">
+                                    <Border views:DarkScope.IsOn="True" Classes="inset" Padding="0" Margin="0,12,0,4" ClipToBounds="True">
                                         <controls:WaveformControl Height="80"
                                                                   AutomationProperties.Name="Waveform preview"
                                                                   WaveformData="{Binding WaveformPreviewData}"
@@ -1521,6 +1529,66 @@
                                         </StackPanel>
                                         <Button Grid.Column="1" Classes="secondary small" Content="Take the tour"
                                                 Command="{Binding TakeTourCommand}"/>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <StackPanel Classes="settings-section"
+                                    IsVisible="{Binding SettingsSearchText, Converter={StaticResource Match}, ConverterParameter='Appearance player deck mix view overlap lanes glass Mica transparent transparency solid background look theme light dark system colours reduce motion animation effects'}">
+                            <TextBlock Classes="section" Text="APPEARANCE"/>
+                            <Border Classes="card">
+                                <StackPanel>
+                                    <Grid Classes="row" ColumnDefinitions="*,Auto">
+                                        <StackPanel Classes="label">
+                                            <TextBlock Classes="body" Text="Theme"/>
+                                            <TextBlock Classes="caption" Text="System follows Windows. The full-screen player and the waveform editors stay dark in every theme."/>
+                                        </StackPanel>
+                                        <ComboBox Grid.Column="1" SelectedIndex="{Binding ThemeIndex, Mode=TwoWay}" MinWidth="120"
+                                                  AutomationProperties.Name="Theme">
+                                            <ComboBoxItem Content="System"/>
+                                            <ComboBoxItem Content="Dark"/>
+                                            <ComboBoxItem Content="Light"/>
+                                        </ComboBox>
+                                    </Grid>
+                                    <Border Classes="divider"/>
+                                    <Grid Classes="row" ColumnDefinitions="*,Auto">
+                                        <StackPanel Classes="label">
+                                            <TextBlock Classes="body" Text="Glass"/>
+                                            <TextBlock Classes="caption" Text="Your desktop colours show softly through the top bar, navigation and player. Needs Windows 11 with transparency effects on. Off: solid."/>
+                                        </StackPanel>
+                                        <ToggleSwitch Grid.Column="1" IsChecked="{Binding GlassEnabled, Mode=TwoWay}"
+                                                      AutomationProperties.Name="Glass"/>
+                                    </Grid>
+                                    <Border Classes="divider"/>
+                                    <Grid Classes="row" ColumnDefinitions="*,Auto">
+                                        <StackPanel Classes="label">
+                                            <TextBlock Classes="body" Text="Reduce motion"/>
+                                            <TextBlock Classes="caption" Text="Pages, panels and buttons change at once, without animation. Also happens when animation effects are off in Windows. Waveforms and visualizers keep moving with the music."/>
+                                        </StackPanel>
+                                        <ToggleSwitch Grid.Column="1" IsChecked="{Binding ReduceMotion, Mode=TwoWay}"
+                                                      AutomationProperties.Name="Reduce motion"/>
+                                    </Grid>
+                                    <Border Classes="divider"/>
+                                    <Grid Classes="row" ColumnDefinitions="*,Auto">
+                                        <StackPanel Classes="label">
+                                            <TextBlock Classes="body" Text="Player deck"/>
+                                            <TextBlock Classes="caption" Text="One bar with all player controls. It grows during a mix and shows both tracks sliding over each other. Off: the old top and bottom bars."/>
+                                        </StackPanel>
+                                        <ToggleSwitch Grid.Column="1" IsChecked="{Binding PlayerDeckEnabled, Mode=TwoWay}"
+                                                      AutomationProperties.Name="Player deck"/>
+                                    </Grid>
+                                    <Border Classes="divider"/>
+                                    <Grid Classes="row" ColumnDefinitions="*,Auto" IsEnabled="{Binding PlayerDeckEnabled}">
+                                        <StackPanel Classes="label">
+                                            <TextBlock Classes="body" Text="Mix view on the deck"/>
+                                            <TextBlock Classes="caption" Text="Overlap draws both waveforms on one line. Lanes puts the outgoing track above the incoming one."/>
+                                        </StackPanel>
+                                        <ComboBox Grid.Column="1" SelectedIndex="{Binding PlayerDeckMixView, Mode=TwoWay}" MinWidth="120"
+                                                  AutomationProperties.Name="Mix view on the deck">
+                                            <ComboBoxItem Content="Overlap"/>
+                                            <ComboBoxItem Content="Lanes"/>
+                                        </ComboBox>
                                     </Grid>
                                 </StackPanel>
                             </Border>

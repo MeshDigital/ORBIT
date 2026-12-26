@@ -23,8 +23,8 @@ namespace SLSKDONET.HeadlessTests;
 /// <summary>
 /// Headless Avalonia regression tests for #844 (SW31):
 /// Playing a single track from the Library on a fresh profile must show the bottom player bar
-/// (HorizontalPlayerControl + WaveformControl), hide on Now Playing, toggle with Ctrl+P,
-/// and navigate to Now Playing when clicking the top bar track button.
+/// (PlayerDeck + WaveformControl), hide on Now Playing, toggle with Ctrl+P,
+/// and navigate to Now Playing from its own button.
 /// </summary>
 [Collection("HeadlessMainWindow")]
 public sealed class SingleTrackPlaybackBarHeadlessTests
@@ -84,13 +84,25 @@ public sealed class SingleTrackPlaybackBarHeadlessTests
                     Assert.True(s.MainVm.PlayerViewModel.HasCurrentTrack);
                     Assert.True(s.MainVm.ShowBottomPlayerDrawer, "Bottom player bar must appear when a single track plays on a fresh profile.");
 
-                    var horizontalPlayer = s.Window.GetVisualDescendants()
-                        .OfType<HorizontalPlayerControl>()
+                    var deck = s.Window.GetVisualDescendants()
+                        .OfType<PlayerDeck>()
                         .FirstOrDefault(c => c.IsEffectivelyVisible);
-                    Assert.NotNull(horizontalPlayer);
-                    Assert.True(horizontalPlayer!.Bounds.Width > 0 && horizontalPlayer.Bounds.Height > 0);
+                    Assert.NotNull(deck);
+                    Assert.True(deck!.Bounds.Width > 0 && deck.Bounds.Height > 0);
 
-                    var waveform = horizontalPlayer.GetVisualDescendants()
+                    // The seek row comes once the audio is open. A machine without a sound device (GitHub's Windows
+                    // runners) can't open it: there the bar has to say why instead.
+                    var player = s.MainVm.PlayerViewModel;
+                    WaitUntil(s, () => player.IsTrackOpen || player.HasPlaybackError);
+                    if (!player.IsTrackOpen)
+                    {
+                        Assert.True(player.HasPlaybackError, "The track neither opened nor said why.");
+                        Assert.Contains(deck.GetVisualDescendants().OfType<TextBlock>(),
+                            t => t.IsEffectivelyVisible && !string.IsNullOrEmpty(t.Text) && t.Text == player.PlaybackError);
+                        return;
+                    }
+
+                    var waveform = deck.GetVisualDescendants()
                         .OfType<WaveformControl>()
                         .FirstOrDefault(w => w.IsEffectivelyVisible);
                     Assert.NotNull(waveform);
@@ -112,7 +124,7 @@ public sealed class SingleTrackPlaybackBarHeadlessTests
     }
 
     [Fact]
-    public void BottomPlayerBar_HidesOnNowPlaying_TogglesWithCtrlP_AndTopBarButtonOpensNowPlaying()
+    public void BottomPlayerBar_HidesOnNowPlaying_TogglesWithCtrlP_AndItsButtonOpensNowPlaying()
     {
         var tempWav = CreateSilentWav();
         var hash = $"headless-single-nav-{Guid.NewGuid():N}";
@@ -203,8 +215,8 @@ public sealed class SingleTrackPlaybackBarHeadlessTests
                     Assert.True(s.MainVm.ShowBottomPlayerDrawer);
 
                     // Top-bar Now Playing track button opens the full Now Playing view (not empty sidebar).
-                    var topBarTrackBtn = FindButtonByTooltip(s.Window, "Open Now Playing");
-                    s.ClickControl(topBarTrackBtn);
+                    var nowPlayingBtn = FindButtonByTooltip(s.Window, "Open full now playing view");
+                    s.ClickControl(nowPlayingBtn);
                     s.PumpUi(15);
                     Assert.Equal(PageType.NowPlaying, s.MainVm.CurrentPageType);
                     Assert.False(s.MainVm.IsGlobalSidebarOpen);

@@ -56,6 +56,16 @@ public class AppConfig
     // Settings → Advanced → Network Activity. Local-only, default on since it's the tool used to
     // diagnose ban-causing traffic patterns; overhead is connection/request-level only.
     public bool EnableNetworkActivityMonitor { get; set; } = true;
+    /// <summary>Windows Mica behind the top bar and navigation (Settings → Advanced → Appearance).</summary>
+    public bool GlassEnabled { get; set; } = true;
+    /// <summary>Light, dark or as Windows (Settings → Advanced → Appearance).</summary>
+    public AppThemeChoice Theme { get; set; } = AppThemeChoice.Dark;
+    /// <summary>No animations (Settings → Advanced → Appearance). Off still follows Windows' own switch.</summary>
+    public bool ReduceMotion { get; set; }
+    /// <summary>The player deck; off brings back the top transport and bottom bar (Settings → Advanced → Appearance).</summary>
+    public bool PlayerDeckEnabled { get; set; } = true;
+    /// <summary>The deck draws a mix as two lanes instead of overlapping waveforms.</summary>
+    public bool PlayerDeckLanes { get; set; }
     // Epic #517 (#536): Labs features (Sets, Workstation, Edit Lab, and background knowledge agents).
     // Off by default on fresh installs; auto-enabled once for existing users with saved Sets data (#537).
     public bool LabsEnabled { get; set; } = false;
@@ -229,6 +239,12 @@ public class AppConfig
     public double WindowY { get; set; } = double.NaN;
     public bool WindowMaximized { get; set; } = false;
 
+    /// <summary>The mini player's place in screen pixels; NaN = never opened, so it starts in the bottom right corner.</summary>
+    public double MiniPlayerX { get; set; } = double.NaN;
+    public double MiniPlayerY { get; set; } = double.NaN;
+    /// <summary>The mini player was last used as one line.</summary>
+    public bool MiniPlayerShade { get; set; }
+
     /// <summary>
     /// Close button (X / Alt+F4) hides ORBIT to the tray so downloads keep running; only the tray's
     /// "Quit ORBIT" exits. Off: the close button quits. Stored as [Window] CloseToTray.
@@ -279,8 +295,12 @@ public class AppConfig
     /// <summary>Playlist Discover panel sources (public Beatport pages / Deezer API).</summary>
     public bool DiscoverUseBeatport { get; set; } = true;
 
-    /// <summary>Width of the right-hand context panel (pixels), resizable by dragging its edge.</summary>
-    public int ContextPanelWidth { get; set; } = 400;
+    /// <summary>Width of the right-hand context panel (pixels), resizable by dragging its edge.
+    /// 0 = never dragged: it follows the window (see MainViewModel.FitContextPanelWidth).</summary>
+    public int ContextPanelWidth { get; set; }
+
+    /// <summary>Width of the menu on the left (pixels): 72 is the rail, 140 and up the wide menu.</summary>
+    public int NavMenuWidth { get; set; } = 72;
     public bool DiscoverUseDeezer { get; set; } = true;
     public bool EnableFlowBuilderSuggestedFlowTelemetry { get; set; } = true;
 
@@ -475,4 +495,12 @@ public class AppConfig
     public static string FallbackDownloadDirectory =>
         System.IO.Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.UserProfile), "Downloads", "SLSKDONET");
 
+}
+
+/// <summary>The app's colours. The numbers are the order of the choices in Settings.</summary>
+public enum AppThemeChoice
+{
+    System = 0,
+    Dark = 1,
+    Light = 2,
 }

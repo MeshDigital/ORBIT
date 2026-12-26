@@ -4,14 +4,13 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:vm="clr-namespace:SLSKDONET.ViewModels.Library"
         mc:Ignorable="d" d:DesignWidth="420" d:DesignHeight="600"
+        Classes="float"
         x:Class="SLSKDONET.Views.Avalonia.Dialogs.SmartCrateEditorDialog"
         x:DataType="vm:SmartCrateEditorViewModel"
         x:CompileBindings="True"
         Title="Smart crate" Width="420" Height="620"
         WindowStartupLocation="CenterOwner"
         SystemDecorations="None"
-        Background="{StaticResource BrushBg2}"
-        TransparencyLevelHint="Mica"
         ExtendClientAreaToDecorationsHint="True">
 
     <Window.Styles>

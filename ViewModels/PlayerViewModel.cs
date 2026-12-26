@@ -393,6 +393,7 @@ namespace SLSKDONET.ViewModels
             (ClearQueueCommand as AsyncRelayCommand)?.RaiseCanExecuteChanged();
             (MixNowCommand as RelayCommand)?.RaiseCanExecuteChanged();
             OnPropertyChanged(nameof(CanMixNow));
+            RefreshDeckNextTrack();
         }
 
         private double _crossfadeProgressPercent;
@@ -487,6 +488,8 @@ namespace SLSKDONET.ViewModels
                     ResetAndLoadBeatGrid(value);
                     Lyrics?.SetTrack(value?.Model);
                     OnTrackChangedForAutoVisual();
+                    IsDeckOnIncomingTrack = false;
+                    if (value is null) IsTrackOpen = false;
                     RefreshTransportCanExecute();
                 }
             }
@@ -1510,6 +1513,7 @@ namespace SLSKDONET.ViewModels
                         // queue. "Playing Album" already fired before this event was processed, so
                         // without this the user sees that toast and then silence with zero clue why.
                         Serilog.Log.Warning("[PlayerViewModel] PlayAlbumRequestEvent had {Count} track(s) but none had a file that still exists on disk", evt.Tracks.Count());
+                        ReportUnplayable(evt.Tracks.Select(t => new UnplayableTrack(t.Title ?? "Unknown", Missing: true)).ToList(), playing: false);
                     }
                 });
             }).DisposeWith(_disposables);
@@ -1560,12 +1564,17 @@ namespace SLSKDONET.ViewModels
                 }))
                 .DisposeWith(_disposables);
 
+            Observable.FromEventPattern(h => _playerService.LiveMixChanged += h, h => _playerService.LiveMixChanged -= h)
+                .Subscribe(_ => Dispatcher.UIThread.Post(RefreshLiveMix))
+                .DisposeWith(_disposables);
+
             Observable.FromEventPattern<double>(h => _playerService.CrossfadeProgressChanged += h, h => _playerService.CrossfadeProgressChanged -= h)
                 .Sample(TimeSpan.FromMilliseconds(50))
                 .ObserveOn(RxApp.MainThreadScheduler)
                 .Subscribe(e =>
                 {
                     CrossfadeProgressPercent = e.EventArgs * 100.0;
+                    UpdateLiveMixPosition();
                     if (IncomingTrack is not null) IncomingPosition = _playerService.IncomingPosition;
                 })
                 .DisposeWith(_disposables);
@@ -1590,7 +1599,11 @@ namespace SLSKDONET.ViewModels
             Observable.FromEventPattern<float>(h => _playerService.PositionChanged += h, h => _playerService.PositionChanged -= h)
                 .Sample(TimeSpan.FromMilliseconds(50)) // 20fps for progress markers
                 .ObserveOn(RxApp.MainThreadScheduler)
-                .Subscribe(e => Position = e.EventArgs)
+                .Subscribe(e =>
+                {
+                    Position = e.EventArgs;
+                    UpdateLiveMixPosition();
+                })
                 .DisposeWith(_disposables);
 
             Observable.FromEventPattern<long>(h => _playerService.TimeChanged += h, h => _playerService.TimeChanged -= h)

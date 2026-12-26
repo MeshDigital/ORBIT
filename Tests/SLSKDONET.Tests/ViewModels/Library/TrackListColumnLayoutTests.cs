@@ -80,6 +80,30 @@ public class TrackListColumnLayoutTests
             Assert.False(c.ArtistColumn); // below the minimum everything optional is already gone
     }
 
+    [Theory]
+    [InlineData(700)]
+    [InlineData(800)]
+    [InlineData(1000)]
+    [InlineData(1200)]
+    [InlineData(1500)]
+    public void MixLabel_FoldsTheArtistInsteadOfTakingAColumn(double width)
+    {
+        var without = TrackListColumnLayout.Fit(width, true, true, true, wantVocals: true);
+        var with = TrackListColumnLayout.Fit(width, true, true, true, wantVocals: true, wantMixLabel: true);
+
+        Assert.True(with.MixLabel);
+        Assert.Equal(without with { ArtistColumn = with.ArtistColumn, MixLabel = true }, with);
+    }
+
+    [Fact]
+    public void MixLabel_BecomesAnIcon_BeforeTheHoverActionsGo()
+    {
+        var c = TrackListColumnLayout.Fit(TrackListColumnLayout.MinimumWidth + 90, true, true, true, wantMixLabel: true);
+        Assert.False(c.MixLabel);
+        Assert.True(c.QueueAction);
+        Assert.True(c.InsertAction);
+    }
+
     [Fact]
     public void AColumnYouHid_FreesRoomForTheOthers()
     {
@@ -106,6 +130,34 @@ public class TrackListColumnLayoutTests
         Assert.Equal(MainViewModel.MinContextPanelWidth, MainViewModel.FitContextPanelWidth(587, 600));
         Assert.Equal(MainViewModel.MaxContextPanelWidth, MainViewModel.FitContextPanelWidth(5000, 0));
         Assert.Equal(400, MainViewModel.FitContextPanelWidth(400, 0));
+    }
+
+    [Fact]
+    public void SidePanels_NeverDragged_FollowTheWindow_SoTracksKeep55PercentOnALaptop()
+    {
+        double details = MainViewModel.FitContextPanelWidth(0, 1440);
+        double page = 1440 - MainViewModel.MiniNavSidebarWidth - 4 - details;
+        double playlists = SLSKDONET.ViewModels.LibraryViewModel.AutoNavPanelWidth(page);
+        Assert.InRange(details, MainViewModel.MinContextPanelWidth, 310);
+        Assert.Equal(SLSKDONET.ViewModels.LibraryViewModel.NavPanelMinExpandedWidth, playlists);
+        Assert.True(page - 4 - playlists >= 0.55 * 1440);
+
+        // A big window gives both panels their full width.
+        Assert.Equal(MainViewModel.MaxAutoContextPanelWidth, MainViewModel.FitContextPanelWidth(0, 1920));
+        Assert.Equal(SLSKDONET.ViewModels.LibraryViewModel.NavPanelAutoMaxWidth, SLSKDONET.ViewModels.LibraryViewModel.AutoNavPanelWidth(1844));
+        // A width you dragged stays yours.
+        Assert.Equal(450, MainViewModel.FitContextPanelWidth(450, 1440));
+    }
+
+    [Fact]
+    public void Vocals_CountsTowardsTheWidth_SoTheLastColumnIsNotCutOff()
+    {
+        // The Library at 1440 px with details open: it used to show Vocals 50 px past the edge.
+        var laptop = TrackListColumnLayout.Fit(797, true, false, true, wantVocals: true);
+        Assert.False(laptop.Vocals);
+        Assert.True(laptop.Format && laptop.Energy);
+        Assert.True(TrackListColumnLayout.Fit(797 + TrackListColumnLayout.VocalsWidth, true, false, false, wantVocals: true).Vocals);
+        Assert.False(TrackListColumnLayout.Fit(2000, true, false, false).Vocals);
     }
 
     [Fact]
