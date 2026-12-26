@@ -199,6 +199,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         // Setup Global Shell Fallbacks
         _rightPanelService.SetFallback(PlayerViewModel, "NOW PLAYING", "");
         PlayerViewModel.PropertyChanged += OnPlayerViewModelPropertyChanged;
+        if (PlayerViewModel.Lyrics is { } lyrics) lyrics.PropertyChanged += OnLyricsPropertyChanged;
         
         // Listen to Global Shell Context Calls
         _disposables.Add(ReactiveUI.MessageBus.Current.Listen<SLSKDONET.Events.OpenInspectorEvent>()
@@ -522,6 +523,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
 
             // Explicitly dispose injected ViewModels that implement IDisposable
             PlayerViewModel.PropertyChanged -= OnPlayerViewModelPropertyChanged;
+            if (PlayerViewModel.Lyrics is { } lyrics) lyrics.PropertyChanged -= OnLyricsPropertyChanged;
             Connections.Dispose();
             CommandSearch.Dispose();
             PlayerViewModel?.Dispose();
@@ -1046,7 +1048,17 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         {
             RaisePlayerBarVisibility();
         }
+        else if (e.PropertyName is nameof(PlayerViewModel.IsExpandedPlayerOpen)) OnPropertyChanged(nameof(ShowLyricsStrip));
     }
+
+    private void OnLyricsPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(LyricsViewModel.IsOpen)) OnPropertyChanged(nameof(ShowLyricsStrip));
+    }
+
+    /// <summary>Lyrics are on: two lines float above the player bar. Now Playing and the full-screen player show them
+    /// all, so not there.</summary>
+    public bool ShowLyricsStrip => ShowBottomPlayerDrawer && PlayerViewModel.Lyrics is { IsOpen: true } && !PlayerViewModel.IsExpandedPlayerOpen;
 
     // Phase 12.4: explicit nav-state flags for import/search overlays
     public bool IsAcquireOverlayActive => IsAcquireOverlayPage(CurrentPageType);
@@ -1251,6 +1263,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
         OnPropertyChanged(nameof(ShowBottomPlayerDrawer));
         OnPropertyChanged(nameof(ShowPlayerDeck));
         OnPropertyChanged(nameof(ShowClassicPlayerBar));
+        OnPropertyChanged(nameof(ShowLyricsStrip));
     }
 
     private bool _isMotionReduced;
@@ -1559,6 +1572,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
             new("Previous track", "back", player.PreviousTrackCommand),
             new("Show the queue", "up next", player.ToggleQueueCommand),
             new("Full-screen player", "visualizer expand", player.ToggleExpandedPlayerCommand),
+            new("Lyrics", "words sing karaoke", player.ToggleLyricsCommand!),
             new("Mini player", "small", player.ToggleMiniPlayerCommand),
             new("Theater mode", "zen fullscreen", ToggleZenModeCommand),
             new("Send feedback", "bug report", SendFeedbackCommand),

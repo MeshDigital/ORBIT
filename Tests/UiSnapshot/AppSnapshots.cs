@@ -395,6 +395,28 @@ static partial class AppSnapshots
         yield return ("mixing", () => At(16));
         // As under the mouse: the two waveforms apart.
         yield return ("mixing-split", () => Overlay().Split = 1);
+        // The two big views of the same mix, then the lyrics everywhere they show.
+        yield return ("mixing-page", () => { Overlay().ClearValue(SLSKDONET.Views.Avalonia.Controls.TransitionOverlayControl.SplitProperty); provider.GetRequiredService<INavigationService>().NavigateTo("Player"); });
+        yield return ("mixing-full", () => player.IsExpandedPlayerOpen = true);
+        var lyrics = player.Lyrics!;
+        yield return ("lyrics-full-ask", () => lyrics.IsOpen = true);
+        yield return ("lyrics-full", () =>
+        {
+            At(-40);
+            provider.GetRequiredService<AppConfig>().LyricsEnabled = true;
+            string[] words = { "City lights are rolling by", "Every window holds a spark", "A longer line that has to wrap onto a second row", "", "Take me where the night begins", "Hold on" };
+            var show = typeof(LyricsViewModel).GetMethod("Show", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+            lyrics.IsOpen = false;
+            typeof(LyricsViewModel).GetField("_shownHash", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.SetValue(lyrics, player.CurrentTrack!.Model.TrackUniqueHash);
+            lyrics.SetTrack(player.CurrentTrack.Model);
+            lyrics.IsOpen = true;
+            show.Invoke(lyrics, new object[] { Enumerable.Range(0, 40).Select(i => new LyricLineViewModel(new SLSKDONET.Services.Lyrics.LyricLine(i * 4, words[i % words.Length]), true, _ => { })).ToList(), "" });
+            for (int i = 0; i < 20; i++) lyrics.SetPosition(i * 4 + 1);
+        });
+        yield return ("lyrics-full-narrow", () => window.Width = 900);
+        yield return ("lyrics-page", () => { window.Width = 1440; player.IsExpandedPlayerOpen = false; });
+        yield return ("lyrics-strip", () => provider.GetRequiredService<INavigationService>().NavigateTo("Library"));
+        lyrics.IsOpen = false;
         yield return ("swapped", () => { Overlay().ClearValue(SLSKDONET.Views.Avalonia.Controls.TransitionOverlayControl.SplitProperty); At(30); });
         SLSKDONET.Views.Avalonia.Controls.TransitionOverlayControl Overlay() => window.GetVisualDescendants().OfType<PlayerDeck>().First()
             .GetVisualDescendants().OfType<SLSKDONET.Views.Avalonia.Controls.TransitionOverlayControl>().First();

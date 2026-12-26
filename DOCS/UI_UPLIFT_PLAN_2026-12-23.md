@@ -347,3 +347,16 @@ Measured at 1440 x 900.
 - **Contrast:** tests hold text and status colours to 4.5:1 in both sets, and check the texts really shown on Home,
   Library, Search and Settings in light. Exempt: disabled text (3:1) and the letter on a cover without artwork.
 - Not covered: Linux and macOS, Windows changing its own theme while ORBIT runs, and the retired Workstation page.
+
+### Player and lyrics as built
+
+- **Full-screen player:** the cover grows with the window, glass panels take the artwork's colour, and the seek slider is
+  now the waveform. Like and Mix were added; nothing was removed. During a mix the next cover fades in over the current
+  one and the mix timeline opens (`MixTimeline`, also on Now Playing).
+- **Lyrics (L):** `LyricsStage` shows big lines with the current one in the middle. Scrolling by hand pauses following for
+  4 seconds; clicking a line seeks. The visual dims behind the text. Asking for permission, loading, not found, words
+  without timing and offline each have their own text.
+- **Lyrics strip:** `LyricsStrip` floats above the player bar on every page except where all lyrics already show
+  (`MainViewModel.ShowLyricsStrip`). Opened from the bar's microphone button, its menu in a narrow window, or Ctrl+K.
+- **Small windows:** below 860 px of player width the side buttons move under the play buttons. Tests hold that no
+  button is cut off or overlaps at 900, 1100 and 1440 px.

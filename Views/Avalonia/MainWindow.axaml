@@ -825,6 +825,11 @@
             </Grid>
         </Grid>
 
+        <!-- Lyrics over any page, just above the player -->
+        <controls:LyricsStrip Grid.Row="1" DataContext="{Binding PlayerViewModel}" ZIndex="20"
+                              HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="16,0,16,12"
+                              IsVisible="{Binding $parent[Window].DataContext.ShowLyricsStrip}"/>
+
         <!-- Sign in to Soulseek -->
         <controls:SignInView Grid.RowSpan="4" ZIndex="1000" IsVisible="{Binding ConnectionViewModel.IsLoginOverlayVisible}"/>
 

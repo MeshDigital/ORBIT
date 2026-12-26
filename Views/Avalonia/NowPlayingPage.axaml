@@ -58,10 +58,10 @@
                         Command="{Binding ToggleQueueCommand}" ToolTip.Tip="Queue">
                     <PathIcon Data="{StaticResource icon_queue}"/>
                 </Button>
-                <Button Classes="secondary" Command="{Binding ToggleExpandedPlayerCommand}" ToolTip.Tip="Open the full-screen overlay">
+                <Button Classes="secondary" Command="{Binding ToggleExpandedPlayerCommand}" ToolTip.Tip="Open the full-screen player">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <PathIcon Data="{StaticResource icon_expand}" Width="{StaticResource IconSizeSm}" Height="{StaticResource IconSizeSm}"/>
-                        <TextBlock Text="Overlay"/>
+                        <TextBlock Text="Full screen"/>
                     </StackPanel>
                 </Button>
                 <Button Classes="icon" ToolTip.Tip="More">
@@ -162,7 +162,7 @@
                 </Border>
 
                 <!-- Waveform -->
-                <Grid Grid.Row="2" ColumnDefinitions="56,*,56" RowDefinitions="Auto,Auto" Margin="0,16,0,8"
+                <Grid Grid.Row="2" ColumnDefinitions="56,*,56" RowDefinitions="Auto,Auto,Auto" Margin="0,16,0,8"
                       IsVisible="{Binding CurrentTrack, Converter={x:Static ObjectConverters.IsNotNull}}">
                     <TextBlock Grid.Column="0" Classes="mono muted" Text="{Binding CurrentTimeStr}" VerticalAlignment="Center"/>
                     <controls:WaveformControl Grid.Column="1"
@@ -183,9 +183,15 @@
                                               ShowPhraseSections="{Binding WaveformShowPhraseSections}"
                                               Height="72"/>
                     <TextBlock Grid.Column="2" Classes="mono muted" Text="{Binding TotalTimeStr}" VerticalAlignment="Center" HorizontalAlignment="Right"/>
-                    <!-- The track mixing in, with its own playhead, from the moment it starts. -->
-                    <StackPanel Grid.Row="1" Grid.Column="1" Spacing="4" Margin="0,8,0,0"
-                                IsVisible="{Binding IsIncomingTrackVisible}">
+                    <controls:MixTimeline Grid.Row="2" Grid.ColumnSpan="3"/>
+                    <!-- Without a timeline (a mix the engine has no plan for): just the track mixing in. -->
+                    <StackPanel Grid.Row="1" Grid.Column="1" Spacing="4" Margin="0,8,0,0">
+                        <StackPanel.IsVisible>
+                            <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                <Binding Path="IsIncomingTrackVisible"/>
+                                <Binding Path="!IsDeckMixOpen"/>
+                            </MultiBinding>
+                        </StackPanel.IsVisible>
                         <TextBlock Classes="caption accent" Text="{Binding IncomingTrackCaption}" TextTrimming="CharacterEllipsis"/>
                         <controls:WaveformControl AutomationProperties.Name="Incoming track waveform"
                                                   WaveformData="{Binding IncomingTrack.WaveformData}"

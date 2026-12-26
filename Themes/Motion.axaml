@@ -111,6 +111,14 @@
       </Transitions>
     </Setter>
   </Style>
+  <!-- Full-screen lyrics glide to the next line -->
+  <Style Selector="ScrollViewer.lyrics-scroll">
+    <Setter Property="Transitions">
+      <Transitions>
+        <VectorTransition Property="Offset" Duration="0:0:0.4" Easing="CubicEaseOut"/>
+      </Transitions>
+    </Setter>
+  </Style>
   <!-- "Insert here" between two tracks -->
   <Style Selector="Border.gap-shell">
     <Setter Property="Transitions">
@@ -168,7 +176,7 @@
   <Style Selector="TransitioningContentControl[(v|Motion.IsOn)=False]">
     <Setter Property="PageTransition" Value="{x:Null}"/>
   </Style>
-  <Style Selector="Border.nav-sidebar[(v|Motion.IsOn)=False], :is(Control).fade[(v|Motion.IsOn)=False], StackPanel.msg-actions[(v|Motion.IsOn)=False], Border.playlist-insertion-indicator[(v|Motion.IsOn)=False], TreeView#PlaylistTreeView TreeViewItem[(v|Motion.IsOn)=False], Panel.fadeable[(v|Motion.IsOn)=False], Border.mix-stage[(v|Motion.IsOn)=False], controls|TransitionOverlayControl.splits-on-hover[(v|Motion.IsOn)=False], Border.gap-shell[(v|Motion.IsOn)=False], Button.gap-button[(v|Motion.IsOn)=False]">
+  <Style Selector="Border.nav-sidebar[(v|Motion.IsOn)=False], :is(Control).fade[(v|Motion.IsOn)=False], StackPanel.msg-actions[(v|Motion.IsOn)=False], Border.playlist-insertion-indicator[(v|Motion.IsOn)=False], TreeView#PlaylistTreeView TreeViewItem[(v|Motion.IsOn)=False], Panel.fadeable[(v|Motion.IsOn)=False], Border.mix-stage[(v|Motion.IsOn)=False], controls|TransitionOverlayControl.splits-on-hover[(v|Motion.IsOn)=False], ScrollViewer.lyrics-scroll[(v|Motion.IsOn)=False], Border.gap-shell[(v|Motion.IsOn)=False], Button.gap-button[(v|Motion.IsOn)=False]">
     <Setter Property="Transitions" Value="{x:Null}"/>
   </Style>
   <Style Selector="SplitView[(v|Motion.IsOn)=False] /template/ Panel#PART_PaneRoot">
