@@ -913,7 +913,7 @@ public partial class PlaylistTrackViewModel : INotifyPropertyChanged, Library.IL
     public string TransitionPresetLabel
     {
         get => _transitionPresetLabel;
-        set => SetProperty(ref _transitionPresetLabel, value);
+        set { if (SetProperty(ref _transitionPresetLabel, value)) OnPropertyChanged(nameof(TransitionTooltip)); }
     }
 
     private bool _isTransitionFromEarlierMix;
@@ -980,9 +980,10 @@ public partial class PlaylistTrackViewModel : INotifyPropertyChanged, Library.IL
 
     public bool HasTransitionWarning => !string.IsNullOrEmpty(TransitionWarningText);
 
-    public string TransitionTooltip => HasTransitionWarning
+    /// <summary>Names the transition too: a badge without room for its label shows only an icon.</summary>
+    public string TransitionTooltip => TransitionPresetLabel + "\n" + (HasTransitionWarning
         ? TransitionWarningText
-        : "Edit transition into the next track";
+        : "Edit transition into the next track");
 
     /// <summary>The next track's PlaylistTracks.Id, i.e. the "incoming" side of this row's
     /// transition badge — null when this is the last row or Mix mode is off.</summary>

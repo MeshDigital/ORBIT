@@ -160,7 +160,8 @@ static partial class AppSnapshots
                 yield return ("playlist", () => library.Projects.SelectedProject = library.Projects.AllProjects.First(p => p.Id == playlist));
                 yield return ("track", () => Select(1));
                 yield return ("tracks", () => Select(3));
-                yield return ("all", () => library.Projects.LoadAllTracksCommand.Execute(null));
+                yield return ("mix", () => library.Tracks.IsMixModeEnabled = true);
+                yield return ("all", () => { library.Tracks.IsMixModeEnabled = false; library.Projects.LoadAllTracksCommand.Execute(null); });
                 yield return ("liked", () => library.ShowLikedTracksCommand.Execute(null));
                 yield return ("folders", () => library.OpenSourcesCommand.Execute(null));
                 yield return ("health", () => { library.IsSourcesOpen = false; library.OpenLibraryHealthCommand.Execute(null); });

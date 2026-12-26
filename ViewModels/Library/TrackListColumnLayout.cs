@@ -5,7 +5,7 @@ namespace SLSKDONET.ViewModels.Library;
 public readonly record struct TrackListColumns(
     bool Energy, bool Format, bool Forensics, bool Duration, bool Rating,
     bool QueueAction = true, bool InsertAction = true, bool ArtistColumn = true, bool Preparation = true,
-    bool Vocals = false);
+    bool Vocals = false, bool MixLabel = false);
 
 /// <summary>
 /// Fits the track list's columns to the space it has. Hidden columns take no space. When the list
@@ -13,6 +13,8 @@ public readonly record struct TrackListColumns(
 /// Duration, Vocals, Format, Energy, the two hover actions, and finally the separate Artist column (artist
 /// moves under Title). Artwork, title (≥ 180 px) and BPM/key always stay. Preparation therefore uses
 /// wide-screen space for actionable readiness without making narrow rows taller or clipped.
+/// In Mix mode the transition label shares the title cell: the artist folds under the title first, which
+/// frees at least as much room, so no data column is lost to it. If it still doesn't fit, only its icon shows.
 /// </summary>
 public static class TrackListColumnLayout
 {
@@ -23,7 +25,7 @@ public static class TrackListColumnLayout
     public const double MinRatingWidth = 124, MaxRatingWidth = 160;
 
     public const double EnergyWidth = 90, FormatWidth = 100, ForensicsWidth = 120, DurationWidth = 80,
-        RatingWidth = MinRatingWidth, PreparationWidth = 136, VocalsWidth = 64;
+        RatingWidth = MinRatingWidth, PreparationWidth = 136, VocalsWidth = 64, MixLabelWidth = 150;
 
     /// <summary>The narrowest layout: artwork, title (minimum), BPM/key and the scrollbar.</summary>
     public const double MinimumWidth = ArtworkWidth + TitleMinWidth + BpmKeyWidth + ScrollbarAllowance;
@@ -55,11 +57,12 @@ public static class TrackListColumnLayout
         double durationWidth = DurationWidth,
         double ratingWidth = RatingWidth,
         double preparationWidth = PreparationWidth,
-        bool wantVocals = false)
+        bool wantVocals = false,
+        bool wantMixLabel = false)
     {
         bool energy = true, format = wantFormat, forensics = wantForensics, duration = wantDuration, rating = true;
-        bool queue = true, insert = true, artist = true, preparation = true, vocals = wantVocals;
-        if (availableWidth <= 0) return new(energy, format, forensics, duration, rating, queue, insert, artist, preparation, vocals);
+        bool queue = true, insert = true, artist = true, preparation = true, vocals = wantVocals, mixLabel = wantMixLabel;
+        if (availableWidth <= 0) return new(energy, format, forensics, duration, rating, queue, insert, artist, preparation, vocals, mixLabel);
 
         // Account for the user's actual fixed-column widths, not just their defaults. Title remains
         // flexible, so widening a column folds secondary columns instead of overflowing the row.
@@ -67,8 +70,10 @@ public static class TrackListColumnLayout
             + (queue ? QueueWidth : 0) + (insert ? InsertWidth : 0) + (artist ? artistWidth : 0)
             + (energy ? energyWidth : 0) + (format ? formatWidth : 0) + (forensics ? forensicsWidth : 0)
             + (duration ? durationWidth : 0) + (rating ? ratingWidth : 0)
-            + (preparation ? preparationWidth : 0) + (vocals ? VocalsWidth : 0);
+            + (preparation ? preparationWidth : 0) + (vocals ? VocalsWidth : 0)
+            + (mixLabel ? MixLabelWidth : 0);
 
+        if (mixLabel && Needed() > availableWidth) artist = false;
         if (Needed() > availableWidth) forensics = false;
         if (Needed() > availableWidth) preparation = false;
         if (Needed() > availableWidth) rating = false;
@@ -76,9 +81,10 @@ public static class TrackListColumnLayout
         if (Needed() > availableWidth) vocals = false;
         if (Needed() > availableWidth) format = false;
         if (Needed() > availableWidth) energy = false;
+        if (Needed() > availableWidth) mixLabel = false;
         if (Needed() > availableWidth) insert = false;
         if (Needed() > availableWidth) queue = false;
         if (Needed() > availableWidth) artist = false;
-        return new(energy, format, forensics, duration, rating, queue, insert, artist, preparation, vocals);
+        return new(energy, format, forensics, duration, rating, queue, insert, artist, preparation, vocals, mixLabel);
     }
 }

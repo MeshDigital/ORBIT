@@ -1,6 +1,6 @@
 # ORBIT UI uplift: audit, direction and plan (2026-12-23)
 
-Status: **U0 and U1 are built on `design/ui-uplift`; the rest is a proposal.** Audited on `origin/master` at 056237be, from the code and from about 90
+Status: **U0 to U8 are built on `design/ui-uplift`, not yet merged to master.** What each step left out is under its "as built" part. Audited on `origin/master` at 056237be, from the code and from about 90
 headless page photos (`SNAP_ONLY=app`, 1440x900, seeded demo profile), 14 of them studied closely. Interactive mockup:
 `DOCS/design/ui-uplift-mockup.html` (open it in a browser).
 
@@ -170,9 +170,9 @@ Each step ships on its own and leaves the app consistent.
 | **U3b** (done, old bars still behind the setting) | **One deck:** floating bar with art tint, mix timeline (Overlap and Lanes) and visualiser, first behind a setting, then replacing the top transport and drawer | L | Section 4a works with real playback, section 4b is checked off, one transport on screen. |
 | **U4** (done) | **Mini player and shade** (#810) | L | #810's own checklist. |
 | **U5** (done) | **Library and Cue Forge layout:** width for tracks, height for the waveform | L | At 1440 px, tracks get at least 55% with details open and the waveform at least 45% of the height. |
-| **U6** | **Motion:** springs, page transitions, reduced-motion setting | S | Off switch works and no animation runs while idle. |
-| **U7** | **Light theme** (#811) | L | #811's own checklist. |
-| **U8** | **Remaining pages:** Home, Get music, People, Settings, Analysis (with #871) | M | Every page photographed at 1400 and 1100 px. |
+| **U6** (done) | **Motion:** springs, page transitions, reduced-motion setting | S | Off switch works and no animation runs while idle. |
+| **U7** (done) | **Light theme** (#811) | L | #811's own checklist. |
+| **U8** (done) | **Remaining pages:** Home, Get music, People, Settings, Analysis (with #871) | M | Every page photographed at 1400 and 1100 px. |
 
 **U1 as built:** Mica only, no acrylic fallback (acrylic shows the windows behind, which can make the nav text
 unreadable). Without Mica, or with Glass off, the same translucent shell sits on solid `Bg0`. Checked in the real app
@@ -294,7 +294,10 @@ Measured at 1440 x 900.
 - **Users:** list and chat are two panes, and an empty chat says so once it has loaded.
 - **No functions lost:** each page was compared with its old version: every binding, tooltip, field, shortcut and event is
   still there. Only repeated titles and Search's subtitle went.
-- #871: in the photos the Library title is no longer cut off, rows keep one height and Cue Forge labels don't overlap.
+- #871: in the photos the Library title is no longer cut off and Cue Forge labels don't overlap.
+- **Library rows (2026-12-26):** rows with a transition badge were still taller. Now every row is 41 px. The badge sits at the
+  end of the title: with its label in Mix mode (the artist folds under the title when space is short, so no column is
+  lost), otherwise as an icon. The tooltip always names the transition. `LibraryRowHeightHeadlessTests` checks it.
 - Not changed: Sets and Edit Lab.
 
 ### U6 as built: motion

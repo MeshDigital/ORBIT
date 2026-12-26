@@ -1057,6 +1057,9 @@ public partial class TrackListViewModel : ReactiveObject, IDisposable
     /// <summary>Narrow list: the artist is shown as a second line under the title instead.</summary>
     public bool ShowArtistUnderTitle => !_columns.ArtistColumn;
 
+    /// <summary>Mix mode with room for it: transition badges show their label, not just the icon.</summary>
+    public bool ShowMixLabel => _columns.MixLabel;
+
     private void RefitColumns()
     {
         var fitted = TrackListColumnLayout.Fit(
@@ -1071,7 +1074,8 @@ public partial class TrackListViewModel : ReactiveObject, IDisposable
             _durationColumnWidth,
             _ratingColumnWidth,
             _preparationColumnWidth,
-            wantVocals: _isVocalsColumnVisible);
+            wantVocals: _isVocalsColumnVisible,
+            wantMixLabel: _isMixModeEnabled);
         if (fitted == _columns) return;
         _columns = fitted;
         this.RaisePropertyChanged(nameof(ShowEnergyColumn));
@@ -1085,6 +1089,7 @@ public partial class TrackListViewModel : ReactiveObject, IDisposable
         this.RaisePropertyChanged(nameof(ShowInsertAction));
         this.RaisePropertyChanged(nameof(ShowArtistColumn));
         this.RaisePropertyChanged(nameof(ShowArtistUnderTitle));
+        this.RaisePropertyChanged(nameof(ShowMixLabel));
     }
     
     // ListBox Selection Binding
@@ -1866,6 +1871,7 @@ public partial class TrackListViewModel : ReactiveObject, IDisposable
                 // badge showing).
                 if (value) FlowWarningDismissed = false;
                 this.RaisePropertyChanged(nameof(ShowFlowWarningBanner));
+                RefitColumns();
                 // Only downloaded tracks show while Mix mode is on, so the list must refresh on
                 // both transitions, not just hide the badges.
                 RefreshFilteredTracks();

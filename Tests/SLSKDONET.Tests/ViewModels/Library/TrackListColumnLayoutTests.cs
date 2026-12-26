@@ -80,6 +80,30 @@ public class TrackListColumnLayoutTests
             Assert.False(c.ArtistColumn); // below the minimum everything optional is already gone
     }
 
+    [Theory]
+    [InlineData(700)]
+    [InlineData(800)]
+    [InlineData(1000)]
+    [InlineData(1200)]
+    [InlineData(1500)]
+    public void MixLabel_FoldsTheArtistInsteadOfTakingAColumn(double width)
+    {
+        var without = TrackListColumnLayout.Fit(width, true, true, true, wantVocals: true);
+        var with = TrackListColumnLayout.Fit(width, true, true, true, wantVocals: true, wantMixLabel: true);
+
+        Assert.True(with.MixLabel);
+        Assert.Equal(without with { ArtistColumn = with.ArtistColumn, MixLabel = true }, with);
+    }
+
+    [Fact]
+    public void MixLabel_BecomesAnIcon_BeforeTheHoverActionsGo()
+    {
+        var c = TrackListColumnLayout.Fit(TrackListColumnLayout.MinimumWidth + 90, true, true, true, wantMixLabel: true);
+        Assert.False(c.MixLabel);
+        Assert.True(c.QueueAction);
+        Assert.True(c.InsertAction);
+    }
+
     [Fact]
     public void AColumnYouHid_FreesRoomForTheOthers()
     {

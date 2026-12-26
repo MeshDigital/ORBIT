@@ -132,7 +132,12 @@
         </Style>
 
         <Style Selector="Button.transition-badge">
-            <Setter Property="Padding" Value="8,2"/>
+            <Setter Property="Padding" Value="8,0"/>
+            <Setter Property="Height" Value="24"/>
+            <Setter Property="MinHeight" Value="24"/>
+            <Setter Property="MinWidth" Value="24"/>
+            <!-- With its 8 px margin this is TrackListColumnLayout.MixLabelWidth. -->
+            <Setter Property="MaxWidth" Value="142"/>
             <Setter Property="CornerRadius" Value="{StaticResource RadiusSm}"/>
             <Setter Property="Background" Value="{StaticResource BrushBg3}"/>
             <Setter Property="BorderBrush" Value="{StaticResource BrushBorder1}"/>
@@ -542,10 +547,10 @@
 
             <controls:VirtualGrid.ItemTemplate>
                 <DataTemplate DataType="vm:PlaylistTrackViewModel">
-                    <Border Classes="track-row"
+                    <!-- One height for every row: 40 plus the line under it. The focus outline must not add to it. -->
+                    <Border Classes="track-row" Height="41"
                             Focusable="True">
-                        <Grid RowDefinitions="40,Auto">
-                        <Grid Grid.Row="0">
+                        <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="60"/>
                                 <ColumnDefinition Width="Auto"/>
@@ -608,13 +613,40 @@
                             </Panel>
 
                             <!-- Title. In a narrow list the artist folds onto a second line here. -->
-                            <StackPanel Grid.Column="4" Margin="12,0" VerticalAlignment="Center" Spacing="0">
-                                <TextBlock Text="{Binding Title}" Classes="body" Foreground="{StaticResource BrushText0}" FontWeight="Medium"
-                                           TextTrimming="CharacterEllipsis" MaxLines="1"/>
-                                <TextBlock Text="{Binding Artist}" Classes="caption" Foreground="{StaticResource BrushText1}"
-                                           TextTrimming="CharacterEllipsis" MaxLines="1"
-                                           IsVisible="{ReflectionBinding $parent[UserControl].DataContext.ShowArtistUnderTitle}"/>
-                            </StackPanel>
+                            <Grid Grid.Column="4" ColumnDefinitions="*,Auto" Margin="12,0">
+                                <StackPanel VerticalAlignment="Center" Spacing="0">
+                                    <TextBlock Text="{Binding Title}" Classes="body" Foreground="{StaticResource BrushText0}" FontWeight="Medium"
+                                               TextTrimming="CharacterEllipsis" MaxLines="1"/>
+                                    <TextBlock Text="{Binding Artist}" Classes="caption" Foreground="{StaticResource BrushText1}"
+                                               TextTrimming="CharacterEllipsis" MaxLines="1"
+                                               IsVisible="{ReflectionBinding $parent[UserControl].DataContext.ShowArtistUnderTitle}"/>
+                                </StackPanel>
+                                <!-- Transition into the next row. Inside the row, so every row keeps one height; the label shows in
+                                     Mix mode when it fits, otherwise the icon alone (the tooltip always names the transition). -->
+                                <Button Grid.Column="1"
+                                        IsVisible="{Binding ShowMixTransitionBadge}"
+                                        Command="{ReflectionBinding $parent[UserControl].DataContext.OpenMixTransitionCommand}"
+                                        CommandParameter="{Binding}"
+                                        Classes="transition-badge"
+                                        Classes.strong="{Binding IsTransitionStrong}"
+                                        Classes.good="{Binding IsTransitionGood}"
+                                        Classes.fair="{Binding IsTransitionFair}"
+                                        Classes.caution="{Binding IsTransitionCaution}"
+                                        Margin="8,0,0,0" VerticalAlignment="Center"
+                                        Cursor="Hand"
+                                        AutomationProperties.Name="{Binding TransitionTooltip}"
+                                        ToolTip.Tip="{Binding TransitionTooltip}">
+                                    <DockPanel>
+                                        <Panel DockPanel.Dock="Left" VerticalAlignment="Center">
+                                            <PathIcon Data="{StaticResource icon_alert}" Width="10" Height="10" Foreground="{StaticResource BrushText0}" IsVisible="{Binding HasTransitionWarning}"/>
+                                            <PathIcon Data="{StaticResource icon_edit}" Width="10" Height="10" Foreground="{StaticResource BrushText0}" IsVisible="{Binding !HasTransitionWarning}"/>
+                                        </Panel>
+                                        <TextBlock Text="{Binding TransitionPresetLabel}" Classes="caption" FontWeight="SemiBold" Foreground="{StaticResource BrushText0}"
+                                                   Margin="4,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxLines="1"
+                                                   IsVisible="{ReflectionBinding $parent[UserControl].DataContext.ShowMixLabel}"/>
+                                    </DockPanel>
+                                </Button>
+                            </Grid>
 
                             <!-- Energy contour (analysed audio) -->
                             <Panel Grid.Column="5" Width="{ReflectionBinding $parent[UserControl].DataContext.EnergyColumnWidth}" IsVisible="{ReflectionBinding $parent[UserControl].DataContext.ShowEnergyColumn}">
@@ -719,28 +751,6 @@
                                             HorizontalAlignment="Left"/>
                                 </Border>
                             </Panel>
-                        </Grid>
-
-                        <!-- Mix transition badge between this row and the next (Mix mode). -->
-                        <Button Grid.Row="1"
-                                IsVisible="{Binding ShowMixTransitionBadge}"
-                                Command="{ReflectionBinding $parent[UserControl].DataContext.OpenMixTransitionCommand}"
-                                CommandParameter="{Binding}"
-                                Classes="transition-badge"
-                                Classes.strong="{Binding IsTransitionStrong}"
-                                Classes.good="{Binding IsTransitionGood}"
-                                Classes.fair="{Binding IsTransitionFair}"
-                                Classes.caution="{Binding IsTransitionCaution}"
-                                Margin="60,0,0,8"
-                                HorizontalAlignment="Left"
-                                Cursor="Hand"
-                                ToolTip.Tip="{Binding TransitionTooltip}">
-                            <StackPanel Orientation="Horizontal" Spacing="4">
-                                <PathIcon Data="{StaticResource icon_alert}" Width="10" Height="10" Foreground="{StaticResource BrushText0}" IsVisible="{Binding HasTransitionWarning}"/>
-                                <PathIcon Data="{StaticResource icon_edit}" Width="10" Height="10" Foreground="{StaticResource BrushText0}" IsVisible="{Binding !HasTransitionWarning}"/>
-                                <TextBlock Text="{Binding TransitionPresetLabel}" Classes="caption" FontWeight="SemiBold" Foreground="{StaticResource BrushText0}"/>
-                            </StackPanel>
-                        </Button>
                         </Grid>
                     </Border>
                 </DataTemplate>
