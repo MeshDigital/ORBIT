@@ -445,10 +445,30 @@
     <Setter Property="CornerRadius" Value="{DynamicResource RadiusMd}"/>
     <Setter Property="Padding" Value="8"/>
   </Style>
+  <!-- float: the floating layer (selection bar, toasts, pop-ups inside the window). Glass: a near-solid fill with
+       a lit top edge. Window.float is the same for a window of its own. -->
+  <Style Selector="Border.float">
+    <Setter Property="Background" Value="{DynamicResource BrushFloat}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource BrushFloatEdge}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="CornerRadius" Value="{DynamicResource RadiusLg}"/>
+    <Setter Property="BoxShadow" Value="{DynamicResource ShadowLg}"/>
+  </Style>
+  <!-- Menus and pop-ups are windows of their own and don't inherit the app's font. No AcrylicBlur here: Windows
+       paints it black behind a pop-up, with black corners (measured 2026-12-26). -->
+  <Style Selector="PopupRoot">
+    <Setter Property="FontFamily" Value="{DynamicResource FontUI}"/>
+  </Style>
+  <Style Selector="Window.float">
+    <Setter Property="Background" Value="{DynamicResource BrushFloat}"/>
+    <!-- Windows blurs what is behind a dialog; without this, text there shows through. -->
+    <Setter Property="TransparencyLevelHint" Value="AcrylicBlur"/>
+    <Setter Property="TransparencyBackgroundFallback" Value="{DynamicResource BrushBg2}"/>
+  </Style>
   <!-- dialog: floating modal surface -->
   <Style Selector="Border.dialog">
-    <Setter Property="Background" Value="{DynamicResource BrushBg2}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource BrushBorder1}"/>
+    <Setter Property="Background" Value="{DynamicResource BrushFloat}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource BrushFloatEdge}"/>
     <Setter Property="BorderThickness" Value="1"/>
     <Setter Property="CornerRadius" Value="{DynamicResource RadiusXl}"/>
     <Setter Property="Padding" Value="24"/>

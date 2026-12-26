@@ -4,13 +4,13 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:vm="clr-namespace:SLSKDONET.ViewModels.Workstation"
         mc:Ignorable="d"
+        Classes="float"
         x:Class="SLSKDONET.Views.Avalonia.Workstation.ExportDialog"
         x:DataType="vm:ExportDialogViewModel"
         x:CompileBindings="True"
         Title="Export Mix"
         Width="520" Height="380"
-        CanResize="False"
-        Background="{DynamicResource BrushBg2}">
+        CanResize="False">
 
     <Grid Margin="24" RowDefinitions="Auto,16,Auto,16,Auto,16,Auto,16,*,16,Auto">
 

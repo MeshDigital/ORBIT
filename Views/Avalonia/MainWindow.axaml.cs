@@ -145,6 +145,7 @@ namespace SLSKDONET.Views.Avalonia
         /// </summary>
         private void ApplyGlass(bool enabled)
         {
+            AppGlass.Apply(enabled);
             TransparencyLevelHint = enabled ? new[] { WindowTransparencyLevel.Mica } : new[] { WindowTransparencyLevel.None };
             UpdateShellBase();
         }

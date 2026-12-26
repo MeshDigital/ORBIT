@@ -1555,7 +1555,7 @@
                                     <Grid Classes="row" ColumnDefinitions="*,Auto">
                                         <StackPanel Classes="label">
                                             <TextBlock Classes="body" Text="Glass"/>
-                                            <TextBlock Classes="caption" Text="Your desktop colours show softly through the top bar and navigation. Needs Windows 11 with transparency effects on. Off: solid."/>
+                                            <TextBlock Classes="caption" Text="Your desktop colours show softly through the top bar, navigation and player. Needs Windows 11 with transparency effects on. Off: solid."/>
                                         </StackPanel>
                                         <ToggleSwitch Grid.Column="1" IsChecked="{Binding GlassEnabled, Mode=TwoWay}"
                                                       AutomationProperties.Name="Glass"/>

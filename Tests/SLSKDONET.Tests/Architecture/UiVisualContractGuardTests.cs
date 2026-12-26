@@ -82,6 +82,65 @@ public class UiVisualContractGuardTests
         Assert.True(offenders.Count == 0, "Glass belongs on floating surfaces only (UI_DESIGN_SYSTEM.md):\n" + string.Join("\n", offenders));
     }
 
+    /// <summary>The other half of the rule: what floats really is on the glass layer. It once was all solid, unnoticed.</summary>
+    [Theory]
+    [InlineData("PlayerDeck.axaml", "x:Name=\"DeckSurface\" Background=\"{StaticResource BrushDeck}\"")]
+    [InlineData("MiniPlayerWindow.axaml", "<Border Background=\"{StaticResource BrushFloat}\"")]
+    [InlineData("LibraryPage.axaml", "<Border Classes=\"float\" Grid.Row=\"1\" IsVisible=\"{Binding Tracks.HasSelectedTracks}\"")]
+    [InlineData("MainWindow.axaml", "<Border Classes=\"float\"")]
+    [InlineData("CommandSearchView.axaml", "<Border Classes=\"dialog\"")]
+    public void FloatingSurfaces_AreGlass(string view, string surface)
+    {
+        var file = RepoGuard.ViewAxamlFiles().Single(f => Path.GetFileName(f) == view);
+        Assert.Contains(surface, File.ReadAllText(file), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void EveryDialogWindow_IsOnTheFloatingLayer()
+    {
+        var bare = Elements("Window").Where(e => e.Where.Contains("Dialog.axaml", StringComparison.Ordinal))
+            .Where(e => !e.Tag.Contains("Classes=\"float\"", StringComparison.Ordinal) || e.Tag.Contains(" Background=", StringComparison.Ordinal))
+            .Select(e => e.Where).ToList();
+        Assert.True(bare.Count == 0, "Dialog windows use Classes=\"float\" and no Background of their own: " + string.Join(", ", bare));
+    }
+
+    /// <summary>The player bar's fill is the most see-through one, made for the window's own backdrop. Over a page it is unreadable.</summary>
+    [Fact]
+    public void DeckBrush_IsOnlyUsedByThePlayerDeck()
+    {
+        var others = RepoGuard.ViewAxamlFiles()
+            .Where(f => Path.GetFileName(f) != "PlayerDeck.axaml" && File.ReadAllText(f).Contains("BrushDeck", StringComparison.Ordinal))
+            .Select(RepoGuard.Rel).ToList();
+        Assert.True(others.Count == 0, "BrushDeck used outside the player bar: " + string.Join(", ", others));
+    }
+
+    /// <summary>
+    /// Text on glass over a hard backdrop. Pop-ups lie over pages, so over their brightest or darkest text; the player
+    /// bar lies on the window, which Windows keeps near the theme's own dark or light, so over the furthest surface.
+    /// </summary>
+    [Theory]
+    [InlineData("Dark", "ColorFloat", "ColorText0")]
+    [InlineData("Dark", "ColorFloatTop", "ColorText0")]
+    [InlineData("Dark", "ColorDeck", "ColorBase4")]
+    [InlineData("Light", "ColorFloat", "ColorText0")]
+    [InlineData("Light", "ColorFloatTop", "ColorText0")]
+    [InlineData("Light", "ColorDeck", "ColorBase4")]
+    public void Text_IsReadableOnGlass(string theme, string glass, string backdrop)
+    {
+        var colors = TokenColors(theme);
+        var fill = Regex.Match(ThemeBlock(theme), $@"""{glass}"">#(?<a>[0-9A-F]{{2}})(?<rgb>[0-9A-F]{{6}})<");
+        Assert.True(fill.Success, $"{theme} {glass} is not see-through");
+        var alpha = int.Parse(fill.Groups["a"].Value, NumberStyles.HexNumber, CultureInfo.InvariantCulture) / 255.0;
+        var surface = string.Concat(new[] { 0, 2, 4 }.Select(i =>
+        {
+            int Part(string hex) => int.Parse(hex.AsSpan(i, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture);
+            return ((int)Math.Round(Part(fill.Groups["rgb"].Value) * alpha + Part(colors[backdrop]) * (1 - alpha))).ToString("X2", CultureInfo.InvariantCulture);
+        }));
+        foreach (var text in new[] { "ColorText0", "ColorText1", "ColorText2", "ColorText3" })
+            Assert.True(Contrast(colors[text], surface) >= MinimumTextContrast,
+                string.Create(CultureInfo.InvariantCulture, $"{theme}: {text} on {glass} is {Contrast(colors[text], surface):F2}:1"));
+    }
+
     /// <summary>Glass on glass turns to mud: a glass control may not sit inside a glass panel.</summary>
     [Fact]
     public void Glass_IsNeverOnGlass()

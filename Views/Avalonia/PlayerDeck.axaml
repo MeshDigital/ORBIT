@@ -37,8 +37,8 @@
         </Style>
     </UserControl.Styles>
 
-    <Border Background="{StaticResource BrushBg2}"
-            BorderBrush="{StaticResource BrushBorder1}" BorderThickness="1"
+    <Border x:Name="DeckSurface" Background="{StaticResource BrushDeck}"
+            BorderBrush="{StaticResource BrushFloatEdge}" BorderThickness="1"
             CornerRadius="{StaticResource RadiusXl}" Margin="12,4,12,8" ClipToBounds="True">
         <Panel>
             <!-- The playing track's artwork colour on the left; the incoming one's grows on the right as it fades in. -->

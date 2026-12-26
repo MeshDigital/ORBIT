@@ -5,6 +5,7 @@
         xmlns:vm="using:SLSKDONET.ViewModels.Library"
         xmlns:controls="clr-namespace:SLSKDONET.Views.Avalonia.Controls"
         mc:Ignorable="d" d:DesignWidth="440" d:DesignHeight="640"
+        Classes="float"
         x:Class="SLSKDONET.Views.Avalonia.Dialogs.CreateSmartPlaylistDialog"
         x:DataType="vm:CreateSmartPlaylistViewModel"
         x:CompileBindings="True"
@@ -12,8 +13,7 @@
         Width="440" Height="680" MinHeight="480"
         WindowStartupLocation="CenterOwner"
         CanResize="True"
-        SystemDecorations="Full"
-        Background="{StaticResource BrushBg2}">
+        SystemDecorations="Full">
 
     <Design.DataContext>
         <vm:CreateSmartPlaylistViewModel/>

@@ -84,7 +84,13 @@
             <Color x:Key="ColorTextDisabled">#7A808A</Color>   <!-- disabled controls: muted but readable; never add opacity on top -->
 
             <!-- Translucent layers and tints with one use each -->
-            <Color x:Key="ColorShell">#800D0E10</Color>
+            <Color x:Key="ColorShell">#590D0E10</Color>
+            <Color x:Key="ColorDeck">#99212327</Color>   <!-- player bar: on the window's Mica -->
+            <Color x:Key="ColorFloat">#FC24262B</Color>   <!-- everything that floats over a page -->
+            <Color x:Key="ColorFloatTop">#FC2A2D32</Color>   <!-- its lit top -->
+            <Color x:Key="ColorFloatEdge">#1FFFFFFF</Color>
+            <Color x:Key="ColorFloatEdgeTop">#59FFFFFF</Color>
+            <Color x:Key="ColorScrimSoft">#80000000</Color>   <!-- behind the Ctrl+K search: the page stays visible -->
             <Color x:Key="ColorGlassThin">#08FFFFFF</Color>
             <Color x:Key="ColorGlass">#12FFFFFF</Color>
             <Color x:Key="ColorGlassHeavy">#1FFFFFFF</Color>
@@ -171,7 +177,13 @@
             <Color x:Key="ColorTextDisabled">#777D87</Color>   <!-- disabled controls: muted but readable; never add opacity on top -->
 
             <!-- Translucent layers and tints with one use each -->
-            <Color x:Key="ColorShell">#80E4E6EA</Color>
+            <Color x:Key="ColorShell">#66E4E6EA</Color>
+            <Color x:Key="ColorDeck">#A6FFFFFF</Color>   <!-- player bar: on the window's Mica -->
+            <Color x:Key="ColorFloat">#FCFAFBFC</Color>   <!-- everything that floats over a page -->
+            <Color x:Key="ColorFloatTop">#FCFFFFFF</Color>   <!-- its lit top -->
+            <Color x:Key="ColorFloatEdge">#33000000</Color>
+            <Color x:Key="ColorFloatEdgeTop">#1A000000</Color>
+            <Color x:Key="ColorScrimSoft">#40000000</Color>   <!-- behind the Ctrl+K search: the page stays visible -->
             <Color x:Key="ColorGlassThin">#08000000</Color>
             <Color x:Key="ColorGlass">#12000000</Color>
             <Color x:Key="ColorGlassHeavy">#1F000000</Color>

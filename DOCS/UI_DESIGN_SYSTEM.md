@@ -27,15 +27,21 @@ Use brushes (`Brush*`) in views. `Color*` only where a `Color` is required (grad
 | Brush | Hex | Use |
 |---|---|---|
 | `BrushBg0` | #0D0E10 | Solid shell base, sunken wells (`inset`), input fill |
-| `BrushShell` | #0D0E10 at 50% | Top bar and nav only. Sits on Mica, or on Bg0 when Glass is off |
+| `BrushShell` | #0D0E10 at 35% | Top bar and nav only. Sits on Mica, or on Bg0 when Glass is off |
+| `BrushDeck` | #212327 at 60% | Player bar only: it lies on the window itself, so the desktop colours show through |
+| `BrushFloat` / `BrushFloatEdge` | #24262B at 99%, lit top | Everything that floats over a page. Use `Border.float`, `Border.dialog` or `Window.float` instead of the brush |
 | `BrushBg1` | #17181B | Page background |
-| `BrushBg2` | #212327 | Panels, cards, side panes, dialogs |
-| `BrushBg3` | #2C2F34 | Controls: buttons, combo boxes, toasts |
+| `BrushBg2` | #212327 | Panels, cards, side panes |
+| `BrushBg3` | #2C2F34 | Controls: buttons, combo boxes |
 | `BrushBg4` | #373A40 | Opaque hover / selected segment |
 | `BrushBg5` | #454950 | Pressed, meter track |
 | `BrushHover` / `BrushPressed` | white 7% / 12% | Translucent hover/pressed on any surface |
 | `BrushSelected` | accent 12% | Selected row / nav item |
-| `BrushScrim` / `BrushScrimStrong` | | Modal backdrop / full-screen takeover |
+| `BrushScrim` / `BrushScrimSoft` / `BrushScrimStrong` | | Modal backdrop / behind Ctrl+K search / full-screen takeover |
+
+**Glass.** Only the window frame and the player bar are clearly see-through; there is no live blur, so text behind a
+clearer pop-up would shine through. Settings → Appearance → Glass off adds `Themes/GlassOff.axaml`, which makes the
+same colours solid. `UiVisualContractGuardTests` checks where glass must be, where it may not be, and that text on it is readable.
 
 **Borders.** `BrushBorder0` hairline divider · `BrushBorder1` default control/card border ·
 `BrushBorder2` hover/emphasis. All three are translucent white, so they work on every surface.

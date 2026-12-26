@@ -7,7 +7,7 @@
              IsVisible="{Binding IsOpen, FallbackValue=False}">
 
     <!-- The title bar's search (Ctrl+K). It opens over the box that was clicked; a click beside it closes it. -->
-    <Border x:Name="Backdrop" Background="{StaticResource BrushScrim}" PointerPressed="OnBackdropPressed">
+    <Border x:Name="Backdrop" Background="{StaticResource BrushScrimSoft}" PointerPressed="OnBackdropPressed">
         <Border Classes="dialog" Padding="8" MaxWidth="640" Margin="16,4,16,16"
                 HorizontalAlignment="Stretch" VerticalAlignment="Top">
             <Grid RowDefinitions="Auto,Auto,Auto">

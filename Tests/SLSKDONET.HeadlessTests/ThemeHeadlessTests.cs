@@ -53,6 +53,36 @@ public sealed class ThemeHeadlessTests
     });
 
     [Fact]
+    public void GlassSwitch_MakesEveryFloatingSurfaceSolid_InBothThemes() => WithThemes(s =>
+    {
+        IEnumerable<(string Name, Color Color)> Fills()
+        {
+            yield return ("BrushDeck", ColorOf((IBrush)s.Window.FindResource("BrushDeck")!));
+            yield return ("MenuFlyoutPresenterBackground", ColorOf((IBrush)s.Window.FindResource("MenuFlyoutPresenterBackground")!));
+            foreach (var stop in ((IGradientBrush)s.Window.FindResource("BrushFloat")!).GradientStops) yield return ("BrushFloat", stop.Color);
+        }
+
+        try
+        {
+            foreach (var theme in new[] { AppThemeChoice.Dark, AppThemeChoice.Light })
+            {
+                Use(s, theme);
+                AppGlass.Apply(true);
+                s.PumpUi(5);
+                var glass = Fills().ToList();
+                Assert.All(glass, f => Assert.True(f.Color.A < 255, $"{theme} {f.Name} is solid with Glass on"));
+                AppGlass.Apply(false);
+                s.PumpUi(5);
+                Assert.All(Fills(), f => Assert.True(f.Color.A == 255, $"{theme} {f.Name} is see-through with Glass off"));
+                AppGlass.Apply(true);
+                s.PumpUi(5);
+                Assert.Equal(glass, Fills().ToList());
+            }
+        }
+        finally { AppGlass.Apply(true); }
+    });
+
+    [Fact]
     public void ColoursNamedInCode_FollowTheTheme() => WithThemes(s =>
     {
         var brush = ThemedBrush.Of(Colors.Gold);

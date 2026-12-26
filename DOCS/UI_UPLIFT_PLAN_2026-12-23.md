@@ -174,6 +174,10 @@ Each step ships on its own and leaves the app consistent.
 | **U7** (done) | **Light theme** (#811) | L | #811's own checklist. |
 | **U8** (done) | **Remaining pages:** Home, Get music, People, Settings, Analysis (with #871) | M | Every page photographed at 1400 and 1100 px. |
 
+**Glass on the floating layer (2026-12-26):** the plan's third layer was solid until now. The player bar is see-through
+on the window's Mica; selection bar, toasts, search, menus, dialogs and mini player share one near-solid fill with a lit
+top edge. System blur behind menus was tried: Windows paints black there, with black corners, so it is not used.
+
 **U1 as built:** Mica only, no acrylic fallback (acrylic shows the windows behind, which can make the nav text
 unreadable). Without Mica, or with Glass off, the same translucent shell sits on solid `Bg0`. Checked in the real app
 on Windows 11: Mica visible, Glass switched off and on live, Zen mode in and out. The rounded content layer costs

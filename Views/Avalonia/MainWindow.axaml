@@ -994,18 +994,16 @@
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vmCore:ToastNotificationViewModel">
-                    <!-- Type colour shows as a 3px left edge only; the card itself stays neutral. -->
-                    <Border Background="{StaticResource BrushBg3}"
-                            BorderBrush="{Binding Type, Converter={StaticResource NotificationTypeToColorConverter}}"
-                            BorderThickness="3,0,0,0"
-                            CornerRadius="{StaticResource RadiusLg}"
-                            Padding="12,10"
+                    <!-- Type colour shows as a 3px bar on the left only; the card itself stays neutral. -->
+                    <Border Classes="float"
+                            Padding="8"
                             Width="340"
-                            BoxShadow="{StaticResource ShadowLg}"
                             Classes.clickable="{Binding IsClickable}"
                             Tapped="OnToastTapped">
-                        <Grid ColumnDefinitions="*,Auto">
-                            <StackPanel Grid.Column="0" Spacing="2">
+                        <Grid ColumnDefinitions="Auto,*,Auto">
+                            <Border Width="3" Margin="0,0,8,0" CornerRadius="{StaticResource RadiusSm}"
+                                    Background="{Binding Type, Converter={StaticResource NotificationTypeToColorConverter}}"/>
+                            <StackPanel Grid.Column="1" Spacing="2">
                                 <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold"
                                            Foreground="{StaticResource BrushText0}" TextWrapping="Wrap"/>
                                 <TextBlock Text="{Binding Message}" FontSize="12"
@@ -1015,11 +1013,11 @@
                             </StackPanel>
                             <!-- Was "$parent[Window].((vm:MainViewModel)DataContext)..." — cast syntax in a
                                  binding path silently resolves to nothing (dead button). -->
-                            <Button Grid.Column="1" Classes="icon small"
+                            <Button Grid.Column="2" Classes="icon small"
                                     Command="{Binding $parent[Window].DataContext.DismissToastCommand}"
                                     CommandParameter="{Binding}"
                                     VerticalAlignment="Top"
-                                    Margin="4,-4,-6,0"
+                                    Margin="4,-4,-4,0"
                                     ToolTip.Tip="Dismiss">
                                 <PathIcon Data="{StaticResource icon_close}" Width="10" Height="10"/>
                             </Button>
@@ -1037,11 +1035,7 @@
                 VerticalAlignment="Bottom"
                 Margin="0,0,16,16"
                 Padding="12,10"
-                CornerRadius="{StaticResource RadiusLg}"
-                Background="{StaticResource BrushBg3}"
-                BorderBrush="{StaticResource BrushBorder1}"
-                BorderThickness="1"
-                BoxShadow="{StaticResource ShadowMd}"
+                Classes="float"
                 IsHitTestVisible="False"
                 ZIndex="2000"
                 IsVisible="{Binding IsPerformanceOverlayVisible}"

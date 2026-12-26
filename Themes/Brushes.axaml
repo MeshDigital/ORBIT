@@ -23,6 +23,17 @@
        Windows has no Mica (MainWindow.ApplyGlass). Only the main window's shell may use it. -->
   <SolidColorBrush x:Key="BrushShell" Color="{DynamicResource ColorShell}"/>
 
+  <!-- The floating layer. Settings > Appearance > Glass off swaps these colours for solid ones (Themes/GlassOff.axaml). -->
+  <SolidColorBrush x:Key="BrushDeck" Color="{DynamicResource ColorDeck}"/>
+  <LinearGradientBrush x:Key="BrushFloat" StartPoint="0%,0%" EndPoint="0%,100%">
+    <GradientStop Offset="0" Color="{DynamicResource ColorFloatTop}"/>
+    <GradientStop Offset="0.5" Color="{DynamicResource ColorFloat}"/>
+  </LinearGradientBrush>
+  <LinearGradientBrush x:Key="BrushFloatEdge" StartPoint="0%,0%" EndPoint="0%,100%">
+    <GradientStop Offset="0" Color="{DynamicResource ColorFloatEdgeTop}"/>
+    <GradientStop Offset="0.4" Color="{DynamicResource ColorFloatEdge}"/>
+  </LinearGradientBrush>
+
   <SolidColorBrush x:Key="BrushHover"        Color="{DynamicResource ColorHover}"/>
   <SolidColorBrush x:Key="BrushPressed"      Color="{DynamicResource ColorPressed}"/>
   <SolidColorBrush x:Key="BrushSelected"     Color="{DynamicResource ColorSelected}"/>
@@ -68,6 +79,7 @@
   <SolidColorBrush x:Key="BrushGlass" Color="{DynamicResource ColorGlass}"/>
   <SolidColorBrush x:Key="BrushGlassHeavy" Color="{DynamicResource ColorGlassHeavy}"/>
   <SolidColorBrush x:Key="BrushScrim" Color="{DynamicResource ColorScrim}"/>   <!-- modal overlay backdrop -->
+  <SolidColorBrush x:Key="BrushScrimSoft" Color="{DynamicResource ColorScrimSoft}"/>
   <SolidColorBrush x:Key="BrushScrimStrong" Color="{DynamicResource ColorScrimStrong}"/>   <!-- full-screen takeover (expanded player) -->
 
   <!-- Stems -->
@@ -198,7 +210,12 @@
   <SolidColorBrush x:Key="ComboBoxBorderBrush"               Color="{DynamicResource ColorBorder1}"/>
   <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver"    Color="{DynamicResource ColorBorder2}"/>
   <SolidColorBrush x:Key="ComboBoxBorderBrushPressed"        Color="{DynamicResource ColorBorder2}"/>
-  <SolidColorBrush x:Key="ComboBoxDropDownBackground"        Color="{DynamicResource ColorBase3}"/>
+  <SolidColorBrush x:Key="ComboBoxDropDownBackground"        Color="{DynamicResource ColorFloat}"/>
+  <!-- Menus and pop-ups (Fluent's own names): the floating layer -->
+  <SolidColorBrush x:Key="FlyoutPresenterBackground"         Color="{DynamicResource ColorFloat}"/>
+  <SolidColorBrush x:Key="FlyoutBorderThemeBrush"            Color="{DynamicResource ColorFloatEdge}"/>
+  <SolidColorBrush x:Key="MenuFlyoutPresenterBackground"     Color="{DynamicResource ColorFloat}"/>
+  <SolidColorBrush x:Key="MenuFlyoutPresenterBorderBrush"    Color="{DynamicResource ColorFloatEdge}"/>
   <SolidColorBrush x:Key="ComboBoxDropDownBorderBrush"       Color="{DynamicResource ColorBorder1}"/>
 
   <SolidColorBrush x:Key="BrushSegment"            Color="{DynamicResource ColorSegment}"/>

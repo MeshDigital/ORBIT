@@ -17,8 +17,8 @@
     <!-- The mini player (DOCS/UI_UPLIFT_PLAN_2026-12-23.md, U4, #810): the same PlayerViewModel as the deck in a
          small window that stays on top. Compact, or one line ("shade"). MiniPlayerController opens it, hides
          the main window meanwhile, and brings that back when this one closes. -->
-    <Border Background="{StaticResource BrushBg2}"
-            BorderBrush="{StaticResource BrushBorder1}" BorderThickness="1"
+    <Border Background="{StaticResource BrushFloat}"
+            BorderBrush="{StaticResource BrushFloatEdge}" BorderThickness="1"
             CornerRadius="{StaticResource RadiusXl}" ClipToBounds="True">
         <Panel>
             <controls:ArtTint OutgoingArt="{Binding CurrentTrack.Artwork.Image}"
