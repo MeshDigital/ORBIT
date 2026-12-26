@@ -178,6 +178,12 @@ Each step ships on its own and leaves the app consistent.
 on the window's Mica; selection bar, toasts, search, menus, dialogs and mini player share one near-solid fill with a lit
 top edge. System blur behind menus was tried: Windows paints black there, with black corners, so it is not used.
 
+**Usability round (2026-12-26):** an open profile on Users sits beside the chat (over it only when the chat would get less
+than 360 px). The Library's selection panel no longer repeats the selection bar's queue, playlist and clear buttons.
+Auto-Mix's set list shows whole transition names; the two keys stay on the track rows and in a tooltip. Analysis says what
+is missing on the artist line, quietly. Home: suggested actions and system status share one column, the last 7 days are
+part of Live operations, and the genre galaxy follows the theme.
+
 **U1 as built:** Mica only, no acrylic fallback (acrylic shows the windows behind, which can make the nav text
 unreadable). Without Mica, or with Glass off, the same translucent shell sits on solid `Bg0`. Checked in the real app
 on Windows 11: Mica visible, Glass switched off and on live, Zen mode in and out. The rounded content layer costs
@@ -328,7 +334,7 @@ Measured at 1440 x 900.
 - **One set of names:** `DesignTokens.axaml` has a Dark and a Light colour set with the same names. The shared brushes are
   in the new `Themes/Brushes.axaml` and follow the theme, so the views did not have to change.
 - **Stays dark:** the full-screen player, Cue Forge's waveforms, the Auto-Mix editor's waveforms, the Library inspector's
-  waveform, the visualizer and the genre galaxy (`DarkScope.IsOn`). Cue, key and frequency colours were made for dark.
+  waveform and the visualizer (`DarkScope.IsOn`). Cue, key and frequency colours were made for dark.
 - **Colours named in code** (track status, log levels, stars) are darkened in light until they reach 4.5:1 (`ThemedBrush`).
 - **Dark is unchanged:** 104 photos compared pixel by pixel with the version before. What differs also differs between two
   runs of the old version (random demo waveforms, moving galaxy, times and folder names), plus the new Theme row.

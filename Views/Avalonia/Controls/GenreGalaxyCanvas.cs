@@ -51,6 +51,7 @@ namespace SLSKDONET.Views.Avalonia.Controls
         public GenreGalaxyCanvas()
         {
             _timer = new DispatcherTimer(TimeSpan.FromMilliseconds(33), DispatcherPriority.Render, OnTimerTick);
+            ActualThemeVariantChanged += (_, _) => ResolveThemeColors(); // the theme can change while Home is open
         }
 
         protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -187,6 +188,7 @@ namespace SLSKDONET.Views.Avalonia.Controls
         /// <summary>Last frame's label spot per genre, so labels don't jump around as planets move.</summary>
         private readonly Dictionary<string, int> _previousLabelSpot = new();
 
+        internal SKColor TextColor => _textColor; // tests: follows the theme
         private SKColor _textColor = new(0xE8, 0xEA, 0xED);
         private SKColor _haloColor = new(0x0F, 0x10, 0x12);
 
@@ -305,7 +307,7 @@ namespace SLSKDONET.Views.Avalonia.Controls
                         // Faint orbit rings, one per genre, fading out for the outer (larger) rings.
                         for (int i = 0; i < _nodes.Count; i++)
                         {
-                            GalaxyPaints.Ring.Color = SKColors.White.WithAlpha((byte)Math.Max(2, 12 - (i * 2)));
+                            GalaxyPaints.Ring.Color = _text.WithAlpha((byte)Math.Max(2, 12 - (i * 2)));
                             canvas.DrawOval(new SKRect(
                                 centerX - _nodes[i].OrbitRadiusX, centerY - _nodes[i].OrbitRadiusY,
                                 centerX + _nodes[i].OrbitRadiusX, centerY + _nodes[i].OrbitRadiusY), GalaxyPaints.Ring);
@@ -321,7 +323,7 @@ namespace SLSKDONET.Views.Avalonia.Controls
                                 float dist = (float)Math.Sqrt(dx * dx + dy * dy);
                                 if (dist < 100)
                                 {
-                                    GalaxyPaints.Link.Color = SKColors.White.WithAlpha((byte)Math.Clamp(80 - (dist * 0.8f), 0, 80));
+                                    GalaxyPaints.Link.Color = _text.WithAlpha((byte)Math.Clamp(80 - (dist * 0.8f), 0, 80));
                                     canvas.DrawLine(_nodes[i].X, _nodes[i].Y, _nodes[j].X, _nodes[j].Y, GalaxyPaints.Link);
                                 }
                             }
@@ -340,7 +342,7 @@ namespace SLSKDONET.Views.Avalonia.Controls
                             canvas.DrawCircle(node.X, node.Y, node.NodeSize, GalaxyPaints.Stroke);
                         }
 
-                        // Text last, on top of every planet, each with a dark halo so it reads on any colour.
+                        // Text last, on top of every planet, each with a halo in the page colour so it reads on any colour.
                         GalaxyPaints.Leader.Color = _text.WithAlpha(90);
                         GalaxyPaints.Label.Color = _text;
                         GalaxyPaints.LabelHalo.Color = _halo.WithAlpha(210);

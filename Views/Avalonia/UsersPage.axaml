@@ -268,7 +268,7 @@
                 </DockPanel>
             </Border>
 
-            <!-- Chat surface; profile details live in an opt-in drawer -->
+            <!-- Chat surface; profile details open beside it, or over it when there is no room (UsersPage.axaml.cs) -->
             <Border Grid.Column="1" Classes="card" Padding="0">
                 <Grid>
                     <StackPanel Classes="empty-state" IsVisible="{Binding SelectedProfile, Converter={x:Static ObjectConverters.IsNull}}">
@@ -277,7 +277,7 @@
                         <TextBlock Classes="caption" Text="Pick a conversation or contact, or start a chat by username."/>
                     </StackPanel>
 
-                    <SplitView IsVisible="{Binding SelectedProfile, Converter={x:Static ObjectConverters.IsNotNull}}"
+                    <SplitView x:Name="ProfileSplit" IsVisible="{Binding SelectedProfile, Converter={x:Static ObjectConverters.IsNotNull}}"
                                IsPaneOpen="{Binding SelectedProfile.IsInfoPanelOpen}"
                                DisplayMode="Overlay" PanePlacement="Right" OpenPaneLength="320"
                                PaneBackground="{StaticResource BrushBg2}">

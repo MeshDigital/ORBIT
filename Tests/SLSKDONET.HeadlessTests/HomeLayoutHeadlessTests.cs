@@ -35,6 +35,8 @@ public sealed class HomeLayoutHeadlessTests
             Assert.True(galaxy.Y >= discover.Bottom, $"{galaxy} under {discover}");
             Assert.False(discover.Intersects(actions) || galaxy.Intersects(actions), $"{discover} {galaxy} {actions}");
             Assert.Equal(actionsBeside, actions.X >= discover.Right);
+            var status = In("StatusCard");
+            Assert.True(status.Y >= actions.Bottom && status.X == actions.X, $"{status} under {actions}");
             Assert.True(galaxy.Bottom <= page.Bounds.Height && galaxy.Right <= page.Bounds.Width, $"{galaxy} in {page.Bounds.Size}");
         }
         finally

@@ -53,6 +53,17 @@ public sealed class ThemeHeadlessTests
     });
 
     [Fact]
+    public void GenreGalaxy_FollowsTheTheme_WhileHomeIsOpen() => WithThemes(s =>
+    {
+        s.Navigation.NavigateTo("Home");
+        s.PumpUi(20);
+        var galaxy = s.Window.GetVisualDescendants().OfType<SLSKDONET.Views.Avalonia.Controls.GenreGalaxyCanvas>().First();
+        Assert.True(galaxy.TextColor.Red > 200, $"{galaxy.TextColor} in dark");
+        Use(s, AppThemeChoice.Light);
+        Assert.True(galaxy.TextColor.Red < 60, $"{galaxy.TextColor} in light");
+    });
+
+    [Fact]
     public void GlassSwitch_MakesEveryFloatingSurfaceSolid_InBothThemes() => WithThemes(s =>
     {
         IEnumerable<(string Name, Color Color)> Fills()

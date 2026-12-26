@@ -112,8 +112,8 @@
                     <ToggleButton Classes="chip" IsChecked="{Binding MixCuesOnly}" Content="{Binding CueFilterButtonText}"
                                   VerticalAlignment="Center" Margin="0,4,8,4"
                                   ToolTip.Tip="Focused view: show only Mix-In / Mix-Out cues. Edit cues in Cue Forge."/>
-                    <TextBlock Classes="caption" Text="{Binding SelectedPresetDescription}" Margin="16,4,0,4"
-                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="360"/>
+                    <TextBlock Classes="caption" Text="{Binding SelectedPresetDescription}" Margin="0,4"
+                               VerticalAlignment="Center" TextWrapping="Wrap"/>
                 </WrapPanel>
             </Border>
 

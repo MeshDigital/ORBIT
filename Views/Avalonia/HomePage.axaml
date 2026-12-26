@@ -183,35 +183,72 @@
                         <TextBlock Classes="caption" Text="No completed downloads yet." HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding ShowRecentDownloadsEmptyState}"/>
                     </Grid>
                 </StackPanel>
-                    <Border x:Name="SuggestedCard" Grid.Column="4" Classes="card">
-                        <Grid RowDefinitions="Auto,*" IsVisible="{Binding !IsLoadingDashboard}">
-                            <TextBlock Grid.Row="0" Classes="section" Text="SUGGESTED ACTIONS"/>
-                            <TextBlock Grid.Row="1" Classes="caption" Text="Nothing needs attention right now." Margin="0,8,0,0"
-                                       IsVisible="{Binding !ActiveMissions.Count}"/>
-                            <!-- A long list scrolls here, so it never pushes the galaxy off the screen. -->
-                            <ScrollViewer Grid.Row="1" MaxHeight="152" Margin="0,8,0,0" VerticalScrollBarVisibility="Auto">
-                                <ItemsControl ItemsSource="{Binding ActiveMissions}">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate x:DataType="Models:MissionOperation">
-                                            <Grid ColumnDefinitions="*,Auto" MinHeight="32" Margin="0,0,0,4">
-                                                <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
-                                                    <TextBlock Classes="body" Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
-                                                    <ProgressBar Classes="meter" Value="{Binding Progress}" Maximum="1.0" Margin="0,0,12,0" IsVisible="{Binding IsRunning}"/>
-                                                    <TextBlock Classes="caption" Text="{Binding StatusText}" IsVisible="{Binding IsRunning}"/>
-                                                </StackPanel>
-                                                <Button Grid.Column="1" Classes="secondary small" Content="Start"
-                                                        Command="{ReflectionBinding $parent[UserControl].DataContext.RunMissionCommand}"
-                                                        CommandParameter="{Binding}" IsVisible="{Binding !IsRunning}"/>
-                                            </Grid>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </ScrollViewer>
-                        </Grid>
-                    </Border>
+                    <!-- What needs you and how the app is doing: together as tall as Discover, so neither card stands half empty. -->
+                    <Grid x:Name="SideColumn" Grid.Column="4" RowDefinitions="Auto,12,*">
+                        <Border x:Name="SuggestedCard" Classes="card">
+                            <Grid RowDefinitions="Auto,*" IsVisible="{Binding !IsLoadingDashboard}">
+                                <TextBlock Grid.Row="0" Classes="section" Text="SUGGESTED ACTIONS"/>
+                                <TextBlock Grid.Row="1" Classes="caption" Text="Nothing needs attention right now." Margin="0,8,0,0"
+                                           IsVisible="{Binding !ActiveMissions.Count}"/>
+                                <!-- A long list scrolls here, so it never pushes the galaxy off the screen. -->
+                                <ScrollViewer Grid.Row="1" MaxHeight="112" Margin="0,8,0,0" VerticalScrollBarVisibility="Auto">
+                                    <ItemsControl ItemsSource="{Binding ActiveMissions}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="Models:MissionOperation">
+                                                <Grid ColumnDefinitions="*,Auto" MinHeight="32" Margin="0,0,0,4">
+                                                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+                                                        <TextBlock Classes="body" Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+                                                        <ProgressBar Classes="meter" Value="{Binding Progress}" Maximum="1.0" Margin="0,0,12,0" IsVisible="{Binding IsRunning}"/>
+                                                        <TextBlock Classes="caption" Text="{Binding StatusText}" IsVisible="{Binding IsRunning}"/>
+                                                    </StackPanel>
+                                                    <Button Grid.Column="1" Classes="secondary small" Content="Start"
+                                                            Command="{ReflectionBinding $parent[UserControl].DataContext.RunMissionCommand}"
+                                                            CommandParameter="{Binding}" IsVisible="{Binding !IsRunning}"/>
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
+                            </Grid>
+                        </Border>
+                        <Border x:Name="StatusCard" Grid.Row="2" Classes="card">
+                            <Grid RowDefinitions="Auto,*,Auto" IsVisible="{Binding !IsLoadingDashboard}">
+                                <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+                                    <TextBlock Grid.Column="0" Classes="section" Text="SYSTEM STATUS"/>
+                                    <TextBlock Grid.Column="1" Classes="caption success" Classes.warning="{Binding IsHealthWarning}" Classes.error="{Binding IsHealthCritical}"
+                                               FontWeight="SemiBold" Text="{Binding EngineStatusText}"/>
+                                </Grid>
+                                <Grid Grid.Row="1" ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" Margin="0,8">
+                                    <StackPanel Grid.Row="0" Grid.Column="0">
+                                        <TextBlock Classes="stat-label" Text="Stuck processes"/>
+                                        <TextBlock Classes="stat" Text="{Binding CurrentSnapshot.ZombieProcessCount}"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Row="0" Grid.Column="1">
+                                        <TextBlock Classes="stat-label" Text="Failed downloads"/>
+                                        <TextBlock Classes="stat" Text="{Binding FailedDownloadCount, Converter={StaticResource CountConverter}}"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Row="1" Grid.Column="0" Margin="0,8,0,0">
+                                        <TextBlock Classes="stat-label" Text="CPU load"/>
+                                        <TextBlock Classes="mono" Foreground="{StaticResource BrushText0}" Text="{Binding CurrentCpuLoad, Converter={StaticResource NumberConverter}, ConverterParameter=pct}"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Row="1" Grid.Column="1" Margin="0,8,0,0">
+                                        <TextBlock Classes="stat-label" Text="Spotify"/>
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <Ellipse Classes="status-dot" Classes.success="{Binding IsSpotifyConnected}"/>
+                                            <TextBlock Classes="body-sm" Text="Connected" IsVisible="{Binding IsSpotifyConnected}"/>
+                                            <TextBlock Classes="body-sm" Text="Offline" IsVisible="{Binding !IsSpotifyConnected}"/>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Grid>
+                                <Button Grid.Row="2" Classes="secondary small" Content="Show failed downloads" HorizontalAlignment="Left"
+                                        Command="{Binding ShowFailedDownloadsCommand}" IsVisible="{Binding HasFailedDownloads}"
+                                        ToolTip.Tip="Open Downloads filtered to failed downloads, where you can retry them"/>
+                            </Grid>
+                        </Border>
+                    </Grid>
 
                     <!-- The planets need the whole width for their orbits, so the galaxy always has a row of its own. -->
-                    <Border views:DarkScope.IsOn="True" x:Name="GenreCard" Grid.Row="1" Grid.ColumnSpan="5" Margin="0,16,0,0" Classes="card" Height="240" ClipToBounds="True">
+                    <Border x:Name="GenreCard" Grid.Row="1" Grid.ColumnSpan="5" Margin="0,16,0,0" Classes="card" Height="240" ClipToBounds="True">
                         <Grid>
                             <controls:GenreGalaxyCanvas Genres="{Binding TopGenres}"
                                                         SelectGenreCommand="{Binding SelectGenreCommand}"
@@ -234,10 +271,9 @@
                     </Border>
                 </Grid>
 
-                <!-- Now: what is running · how the app is doing -->
-                <Grid ColumnDefinitions="*,16,*,16,*">
-                    <Border Grid.ColumnSpan="3" Classes="card">
-                        <Grid RowDefinitions="Auto,*">
+                <!-- Now: what is running, and how the week went -->
+                <Border Classes="card">
+                        <Grid RowDefinitions="Auto,Auto,Auto">
                             <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
                                 <TextBlock Classes="section" Text="LIVE OPERATIONS"/>
                                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12">
@@ -303,44 +339,16 @@
                                 <Ellipse Classes="status-dot success"/>
                                 <TextBlock Classes="caption" Text="All quiet: no active downloads, searches or analysis."/>
                             </StackPanel>
-                        </Grid>
-                    </Border>
 
-                    <Border Grid.Column="4" Classes="card">
-                        <Grid RowDefinitions="Auto,*,Auto" IsVisible="{Binding !IsLoadingDashboard}">
-                            <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
-                                <TextBlock Grid.Column="0" Classes="section" Text="SYSTEM STATUS"/>
-                                <TextBlock Grid.Column="1" Classes="caption success" Classes.warning="{Binding IsHealthWarning}" Classes.error="{Binding IsHealthCritical}"
-                                           FontWeight="SemiBold" Text="{Binding EngineStatusText}"/>
-                            </Grid>
-                            <Grid Grid.Row="1" ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" Margin="0,8">
-                                <StackPanel Grid.Row="0" Grid.Column="0">
-                                    <TextBlock Classes="stat-label" Text="Stuck processes"/>
-                                    <TextBlock Classes="stat" Text="{Binding CurrentSnapshot.ZombieProcessCount}"/>
-                                </StackPanel>
-                                <StackPanel Grid.Row="0" Grid.Column="1">
-                                    <TextBlock Classes="stat-label" Text="Failed downloads"/>
-                                    <TextBlock Classes="stat" Text="{Binding FailedDownloadCount, Converter={StaticResource CountConverter}}"/>
-                                </StackPanel>
-                                <StackPanel Grid.Row="1" Grid.Column="0" Margin="0,8,0,0">
-                                    <TextBlock Classes="stat-label" Text="CPU load"/>
-                                    <TextBlock Classes="mono" Foreground="{StaticResource BrushText0}" Text="{Binding CurrentCpuLoad, Converter={StaticResource NumberConverter}, ConverterParameter=pct}"/>
-                                </StackPanel>
-                                <StackPanel Grid.Row="1" Grid.Column="1" Margin="0,8,0,0">
-                                    <TextBlock Classes="stat-label" Text="Spotify"/>
-                                    <StackPanel Orientation="Horizontal" Spacing="8">
-                                        <Ellipse Classes="status-dot" Classes.success="{Binding IsSpotifyConnected}"/>
-                                        <TextBlock Classes="body-sm" Text="Connected" IsVisible="{Binding IsSpotifyConnected}"/>
-                                        <TextBlock Classes="body-sm" Text="Offline" IsVisible="{Binding !IsSpotifyConnected}"/>
-                                    </StackPanel>
-                                </StackPanel>
-                            </Grid>
-                            <Button Grid.Row="2" Classes="secondary small" Content="Show failed downloads" HorizontalAlignment="Left"
-                                    Command="{Binding ShowFailedDownloadsCommand}" IsVisible="{Binding HasFailedDownloads}"
-                                    ToolTip.Tip="Open Downloads filtered to failed downloads, where you can retry them"/>
+                            <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="12" Margin="0,8,0,0" IsVisible="{Binding !IsLoadingDashboard}">
+                                <TextBlock Classes="caption" Text="Last 7 days" VerticalAlignment="Center"/>
+                                <TextBlock Classes="mono" Text="{Binding DownloadTrend.CompletedCount, StringFormat='{}{0} completed'}"/>
+                                <TextBlock Classes="mono" Text="{Binding DownloadTrend.FailedCount, StringFormat='{}{0} failed'}"/>
+                                <TextBlock Classes="caption" VerticalAlignment="Center" IsVisible="{Binding DownloadTrend.TotalCount}"
+                                           Text="{Binding DownloadTrend.Mp3FallbackPercent, StringFormat='{}{0:F0}% used the MP3 fallback'}"/>
+                            </StackPanel>
                         </Grid>
-                    </Border>
-                </Grid>
+                </Border>
 
                 <!-- One loading state for the library figures (they come from one refresh, so they
                      would otherwise pop in together from zero). -->
@@ -425,7 +433,7 @@
                     </Grid>
 
                     <Grid ColumnDefinitions="*,16,*,16,*" Height="148">
-                        <Border Grid.Column="0" Classes="card">
+                        <Border Grid.Column="0" Grid.ColumnSpan="3" Classes="card">
                             <Grid RowDefinitions="Auto,*">
                                 <TextBlock Grid.Row="0" Classes="section" Text="KEY DISTRIBUTION"/>
                                 <ItemsControl Grid.Row="1" ItemsSource="{Binding KeyDistributionBars}" Margin="0,8,0,0" VerticalAlignment="Bottom">
@@ -437,7 +445,7 @@
                                     </ItemsControl.ItemsPanel>
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate x:DataType="vm:KeyBarViewModel">
-                                            <Border Height="{Binding BarHeight}" MaxHeight="88" MaxWidth="12" Margin="1,0"
+                                            <Border Height="{Binding BarHeight}" MaxHeight="88" MaxWidth="24" Margin="1,0"
                                                     Background="{Binding Color}" VerticalAlignment="Bottom"
                                                     CornerRadius="1,1,0,0" Opacity="0.8"
                                                     ToolTip.Tip="{Binding TooltipText}"/>
@@ -447,13 +455,13 @@
                             </Grid>
                         </Border>
 
-                        <Border Grid.Column="2" Classes="card">
+                        <Border Grid.Column="4" Classes="card">
                             <Grid RowDefinitions="Auto,*">
                                 <TextBlock Grid.Row="0" Classes="section" Text="ENERGY PROFILE"/>
                                 <ItemsControl Grid.Row="1" ItemsSource="{Binding EnergyBucketBars}" Margin="0,8,0,0" VerticalAlignment="Bottom">
                                     <ItemsControl.ItemsPanel>
                                         <ItemsPanelTemplate>
-                                            <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Bottom"/>
+                                            <UniformGrid Rows="1" VerticalAlignment="Bottom"/>
                                         </ItemsPanelTemplate>
                                     </ItemsControl.ItemsPanel>
                                     <ItemsControl.ItemTemplate>
@@ -465,7 +473,7 @@
                                                         Classes.mid="{Binding IsMid}"
                                                         Classes.med-high="{Binding IsMedHigh}"
                                                         Classes.high="{Binding IsHigh}"
-                                                        Height="{Binding BarHeight}" MaxHeight="72" Width="28"
+                                                        Height="{Binding BarHeight}" MaxHeight="72" Margin="2,0"
                                                         VerticalAlignment="Bottom"
                                                         CornerRadius="2,2,0,0" Opacity="0.85"
                                                         ToolTip.Tip="{Binding TooltipText}"/>
@@ -475,24 +483,6 @@
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
                             </Grid>
-                        </Border>
-
-                        <Border Grid.Column="4" Classes="card">
-                            <StackPanel Spacing="8">
-                                <TextBlock Classes="section" Text="LAST 7 DAYS"/>
-                                <StackPanel Orientation="Horizontal" Spacing="24">
-                                    <StackPanel>
-                                        <TextBlock Classes="stat" Foreground="{StaticResource BrushSuccess}" Text="{Binding DownloadTrend.CompletedCount}"/>
-                                        <TextBlock Classes="stat-label" Text="Completed"/>
-                                    </StackPanel>
-                                    <StackPanel>
-                                        <TextBlock Classes="stat" Foreground="{StaticResource BrushError}" Text="{Binding DownloadTrend.FailedCount}"/>
-                                        <TextBlock Classes="stat-label" Text="Failed"/>
-                                    </StackPanel>
-                                </StackPanel>
-                                <TextBlock Classes="caption" IsVisible="{Binding DownloadTrend.TotalCount}"
-                                           Text="{Binding DownloadTrend.Mp3FallbackPercent, StringFormat='{}{0:F0}% used the MP3 fallback'}"/>
-                            </StackPanel>
                         </Border>
                     </Grid>
                 </StackPanel>

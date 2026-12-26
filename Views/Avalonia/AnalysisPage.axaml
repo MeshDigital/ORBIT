@@ -956,10 +956,9 @@
                                         <Grid ColumnDefinitions="*,Auto,Auto,24,Auto">
                                             <StackPanel Grid.Column="0" VerticalAlignment="Center">
                                                 <TextBlock Classes="body" Text="{Binding Title}" TextTrimming="CharacterEllipsis"/>
-                                                <TextBlock Classes="caption" Text="{Binding Artist}" TextTrimming="CharacterEllipsis"/>
-                                                <TextBlock Classes="caption warning" Text="{Binding MissingEnginesSummary}"
-                                                           TextTrimming="CharacterEllipsis" IsVisible="{Binding HasMissingEngines}"
-                                                           ToolTip.Tip="Engines with no stored output, or with output from an older analysis version, for this track. Run fills or refreshes only these."/>
+                                                <!-- A quiet note, not a warning: a track plays and mixes fine without, say, a fingerprint. -->
+                                                <TextBlock Classes="caption" Text="{Binding ArtistAndGaps}" TextTrimming="CharacterEllipsis"
+                                                           ToolTip.Tip="{Binding GapsTooltip}"/>
                                             </StackPanel>
                                             <Border Grid.Column="1" Classes="fact" Margin="8,0,0,0"
                                                     IsVisible="{Binding Bpm, Converter={x:Static ObjectConverters.IsNotNull}}">
