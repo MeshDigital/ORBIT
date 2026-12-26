@@ -26,5 +26,6 @@ public sealed class WhatsNewStepViewModel : SetupStepViewModel
         new WhatsNewItem("Downloads that wait their turn", "ORBIT now stays in a busy person's queue, shows your place, and lets other downloads go ahead meanwhile. It keeps spare sources, and searches again later by itself. A failed search tells you why."),
         new WhatsNewItem("Sharing you control", "Turning sharing off now really stops uploads. When it is on, people take turns, and you can limit slots, files per person and speed, block people, or ask for a word in chat first. Users → Uploads shows who got what."),
         new WhatsNewItem("Library without the freezes", "The Library no longer freezes while tracks are analysed, and the Analysis page opens right away on big libraries. Settings → Library lets you choose what the Library opens on."),
+        new WhatsNewItem("Backup and Intake you can trust", "A backup now replaces copies that got damaged, carries on where you stopped it, and no longer brings back old names or tracks you removed. Intake adds a longer or shorter version as its own track, so your cues stay with the right one."),
     };
 }

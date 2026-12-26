@@ -378,8 +378,9 @@ public sealed class VaultViewModel : ReactiveObject, IDisposable
             ? "Some music folders aren't on this computer yet: choose where each goes below, then copy the music back."
             : _plan.FilesMissingLocally > 0
                 ? $"{Files(_plan.FilesMissingLocally)} missing on this computer and can be copied back."
-                : "Every backed-up music file is still on this computer.",
+                : "No backed-up music your library uses is missing on this computer.",
         _plan.FilesMissingInVault > 0 ? $"{Files(_plan.FilesMissingInVault)} listed in the Vault missing from it." : null,
+        _plan.LeftInVault > 0 ? VaultRestoreFilesResult.LeftOutText(_plan.LeftInVault) : null,
         $"Before a library restore, your current library is saved to {_plan.CurrentBackupFolder}.",
     }.Where(l => l != null));
 
