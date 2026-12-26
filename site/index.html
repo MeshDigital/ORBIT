@@ -30,7 +30,7 @@
       <div class="pill">Open Source · GPL-3.0 · Local-First · Zero Telemetry</div>
       <h1>The Soulseek client for people who care about what they're actually downloading.</h1>
       <p class="lead">
-        Prove every FLAC is genuine with FFT spectral forensics, import playlists from Spotify, YouTube, SoundCloud, or M3U/CSV, and prep BPM, Camelot key, cues, and stems before it hits Rekordbox.
+        Spot fake FLACs with FFT spectral analysis, import playlists from Spotify, YouTube, SoundCloud, or M3U/CSV, and prep BPM, Camelot key, cues, and stems before it hits Rekordbox.
       </p>
       <div class="cta-row">
         <a class="btn btn-primary" href="https://github.com/MeshDigital/Orbit-pure/releases/latest">Download for Windows (x64)</a>
@@ -41,7 +41,7 @@
         Windows 10/11 (supported) · macOS arm64 &amp; x64 (native builds) · Linux x64 AppImage · Free &amp; Open Source
       </div>
       <div class="hero-shot">
-        <img src="assets/library-inspector.png" alt="ORBIT Pure library and track inspector"/>
+        <img src="assets/library.png" alt="ORBIT Pure library and track inspector"/>
       </div>
     </div>
 
@@ -74,32 +74,32 @@
     <section id="screenshots">
       <div class="container">
         <div class="section-label">Inside the App</div>
-        <h2>Real screenshots from ORBIT Pure</h2>
-        <p class="sub">Native cross-platform Avalonia UI designed for high-density libraries and fast keyboard-driven curation.</p>
+        <h2>What it looks like</h2>
+        <p class="sub">The new design, coming in the next version, with demo data. The current download still has the previous look.</p>
         <div class="gallery">
           <figure class="shot">
-            <img src="assets/library-inspector.png" alt="Track inspector with audio forensics and cues"/>
-            <figcaption>Library &amp; Track Inspector — technical forensics, Camelot key, cues, and path protection.</figcaption>
+            <a href="assets/library.png"><img src="assets/library.png" alt="Library with a track selected" loading="lazy"/></a>
+            <figcaption>Library &amp; Track Inspector: file quality, BPM, Camelot key, energy and cues.</figcaption>
           </figure>
           <figure class="shot">
-            <img src="assets/library-filled-during-import-with-activity-chip.png" alt="Streaming playlist import with live activity chip"/>
-            <figcaption>Streaming Import — Spotify, YouTube, SoundCloud, M3U/CSV/JSON, and pasted tracklists.</figcaption>
+            <a href="assets/mix.png"><img src="assets/mix.png" alt="Player bar during a mix, with both waveforms" loading="lazy"/></a>
+            <figcaption>Player: see both tracks of a mix while it plays.</figcaption>
           </figure>
           <figure class="shot">
-            <img src="assets/analysis-coverage.png" alt="Analysis coverage dashboard"/>
-            <figcaption>Audio Analysis Coverage — local BPM, key, loudness, and AI genre/style scoring.</figcaption>
+            <a href="assets/cue-forge.png"><img src="assets/cue-forge.png" alt="Cue Forge with waveform and cue points" loading="lazy"/></a>
+            <figcaption>Cue Forge: waveform, beatgrid, hot cues, loops and phrases.</figcaption>
           </figure>
           <figure class="shot">
-            <img src="assets/setup-01-welcome.png" alt="First-run setup welcome"/>
-            <figcaption>Guided Setup — clean onboarding with zero telemetry and local-first storage.</figcaption>
+            <a href="assets/search.png"><img src="assets/search.png" alt="Soulseek search" loading="lazy"/></a>
+            <figcaption>Search: results ranked by how well they match, with quality and queue length.</figcaption>
           </figure>
           <figure class="shot">
-            <img src="assets/setup-02-soulseek.png" alt="Soulseek account setup"/>
-            <figcaption>Soulseek Connection — OS keychain / DPAPI secret storage with peer reliability tracking.</figcaption>
+            <a href="assets/analysis.png"><img src="assets/analysis.png" alt="Analysis page" loading="lazy"/></a>
+            <figcaption>Analysis: BPM, key, loudness, mood and genre, worked out on your own computer.</figcaption>
           </figure>
           <figure class="shot">
-            <img src="assets/setup-metadata-step-live-progress.png" alt="Live metadata enrichment progress"/>
-            <figcaption>Background Enrichment — non-blocking metadata, artwork, and spectral scans.</figcaption>
+            <a href="assets/home.png"><img src="assets/home.png" alt="Home page" loading="lazy"/></a>
+            <figcaption>Home: your library, downloads and genres at a glance.</figcaption>
           </figure>
         </div>
       </div>
@@ -109,7 +109,7 @@
       <div class="container">
         <div class="section-label">Comparison</div>
         <h2>ORBIT Pure vs other Soulseek clients</h2>
-        <p class="sub">An honest look at where ORBIT Pure focuses compared to general-purpose Soulseek clients.</p>
+        <p class="sub">Where ORBIT Pure puts its focus, next to general-purpose Soulseek clients.</p>
         <div class="table-wrap">
           <table>
             <thead>
@@ -128,10 +128,10 @@
                 <td>No</td>
               </tr>
               <tr>
-                <td>Album-mode search &amp; per-result rejection reasons</td>
+                <td>Says why a search result was skipped</td>
                 <td class="yes">Built-in</td>
-                <td>Flat list</td>
-                <td>Flat list</td>
+                <td>No</td>
+                <td>No</td>
               </tr>
               <tr>
                 <td>Playlist import (Spotify, YouTube, SoundCloud, M3U/CSV/JSON)</td>
@@ -180,7 +180,7 @@
           </details>
           <details>
             <summary>Is it free? Are there accounts, subscriptions, or telemetry?</summary>
-            <p>100% free and open source under GPL-3.0. ORBIT has no backend servers, no analytics, and no telemetry. Your database, credentials (stored via OS keychain / DPAPI), and audio files never leave your machine.</p>
+            <p>100% free and open source under GPL-3.0. ORBIT has no servers of its own, no analytics and no telemetry. Your library database stays on your computer. Sharing music with other Soulseek users is on by default, as is usual on Soulseek; you can choose the folders or turn it off during setup or in Settings.</p>
           </details>
           <details>
             <summary>Which platforms are supported?</summary>
@@ -195,8 +195,8 @@
             <p>No. Exported tracks are automatically path-locked so automatic re-filing and library reorganise runs skip them. Linked library folders are never moved automatically, and in-place quality upgrades measure encoder delay to shift cues and beatgrids within 1 ms.</p>
           </details>
           <details>
-            <summary>Can I import playlists from Spotify, YouTube, Apple Music, or TIDAL?</summary>
-            <p>Yes. ORBIT natively imports Spotify (OAuth + URL), YouTube &amp; YouTube Music playlists, public SoundCloud playlists, pasted tracklists, and local <code>.csv</code>, <code>.m3u</code>, <code>.m3u8</code>, <code>.txt</code>, and <code>.json</code> files (including exports from TuneMyMusic, Soundiiz, and Rekordbox).</p>
+            <summary>Can I import playlists from Spotify, YouTube, Apple Music or TIDAL?</summary>
+            <p>Spotify, YouTube and SoundCloud directly; Apple Music and TIDAL through an export file. ORBIT imports Spotify (OAuth + URL), YouTube &amp; YouTube Music playlists, public SoundCloud playlists, pasted tracklists, and local <code>.csv</code>, <code>.m3u</code>, <code>.m3u8</code>, <code>.txt</code>, and <code>.json</code> files (including exports from TuneMyMusic, Soundiiz, and Rekordbox).</p>
           </details>
         </div>
       </div>
