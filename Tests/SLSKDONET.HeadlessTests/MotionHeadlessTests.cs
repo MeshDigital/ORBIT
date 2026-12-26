@@ -135,6 +135,37 @@ public sealed class MotionHeadlessTests
         finally { window.Close(); }
     });
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void MixWaveforms_PartUnderTheMouse_AndCloseBehindIt(bool reduced) => WithMotion(s =>
+    {
+        var overlay = new SLSKDONET.Views.Avalonia.Controls.TransitionOverlayControl { Height = 80, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top };
+        overlay.Classes.Add("splits-on-hover");
+        var window = new Window { Width = 400, Height = 200, Content = overlay };
+        window.Show();
+        try
+        {
+            Use(s, reduced);
+            Wait(s, 100);
+            bool between = false;
+            using var _ = overlay.GetPropertyChangedObservable(SLSKDONET.Views.Avalonia.Controls.TransitionOverlayControl.SplitProperty)
+                .Subscribe(new Observer(_ => between |= overlay.Split is > 0.05 and < 0.95));
+            Assert.Equal(0, overlay.Split);
+            MoveTo(40, 1);
+            MoveTo(180, 0);
+            Assert.Equal(!reduced, between); // slides, or switches at once
+        }
+        finally { window.Close(); }
+
+        void MoveTo(double y, double split)
+        {
+            window.MouseMove(new Point(200, y), Avalonia.Input.RawInputModifiers.None);
+            for (var clock = Stopwatch.StartNew(); clock.ElapsedMilliseconds < 5000 && overlay.Split != split;) Wait(s, 20);
+            Assert.Equal(split, overlay.Split);
+        }
+    });
+
     private static void Use(HeadlessSession s, bool reduced)
     {
         Motion.State.IsOn = !reduced;

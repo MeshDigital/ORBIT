@@ -825,67 +825,8 @@
             </Grid>
         </Grid>
 
-        <!-- Login Overlay -->
-        <Grid Grid.RowSpan="4"
-              Background="{StaticResource BrushScrim}"
-              IsVisible="{Binding ConnectionViewModel.IsLoginOverlayVisible}"
-              ZIndex="1000">
-            <Border Classes="dialog"
-                    Padding="28"
-                    Width="400"
-                    HorizontalAlignment="Center"
-                    VerticalAlignment="Center">
-                <StackPanel Spacing="8">
-                    <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,4">
-                        <StackPanel Spacing="2">
-                            <TextBlock Classes="h2" Text="Sign in to Soulseek"/>
-                            <TextBlock Classes="caption" Text="A new username and password creates your account."/>
-                        </StackPanel>
-                        <Button Grid.Column="1" Classes="icon small"
-                                Command="{Binding ConnectionViewModel.OpenAccountHelpCommand}"
-                                VerticalAlignment="Top">
-                            <PathIcon Data="{StaticResource icon_info}" Width="14" Height="14"/>
-                            <ToolTip.Tip>Soulseek has no separate sign-up page. Use a new username and password to create your account on first login. Click for official help.</ToolTip.Tip>
-                        </Button>
-                    </Grid>
-
-                    <TextBlock Classes="caption" Text="Username" Margin="0,8,0,0"/>
-                    <TextBox Text="{Binding ConnectionViewModel.Username, Mode=TwoWay}"
-                             Watermark="Username"/>
-
-                    <TextBlock Classes="caption" Text="Password" Margin="0,4,0,0"/>
-                    <TextBox x:Name="LoginPasswordBox"
-                             Watermark="Password"
-                             PasswordChar="●"/>
-
-                    <StackPanel Orientation="Horizontal" Spacing="16" Margin="0,4,0,0">
-                        <CheckBox Content="Remember me"
-                                  IsChecked="{Binding ConnectionViewModel.RememberPassword, Mode=TwoWay}"/>
-                        <CheckBox Content="Auto-connect"
-                                  IsChecked="{Binding ConnectionViewModel.AutoConnectEnabled, Mode=TwoWay}"/>
-                    </StackPanel>
-
-                    <Button Classes="primary"
-                            Content="Connect"
-                            Command="{Binding ConnectionViewModel.LoginCommand}"
-                            CommandParameter="{Binding #LoginPasswordBox.Text}"
-                            HorizontalAlignment="Stretch"
-                            Padding="12,9"
-                            Margin="0,12,0,0"/>
-
-                    <Button Classes="ghost"
-                            Content="Maybe later"
-                            Command="{Binding ConnectionViewModel.DismissLoginCommand}"
-                            HorizontalAlignment="Stretch"/>
-
-                    <TextBlock Classes="caption warning"
-                               Text="{Binding ConnectionViewModel.StatusText}"
-                               TextWrapping="Wrap"
-                               HorizontalAlignment="Center"
-                               TextAlignment="Center"/>
-                </StackPanel>
-            </Border>
-        </Grid>
+        <!-- Sign in to Soulseek -->
+        <controls:SignInView Grid.RowSpan="4" ZIndex="1000" IsVisible="{Binding ConnectionViewModel.IsLoginOverlayVisible}"/>
 
         <!-- Bottom Player Drawer -->
         <Border x:Name="BottomPlayerDrawer"

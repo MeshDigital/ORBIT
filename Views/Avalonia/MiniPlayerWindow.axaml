@@ -72,7 +72,7 @@
                 <Grid x:Name="MiniMix" RowDefinitions="Auto,72" IsVisible="{Binding IsDeckMixOpen}">
                     <TextBlock Classes="caption mono" Text="{Binding DeckMixStatus}" TextTrimming="CharacterEllipsis"
                                ToolTip.Tip="{Binding DeckMixTitle}"/>
-                    <controls:TransitionOverlayControl Grid.Row="1" AutomationProperties.Name="Mix timeline"
+                    <controls:TransitionOverlayControl Classes="splits-on-hover" Grid.Row="1" AutomationProperties.Name="Mix timeline"
                                                        Model="{Binding LiveMix}" FollowBars="12" Lanes="{Binding DeckLanes}"
                                                        OutgoingWaveform="{Binding CurrentTrack.WaveformData}"
                                                        IncomingWaveform="{Binding DeckNextTrack.WaveformData}"

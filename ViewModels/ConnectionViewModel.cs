@@ -39,7 +39,28 @@ public class ConnectionViewModel : INotifyPropertyChanged, IDisposable
     public bool IsConnected
     {
         get => _isConnected;
-        set => SetProperty(ref _isConnected, value);
+        set
+        {
+            if (SetProperty(ref _isConnected, value)) OnPropertyChanged(nameof(HasSignInProblem));
+        }
+    }
+
+    /// <summary>The status is something to act on (wrong password, no answer), not just "Disconnected" or "Connecting...".</summary>
+    public bool HasSignInProblem =>
+        !IsConnected && !IsInitializing && StatusText.Length > 0 && StatusText != "Disconnected" && !StatusText.EndsWith("...", StringComparison.Ordinal);
+
+    private string _signInHelp = string.Empty;
+    /// <summary>What to do about a failed sign-in, in words (same as in the setup wizard); empty when there is nothing to add.</summary>
+    public string SignInHelp { get => _signInHelp; private set => SetProperty(ref _signInHelp, value); }
+
+    /// <summary>In the empty password field: Connect then uses the stored password, if there is one.</summary>
+    public string PasswordHint => RememberPassword && HasSavedPassword ? "Leave empty to use the saved one" : string.Empty;
+
+    private bool _hasSavedPassword;
+    private bool HasSavedPassword
+    {
+        get => _hasSavedPassword;
+        set { if (SetProperty(ref _hasSavedPassword, value)) OnPropertyChanged(nameof(PasswordHint)); }
     }
 
     private bool _isSpotifyConnected;
@@ -66,8 +87,10 @@ public class ConnectionViewModel : INotifyPropertyChanged, IDisposable
         get => _statusText;
         set
         {
-            if (SetProperty(ref _statusText, value))
-                OnPropertyChanged(nameof(SoulseekStatusTooltip));
+            if (!SetProperty(ref _statusText, value)) return;
+            SignInHelp = string.Empty; // belonged to the previous status
+            OnPropertyChanged(nameof(SoulseekStatusTooltip));
+            OnPropertyChanged(nameof(HasSignInProblem));
         }
     }
 
@@ -75,7 +98,10 @@ public class ConnectionViewModel : INotifyPropertyChanged, IDisposable
     public bool IsInitializing
     {
         get => _isInitializing;
-        set => SetProperty(ref _isInitializing, value);
+        set
+        {
+            if (SetProperty(ref _isInitializing, value)) OnPropertyChanged(nameof(HasSignInProblem));
+        }
     }
 
     // Reconnect state is now owned by ConnectionLifecycleService.
@@ -93,7 +119,7 @@ public class ConnectionViewModel : INotifyPropertyChanged, IDisposable
     public bool RememberPassword
     {
         get => _rememberPassword;
-        set => SetProperty(ref _rememberPassword, value);
+        set { if (SetProperty(ref _rememberPassword, value)) OnPropertyChanged(nameof(PasswordHint)); }
     }
 
     private bool _autoConnectEnabled;
@@ -188,6 +214,7 @@ public class ConnectionViewModel : INotifyPropertyChanged, IDisposable
     private async Task AttemptAutoConnect()
     {
         var creds = await _credentialService.LoadCredentialsAsync();
+        HasSavedPassword = !string.IsNullOrEmpty(creds.Password);
         if (!string.IsNullOrEmpty(creds.Password))
         {
             if (!string.IsNullOrEmpty(creds.Username))
@@ -204,6 +231,7 @@ public class ConnectionViewModel : INotifyPropertyChanged, IDisposable
     private async Task LoadUsernameOnly()
     {
         var creds = await _credentialService.LoadCredentialsAsync();
+        HasSavedPassword = !string.IsNullOrEmpty(creds.Password);
         if (!string.IsNullOrEmpty(creds.Username))
             Username = creds.Username;
     }
@@ -338,17 +366,6 @@ public class ConnectionViewModel : INotifyPropertyChanged, IDisposable
     {
         Dispatcher.UIThread.Post(() =>
         {
-            static string ToFriendlyFailureMessage(string reason)
-            {
-                if (reason.StartsWith("login rejected:", StringComparison.OrdinalIgnoreCase))
-                    return $"Sign-in failed: {reason["login rejected:".Length..].Trim()}";
-
-                if (reason.StartsWith("connect failed:", StringComparison.OrdinalIgnoreCase))
-                    return $"Connection failed: {reason["connect failed:".Length..].Trim()}";
-
-                return "Disconnected";
-            }
-
             switch (evt.Current)
             {
                 case "LoggedIn":
@@ -365,11 +382,13 @@ public class ConnectionViewModel : INotifyPropertyChanged, IDisposable
                                 if (!string.IsNullOrEmpty(_pendingSavePassword))
                                 {
                                     await _credentialService.SaveCredentialsAsync(Username, _pendingSavePassword);
+                                    Dispatcher.UIThread.Post(() => HasSavedPassword = true);
                                 }
                             }
                             else
                             {
                                 await _credentialService.DeleteCredentialsAsync();
+                                Dispatcher.UIThread.Post(() => HasSavedPassword = false);
                             }
                         }
                         catch (Exception ex)
@@ -408,7 +427,14 @@ public class ConnectionViewModel : INotifyPropertyChanged, IDisposable
                 case "Disconnected":
                     IsConnected = false;
                     IsInitializing = false;
-                    StatusText = ToFriendlyFailureMessage(evt.Reason);
+                    bool rejected = evt.Reason.StartsWith("login rejected:", StringComparison.OrdinalIgnoreCase);
+                    if (rejected || evt.Reason.StartsWith("connect failed:", StringComparison.OrdinalIgnoreCase))
+                    {
+                        var result = Services.Setup.SoulseekLoginResultMapper.FromReason(evt.Reason);
+                        StatusText = $"{(rejected ? "Sign-in" : "Connection")} failed: {result.Title}";
+                        SignInHelp = result.Message;
+                    }
+                    else StatusText = "Disconnected";
                     if (evt.Reason.StartsWith("login rejected:", StringComparison.OrdinalIgnoreCase)
                      || !AutoConnectEnabled)
                         IsLoginOverlayVisible = true;

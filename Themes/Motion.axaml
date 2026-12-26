@@ -9,7 +9,8 @@
 -->
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:v="clr-namespace:SLSKDONET.Views.Avalonia">
+        xmlns:v="clr-namespace:SLSKDONET.Views.Avalonia"
+        xmlns:controls="clr-namespace:SLSKDONET.Views.Avalonia.Controls">
 
   <!-- ── Hover: colours fade. Buttons paint their states on the inner presenter, chips on themselves. ── -->
   <Style Selector="Button /template/ ContentPresenter#PART_ContentPresenter">
@@ -102,6 +103,14 @@
       </Transitions>
     </Setter>
   </Style>
+  <!-- The mix's waveforms part under the mouse and close again behind it, with a little swing -->
+  <Style Selector="controls|TransitionOverlayControl.splits-on-hover">
+    <Setter Property="Transitions">
+      <Transitions>
+        <DoubleTransition Property="Split" Duration="0:0:0.4" Easing="BackEaseOut"/>
+      </Transitions>
+    </Setter>
+  </Style>
   <!-- "Insert here" between two tracks -->
   <Style Selector="Border.gap-shell">
     <Setter Property="Transitions">
@@ -159,7 +168,7 @@
   <Style Selector="TransitioningContentControl[(v|Motion.IsOn)=False]">
     <Setter Property="PageTransition" Value="{x:Null}"/>
   </Style>
-  <Style Selector="Border.nav-sidebar[(v|Motion.IsOn)=False], :is(Control).fade[(v|Motion.IsOn)=False], StackPanel.msg-actions[(v|Motion.IsOn)=False], Border.playlist-insertion-indicator[(v|Motion.IsOn)=False], TreeView#PlaylistTreeView TreeViewItem[(v|Motion.IsOn)=False], Panel.fadeable[(v|Motion.IsOn)=False], Border.mix-stage[(v|Motion.IsOn)=False], Border.gap-shell[(v|Motion.IsOn)=False], Button.gap-button[(v|Motion.IsOn)=False]">
+  <Style Selector="Border.nav-sidebar[(v|Motion.IsOn)=False], :is(Control).fade[(v|Motion.IsOn)=False], StackPanel.msg-actions[(v|Motion.IsOn)=False], Border.playlist-insertion-indicator[(v|Motion.IsOn)=False], TreeView#PlaylistTreeView TreeViewItem[(v|Motion.IsOn)=False], Panel.fadeable[(v|Motion.IsOn)=False], Border.mix-stage[(v|Motion.IsOn)=False], controls|TransitionOverlayControl.splits-on-hover[(v|Motion.IsOn)=False], Border.gap-shell[(v|Motion.IsOn)=False], Button.gap-button[(v|Motion.IsOn)=False]">
     <Setter Property="Transitions" Value="{x:Null}"/>
   </Style>
   <Style Selector="SplitView[(v|Motion.IsOn)=False] /template/ Panel#PART_PaneRoot">

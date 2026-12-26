@@ -40,10 +40,12 @@ public sealed class UsersLayoutHeadlessTests
             var send = split.GetVisualDescendants().OfType<Button>().Single(b => b.Command == users.SelectedProfile.SendMessageCommand);
             double Right() => send.TranslatePoint(new Point(send.Bounds.Width, 0), split)!.Value.X;
             // The profile slides in, so give it the time of that animation.
-            for (int i = 0; i < 40 && Right() > split.Bounds.Width - split.OpenPaneLength; i++)
+            // Without a screen nothing moves by itself: the clock ticks here.
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            while (clock.ElapsedMilliseconds < 5000 && Right() > split.Bounds.Width - split.OpenPaneLength)
             {
-                System.Threading.Thread.Sleep(25);
-                s.PumpUi(2);
+                Avalonia.Headless.AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+                s.PumpUi(1);
                 s.Window.UpdateLayout();
             }
             var right = Right();

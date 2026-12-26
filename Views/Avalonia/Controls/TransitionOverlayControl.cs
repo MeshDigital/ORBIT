@@ -48,6 +48,10 @@ public sealed class TransitionOverlayControl : Control, global::Avalonia.Renderi
     public static readonly StyledProperty<double> FollowBarsProperty =
         AvaloniaProperty.Register<TransitionOverlayControl, double>(nameof(FollowBars));
     /// <summary>A above and B below, instead of over each other.</summary>
+    /// <summary>0 = the two tracks lie over each other, 1 = outgoing above and incoming below. Values between slide them
+    /// apart (class "splits-on-hover"; the movement is in Themes/Motion.axaml).</summary>
+    public static readonly StyledProperty<double> SplitProperty =
+        AvaloniaProperty.Register<TransitionOverlayControl, double>(nameof(Split));
     public static readonly StyledProperty<bool> LanesProperty =
         AvaloniaProperty.Register<TransitionOverlayControl, bool>(nameof(Lanes));
 
@@ -78,6 +82,7 @@ public sealed class TransitionOverlayControl : Control, global::Avalonia.Renderi
     public System.Windows.Input.ICommand? SetFaderPointCommand { get => GetValue(SetFaderPointCommandProperty); set => SetValue(SetFaderPointCommandProperty, value); }
     public double FollowBars { get => GetValue(FollowBarsProperty); set => SetValue(FollowBarsProperty, value); }
     public bool Lanes { get => GetValue(LanesProperty); set => SetValue(LanesProperty, value); }
+    public double Split { get => GetValue(SplitProperty); set => SetValue(SplitProperty, value); }
     public IBrush? OutgoingFill { get => GetValue(OutgoingFillProperty); set => SetValue(OutgoingFillProperty, value); }
     public IBrush? IncomingFill { get => GetValue(IncomingFillProperty); set => SetValue(IncomingFillProperty, value); }
     public IBrush? OutgoingCurveBrush { get => GetValue(OutgoingCurveBrushProperty); set => SetValue(OutgoingCurveBrushProperty, value); }
@@ -134,7 +139,7 @@ public sealed class TransitionOverlayControl : Control, global::Avalonia.Renderi
 
     static TransitionOverlayControl()
     {
-        AffectsRender<TransitionOverlayControl>(PlayheadSecondsProperty, SetFaderPointCommandProperty);
+        AffectsRender<TransitionOverlayControl>(PlayheadSecondsProperty, SetFaderPointCommandProperty, SplitProperty);
         FocusableProperty.OverrideDefaultValue<TransitionOverlayControl>(false);
     }
 
@@ -217,14 +222,20 @@ public sealed class TransitionOverlayControl : Control, global::Avalonia.Renderi
         DrawGrid(ctx, model, w, h);
 
         // A, then B (B shifted while dragging).
-        if (_outgoingEnvelope != null && OutgoingFill != null) ctx.DrawGeometry(OutgoingFill, null, _outgoingEnvelope);
+        // Splitting moves the finished shapes, so a frame of it costs no more than any other.
+        double split = Lanes ? 0 : Split;
+        var toUpper = LaneTransform(split, h, upper: true);
+        if (split > 0.01 && _gridPen != null) ctx.DrawLine(_gridPen, new Point(0, (top + h) / 2), new Point(w, (top + h) / 2));
+        using (ctx.PushTransform(toUpper))
+            if (_outgoingEnvelope != null && OutgoingFill != null) ctx.DrawGeometry(OutgoingFill, null, _outgoingEnvelope);
         double shiftPx = _dragging ? _dragOffsetSeconds / model.SpanSeconds * w : 0;
-        using (ctx.PushTransform(Matrix.CreateTranslation(shiftPx, 0)))
+        using (ctx.PushTransform(LaneTransform(split, h, upper: false) * Matrix.CreateTranslation(shiftPx, 0)))
         {
             if (_incomingEnvelope != null && IncomingFill != null) ctx.DrawGeometry(IncomingFill, null, _incomingEnvelope);
             if (_incomingCurve != null && _inCurvePen != null) ctx.DrawGeometry(null, _inCurvePen, _incomingCurve);
         }
-        if (_outgoingCurve != null && _outCurvePen != null) ctx.DrawGeometry(null, _outCurvePen, _outgoingCurve);
+        using (ctx.PushTransform(toUpper))
+            if (_outgoingCurve != null && _outCurvePen != null) ctx.DrawGeometry(null, _outCurvePen, _outgoingCurve);
 
         // Window edges.
         if (_edgePen != null)
@@ -272,6 +283,14 @@ public sealed class TransitionOverlayControl : Control, global::Avalonia.Renderi
             double px = TimeToX(p, model, w);
             ctx.DrawLine(_playheadPen, new Point(px, 0), new Point(px, h));
         }
+    }
+
+    /// <summary>From the full height (<paramref name="split"/> 0) to the upper or lower half (1), keeping a small gap.</summary>
+    public static Matrix LaneTransform(double split, double height, bool upper)
+    {
+        double mid = (RulerHeight + height) / 2, quarter = (height - RulerHeight) / 4;
+        double scale = 1 - split * 0.52, center = mid + (upper ? -split : split) * quarter;
+        return Matrix.CreateScale(1, scale) * Matrix.CreateTranslation(0, center - mid * scale);
     }
 
     private void DrawGrid(DrawingContext ctx, TransitionOverlayModel model, double w, double h)

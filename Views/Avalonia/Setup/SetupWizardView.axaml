@@ -213,7 +213,7 @@
                                                  AutomationProperties.Name="Soulseek username"/>
                                         <TextBlock Grid.Column="2" Classes="caption" Text="Password" Margin="0,0,0,4"/>
                                         <TextBox Grid.Row="1" Grid.Column="2" Text="{Binding Password, Mode=TwoWay}" Watermark="Password"
-                                                 PasswordChar="●" AutomationProperties.Name="Soulseek password"/>
+                                                 Classes="revealPasswordButton" PasswordChar="●" AutomationProperties.Name="Soulseek password"/>
                                     </Grid>
 
                                     <Grid Classes="row" ColumnDefinitions="*,Auto">
