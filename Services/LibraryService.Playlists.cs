@@ -88,12 +88,16 @@ public partial class LibraryService
         }
     }
 
+    /// <summary>A smart playlist's rules are stored as a playlist without tracks. Anywhere a playlist can be opened,
+    /// filled or exported it would only be an empty one; the Library lists it under SMART PLAYLISTS.</summary>
+    private static bool HasOwnTracks(Data.PlaylistJobEntity job) => job.SourceType != PlaylistJob.SmartSourceType;
+
     public async Task<List<PlaylistJob>> LoadAllPlaylistJobsAsync()
     {
         try
         {
             var entities = await _databaseService.LoadAllPlaylistJobsAsync().ConfigureAwait(false);
-            return entities.Select(EntityToPlaylistJob).ToList();
+            return entities.Where(HasOwnTracks).Select(EntityToPlaylistJob).ToList();
         }
         catch (Exception ex)
         {
@@ -107,7 +111,7 @@ public partial class LibraryService
         try
         {
             var entities = await _databaseService.LoadPlaylistHeadersAsync().ConfigureAwait(false);
-            return entities.Select(EntityToPlaylistJob).ToList();
+            return entities.Where(HasOwnTracks).Select(EntityToPlaylistJob).ToList();
         }
         catch (Exception ex)
         {

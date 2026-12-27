@@ -8,8 +8,8 @@ app reaches it. Sizes: S = a day or less of agent work, M = one focused pull req
 
 | # | Gap | Evidence | Size |
 |---|---|---|---|
-| G1 | **Plays are never counted.** "Most played" stays empty, "Unplayed" in Library health lists everything, the Plays column shows 0. | `PlayCount` / `LastPlayedAt` are read in 6 places and written by none; only pairs of a mix are logged (`TransitionPlayLogService`) | S |
-| G2 | **Smart crates and smart playlists are lost after you make them.** They open once. After that no list shows a crate, and a smart playlist comes back as an ordinary, empty playlist. Read from the code, not tried in the app yet. | `SmartPlaylistViewModel.SmartPlaylists` holds them, but no page shows that list; the menu entries to create them do work | S-M |
+| G1 | **Plays are never counted.** "Most played" stays empty, "Unplayed" in Library health lists everything. **Fixed 2026-12-27.** | `PlayCount` / `LastPlayedAt` are read in 6 places and written by none; only pairs of a mix are logged (`TransitionPlayLogService`) | S |
+| G2 | **Smart crates and smart playlists are lost after you make them.** They open once. After that no list shows a crate, and a smart playlist was not even saved. **Fixed 2026-12-27.** | `SmartPlaylistViewModel.SmartPlaylists` holds them, but no page shows that list; the menu entries to create them do work | S-M |
 | G3 | **No connection check for Soulseek.** People can't see whether others can reach them, or which port is used, and automatic port opening is off with no switch. That costs downloads and uploads. | `AppConfig.UseUPnP` (default off) is used by `SoulseekAdapter` but no page mentions it | S-M |
 | G4 | **Coming from Traktor or Serato, your cues, grids and ratings stay behind.** | `TraktorMetadataImporter` and `SeratoMetadataImporter` are finished, and only tests use them | M |
 | G5 | **Sets: "what else could I play here?" is unreachable.** | `OrbitCopilot.FindAlternativeRoutesAsync` has no caller in the app. (Clash checks and bridge finding do exist elsewhere.) | M |

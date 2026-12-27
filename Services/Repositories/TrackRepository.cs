@@ -339,6 +339,7 @@ public class TrackRepository : ITrackRepository
             TrackSortColumn.Title => descending ? query.OrderByDescending(t => t.Title) : query.OrderBy(t => t.Title),
             TrackSortColumn.Bpm => descending ? query.OrderByDescending(t => t.BPM) : query.OrderBy(t => t.BPM),
             TrackSortColumn.Duration => descending ? query.OrderByDescending(t => t.CanonicalDuration) : query.OrderBy(t => t.CanonicalDuration),
+            TrackSortColumn.PlayCount => (descending ? query.OrderByDescending(t => t.PlayCount) : query.OrderBy(t => t.PlayCount)).ThenByDescending(t => t.LastPlayedAt).ThenBy(t => t.UniqueHash),
             _ => query.OrderByDescending(t => t.AddedAt)
         };
     }
@@ -1556,6 +1557,27 @@ public class TrackRepository : ITrackRepository
             }
 
             await context.SaveChangesAsync();
+        }
+        finally
+        {
+            _writeSemaphore.Release();
+        }
+    }
+
+    public async Task<int?> RecordPlayAsync(string trackHash, DateTime playedAtUtc)
+    {
+        await _writeSemaphore.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            using var context = new AppDbContext();
+            // In the database, not load-add-save: nothing else that saves this track can lose the play.
+            await context.LibraryEntries.Where(e => e.UniqueHash == trackHash)
+                .ExecuteUpdateAsync(u => u.SetProperty(e => e.PlayCount, e => e.PlayCount + 1).SetProperty(e => e.LastPlayedAt, playedAtUtc)).ConfigureAwait(false);
+            var plays = await context.LibraryEntries.Where(e => e.UniqueHash == trackHash).Select(e => (int?)e.PlayCount).FirstOrDefaultAsync().ConfigureAwait(false);
+            if (plays is { } count)
+                await context.PlaylistTracks.Where(t => t.TrackUniqueHash == trackHash)
+                    .ExecuteUpdateAsync(u => u.SetProperty(t => t.PlayCount, count).SetProperty(t => t.LastPlayedAt, playedAtUtc)).ConfigureAwait(false);
+            return plays;
         }
         finally
         {

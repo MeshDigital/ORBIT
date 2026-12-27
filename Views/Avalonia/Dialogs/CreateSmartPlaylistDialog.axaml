@@ -9,7 +9,7 @@
         x:Class="SLSKDONET.Views.Avalonia.Dialogs.CreateSmartPlaylistDialog"
         x:DataType="vm:CreateSmartPlaylistViewModel"
         x:CompileBindings="True"
-        Title="New smart playlist"
+        Title="{Binding Title}"
         Width="440" Height="680" MinHeight="480"
         WindowStartupLocation="CenterOwner"
         CanResize="True"
@@ -32,7 +32,7 @@
     <Grid RowDefinitions="Auto,*,Auto">
 
         <StackPanel Grid.Row="0" Margin="24,24,24,16" Spacing="4">
-            <TextBlock Classes="h2" Text="New smart playlist"/>
+            <TextBlock Classes="h2" Text="{Binding Title}"/>
             <TextBlock Classes="body-sm muted" TextWrapping="Wrap"
                        Text="Tracks that match every criterion are added automatically. Leave a field empty to ignore it."/>
         </StackPanel>

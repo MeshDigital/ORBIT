@@ -75,6 +75,25 @@ public partial class DatabaseService
         _logger.LogInformation("Saved PlaylistJob: {Title} ({Id})", job.SourceTitle, job.Id);
     }
 
+    /// <summary>
+    /// Creates a smart playlist or changes its name and rules. <see cref="SavePlaylistJobAsync"/> can't create one:
+    /// it updates by id, and a new row's id isn't in the table yet.
+    /// </summary>
+    public async Task SaveSmartPlaylistAsync(Guid id, string name, string criteriaJson)
+    {
+        using var context = new AppDbContext();
+        var job = await context.Projects.FirstOrDefaultAsync(j => j.Id == id);
+        if (job == null)
+        {
+            job = new PlaylistJobEntity { Id = id, SourceType = PlaylistJob.SmartSourceType, IsSmartPlaylist = true, CreatedAt = DateTime.UtcNow };
+            context.Projects.Add(job);
+        }
+        job.SourceTitle = name;
+        job.SmartCriteriaJson = criteriaJson;
+        job.DateUpdated = DateTime.UtcNow;
+        await context.SaveChangesAsync();
+    }
+
     public async Task DeletePlaylistJobAsync(Guid jobId)
     {
         using var context = new AppDbContext();
@@ -200,6 +219,8 @@ public partial class DatabaseService
     {
         await _trackRepository.UpdateLikeStatusAsync(trackHash, isLiked);
     }
+
+    public Task<int?> RecordPlayAsync(string trackHash, DateTime playedAtUtc) => _trackRepository.RecordPlayAsync(trackHash, playedAtUtc);
 
     public async Task UpdateRatingAsync(string trackHash, int rating)
     {

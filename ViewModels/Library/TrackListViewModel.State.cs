@@ -57,8 +57,11 @@ public partial class TrackListViewModel
             .DisposeWith(_disposables);
     }
 
-    public void SwitchToProjectViewState(Guid projectId) =>
+    public void SwitchToProjectViewState(Guid projectId)
+    {
+        SetSmartList(null);
         SwitchViewState(projectId == Guid.Empty ? "all-tracks" : $"playlist-{projectId:N}");
+    }
 
     public void SwitchToSmartPlaylistViewState(Guid playlistId) =>
         SwitchViewState($"smart-{playlistId:N}");

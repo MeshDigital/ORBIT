@@ -147,28 +147,29 @@ public partial class LibraryViewModel : INotifyPropertyChanged, IDisposable
     /// on All Tracks (Epic #561 / #564 GV3), otherwise the selected project's title.
     /// </summary>
     public string HeaderTitle =>
-        Tracks.GenreFilter is { } gf && IsAllTracksSelected ? gf.DisplayName
+        Tracks.SmartList is { } smart ? smart.Name
+        : Tracks.GenreFilter is { } gf && IsAllTracksSelected ? gf.DisplayName
         : IsLikedView ? "Liked songs"
         : SelectedProject?.SourceTitle ?? string.Empty;
 
     /// <summary>The sidebar highlights where you are: these two entries, a genre or a playlist.</summary>
-    public bool IsAllTracksView => SelectedProject?.Id == Guid.Empty && !Tracks.HasGenreFilter && !Tracks.IsFilterLiked;
+    public bool IsAllTracksView => SelectedProject?.Id == Guid.Empty && !Tracks.HasGenreFilter && !Tracks.IsFilterLiked && Tracks.SmartList == null;
 
     private bool IsAllTracksSelected => SelectedProject == null || SelectedProject.Id == Guid.Empty;
 
     /// <summary>All tracks narrowed to the ones with a heart (sidebar → Liked songs).</summary>
-    public bool IsLikedView => Tracks.IsFilterLiked && !Tracks.HasGenreFilter && IsAllTracksSelected;
+    public bool IsLikedView => Tracks.IsFilterLiked && !Tracks.HasGenreFilter && IsAllTracksSelected && Tracks.SmartList == null;
 
     private int? _filteredHeaderTotalCount;
     private int? _filteredHeaderDownloadedCount;
 
     public int HeaderTotalTracks =>
-        (Tracks.HasGenreFilter || IsLikedView) && _filteredHeaderTotalCount.HasValue
+        (Tracks.HasGenreFilter || IsLikedView || Tracks.SmartList != null) && _filteredHeaderTotalCount.HasValue
             ? _filteredHeaderTotalCount.Value
             : SelectedProject?.TotalTracks ?? 0;
 
     public int HeaderDownloadedCount =>
-        (Tracks.HasGenreFilter || IsLikedView) && _filteredHeaderDownloadedCount.HasValue
+        (Tracks.HasGenreFilter || IsLikedView || Tracks.SmartList != null) && _filteredHeaderDownloadedCount.HasValue
             ? _filteredHeaderDownloadedCount.Value
             : SelectedProject?.SuccessfulCount ?? 0;
 
@@ -210,6 +211,7 @@ public partial class LibraryViewModel : INotifyPropertyChanged, IDisposable
     /// </summary>
     public void ShowGenre(Services.Library.GenreKey key)
     {
+        LeaveSmartList();
         if (Projects.LoadAllTracksCommand.CanExecute(null))
         {
             Projects.LoadAllTracksCommand.Execute(null);
@@ -225,6 +227,7 @@ public partial class LibraryViewModel : INotifyPropertyChanged, IDisposable
     /// <summary>Every track, without the genre or liked narrowing of the sidebar's other entries.</summary>
     public void ShowAllTracks()
     {
+        LeaveSmartList();
         // Select first: the filters belong to the selected view, and a playlist keeps its own.
         Projects.LoadAllTracksCommand.Execute(null);
         Tracks.GenreFilter = null;
@@ -234,6 +237,7 @@ public partial class LibraryViewModel : INotifyPropertyChanged, IDisposable
     /// <summary>Every track with a heart, wherever it is.</summary>
     public void ShowLikedTracks()
     {
+        LeaveSmartList();
         Projects.LoadAllTracksCommand.Execute(null);
         Tracks.GenreFilter = null;
         Tracks.IsFilterLiked = true;
@@ -241,6 +245,7 @@ public partial class LibraryViewModel : INotifyPropertyChanged, IDisposable
 
     private async Task RefreshLikedHeaderCountsAsync()
     {
+        if (Tracks.SmartList != null) return; // the smart list has its own counts
         _filteredHeaderTotalCount = null;
         _filteredHeaderDownloadedCount = null;
         RaiseHeaderChanged();
@@ -276,6 +281,7 @@ public partial class LibraryViewModel : INotifyPropertyChanged, IDisposable
 
     private async Task RefreshGenreHeaderCountsAsync(Services.Library.GenreKey? key)
     {
+        if (Tracks.SmartList != null) return; // the smart list has its own counts
         if (!key.HasValue || _genreIndex == null)
         {
             _filteredHeaderTotalCount = null;
@@ -494,7 +500,7 @@ public partial class LibraryViewModel : INotifyPropertyChanged, IDisposable
         !_isSmartPlaylistContext && Projects.SelectedProject is { Id: var id } && id != Guid.Empty;
 
     public string LibraryIntelligencePlaylistTitle =>
-        IsLikedView ? HeaderTitle : Projects.SelectedProject?.SourceTitle ?? "No playlist selected";
+        IsLikedView || Tracks.SmartList != null ? HeaderTitle : Projects.SelectedProject?.SourceTitle ?? "No playlist selected";
 
     public string SelectedLibraryIntelligenceTab
     {
@@ -930,7 +936,8 @@ public partial class LibraryViewModel : INotifyPropertyChanged, IDisposable
         // Wire up events
         UpdateSubscribedHeaderProject(Projects.SelectedProject);
         Projects.ProjectSelected += OnProjectSelected;
-        SmartPlaylists.SmartPlaylistSelected += OnSmartPlaylistSelected;
+        SmartPlaylists.OpenRequested += OnSmartListOpenRequested;
+        SmartPlaylists.OpenListDeleted += OnOpenSmartListDeleted;
         Tracks.SelectedTracks.CollectionChanged += OnTrackSelectionChanged;
         WireIntelligenceRefreshDebounce();
         WireSelectionInspectorRefreshDebounce();
@@ -1161,7 +1168,8 @@ public partial class LibraryViewModel : INotifyPropertyChanged, IDisposable
 
                 UpdateSubscribedHeaderProject(null);
                 Projects.ProjectSelected -= OnProjectSelected;
-                SmartPlaylists.SmartPlaylistSelected -= OnSmartPlaylistSelected;
+                SmartPlaylists.OpenRequested -= OnSmartListOpenRequested;
+                SmartPlaylists.OpenListDeleted -= OnOpenSmartListDeleted;
                 Tracks.SelectedTracks.CollectionChanged -= OnTrackSelectionChanged;
                 _playerViewModel.PropertyChanged -= OnPlayerViewModelPropertyChanged;
                 _playerViewModel.Queue.CollectionChanged -= OnPlayerQueueCollectionChanged;

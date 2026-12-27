@@ -1613,6 +1613,7 @@ namespace SLSKDONET.ViewModels
                 {
                     CurrentTimeStr = SLSKDONET.Utils.NumFormat.DurationMs(e.EventArgs);
                     OnPlaybackTimeForAutoVisual(e.EventArgs);
+                    OnPlaybackTimeForPlayCount(e.EventArgs);
                     RefreshPlaybackSpeed();
                 })
                 .DisposeWith(_disposables);

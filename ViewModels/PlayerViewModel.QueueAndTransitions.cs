@@ -564,6 +564,7 @@ namespace SLSKDONET.ViewModels
         {
             CurrentQueueIndex = index;
             CurrentTrack = track;
+            StartListening(track);
             IsPlayerVisible = true;
             ConsumeShufflePick(index);
 

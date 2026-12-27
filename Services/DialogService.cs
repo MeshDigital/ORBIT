@@ -162,11 +162,11 @@ public class DialogService : IDialogService
         });
     }
 
-    public async Task<(string Name, SLSKDONET.Models.SmartPlaylistCriteria Criteria)?> ShowCreateSmartPlaylistAsync()
+    public async Task<(string Name, SLSKDONET.Models.SmartPlaylistCriteria Criteria)?> ShowCreateSmartPlaylistAsync(string? name = null, SLSKDONET.Models.SmartPlaylistCriteria? criteria = null)
     {
         return await Dispatcher.UIThread.InvokeAsync(async () =>
         {
-            var vm = new ViewModels.Library.CreateSmartPlaylistViewModel();
+            var vm = criteria == null ? new ViewModels.Library.CreateSmartPlaylistViewModel() : new ViewModels.Library.CreateSmartPlaylistViewModel(name ?? string.Empty, criteria);
             var dialog = new Views.Avalonia.Dialogs.CreateSmartPlaylistDialog
             {
                 DataContext = vm

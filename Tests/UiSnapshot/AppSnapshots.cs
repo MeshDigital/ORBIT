@@ -180,6 +180,8 @@ static partial class AppSnapshots
                 yield return ("mix", () => library.Tracks.IsMixModeEnabled = true);
                 yield return ("all", () => { library.Tracks.IsMixModeEnabled = false; library.Projects.LoadAllTracksCommand.Execute(null); });
                 yield return ("liked", () => library.ShowLikedTracksCommand.Execute(null));
+                yield return ("most-played", () => library.SmartPlaylists.SmartPlaylists.First(l => l.Name == "Most played").OpenCommand!.Execute(null));
+                yield return ("smart", () => library.SmartPlaylists.SmartPlaylists.First(l => l.Name == "Fast and loud").OpenCommand!.Execute(null));
                 yield return ("folders", () => library.OpenSourcesCommand.Execute(null));
                 yield return ("health", () => { library.IsSourcesOpen = false; library.OpenLibraryHealthCommand.Execute(null); });
                 yield return ("imports", () => { library.CloseLibraryHealthCommand.Execute(null); library.ViewHistoryCommand.Execute(null); });
@@ -514,6 +516,11 @@ static partial class AppSnapshots
         var lists = new[] { ("Friday DnB warm-up", 18), ("Summer Set 2026", 32), ("Late night", 9), ("Wishlist", 24) }
             .Select(l => new PlaylistJobEntity { Id = Guid.NewGuid(), SourceTitle = l.Item1, SourceType = "Manual", TotalTracks = l.Item2, CreatedAt = DateTime.UtcNow.AddDays(-9), AlbumArtUrl = null }).ToList();
         db.Projects.AddRange(lists);
+        db.Projects.Add(new PlaylistJobEntity
+        {
+            Id = Guid.NewGuid(), SourceTitle = "Fast and loud", SourceType = PlaylistJob.SmartSourceType, IsSmartPlaylist = true,
+            SmartCriteriaJson = System.Text.Json.JsonSerializer.Serialize(new SmartPlaylistCriteria { MinBPM = 170, MinEnergy = 0.8 }),
+        });
 
         for (int i = 0; i < Music.Length * versions.Length; i++)
         {

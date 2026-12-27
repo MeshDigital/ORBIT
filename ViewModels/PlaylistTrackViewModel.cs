@@ -1158,7 +1158,7 @@ public partial class PlaylistTrackViewModel : INotifyPropertyChanged, Library.IL
         : "—";
 
     public string LastPlayedDisplay => Model.LastPlayedAt.HasValue
-        ? Model.LastPlayedAt.Value.ToString("yyyy-MM-dd HH:mm")
+        ? DateTime.SpecifyKind(Model.LastPlayedAt.Value, DateTimeKind.Utc).ToLocalTime().ToString("yyyy-MM-dd HH:mm")
         : "—";
 
     public string QualityScoreDisplay => Model.Integrity switch
@@ -1366,6 +1366,17 @@ public partial class PlaylistTrackViewModel : INotifyPropertyChanged, Library.IL
             }
         }
     }
+
+    /// <summary>The player counted a play of this track; the database already has it.</summary>
+    internal void ApplyPlay(int playCount, DateTime playedAtUtc)
+    {
+        Model.LastPlayedAt = playedAtUtc;
+        PlayCount = playCount;
+        OnPropertyChanged(nameof(LastPlayedDisplay));
+        OnPropertyChanged(nameof(PlaysDisplay));
+    }
+
+    public string PlaysDisplay => PlayCount == 0 ? "Not yet" : Utils.CountFormat.N(PlayCount);
 
     // Commands
     public ICommand RetryCommand { get; }

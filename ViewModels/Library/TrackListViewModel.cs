@@ -422,6 +422,33 @@ public partial class TrackListViewModel : ReactiveObject, IDisposable
         }
     }
 
+    private int _listRefreshVersion;
+    private SmartListView? _smartList;
+
+    /// <summary>The smart list on screen: all tracks, narrowed to the ones that fit it. Null in every other view.</summary>
+    public SmartListView? SmartList => _smartList;
+
+    /// <summary>Shows a smart list with its own remembered filters, sorting and columns.</summary>
+    public void ShowSmartList(SmartListView list)
+    {
+        SwitchToSmartPlaylistViewState(list.Id);
+        SetSmartList(list);
+        RefreshFilteredTracks();
+    }
+
+    private void SetSmartList(SmartListView? list)
+    {
+        if (ReferenceEquals(_smartList, list)) return;
+        _smartList = list;
+        this.RaisePropertyChanged(nameof(SmartList));
+        this.RaisePropertyChanged(nameof(EmptyListTitle));
+        this.RaisePropertyChanged(nameof(EmptyListText));
+    }
+
+    public string EmptyListTitle => _smartList == null ? "No tracks here yet" : "Nothing in this list yet";
+    public string EmptyListText => _smartList?.EmptyText
+        ?? "Search Soulseek and download tracks, import a playlist, or add a music folder under Library tools → Library folders.";
+
     private bool _isGridReviewFilter;
     private HashSet<string>? _gridReviewHashes;
     /// <summary>
@@ -503,12 +530,17 @@ public partial class TrackListViewModel : ReactiveObject, IDisposable
             ? new HashSet<string>(_genreIndex.GetHashes(gf), StringComparer.Ordinal)
             : null;
 
-    /// <summary>The hash filter for DB-backed lists: duplicates, grid review, liked and/or genre (intersected when combined).</summary>
+    /// <summary>The hash filter for DB-backed lists: the open smart list, duplicates, grid review, liked and/or genre (intersected when combined).</summary>
     private HashSet<string>? EffectiveHashFilter
     {
         get
         {
             HashSet<string>? result = DuplicateHashesFilter != null ? new HashSet<string>(DuplicateHashesFilter, StringComparer.Ordinal) : null;
+            if (_smartList is { } smart)
+            {
+                if (result == null) result = new HashSet<string>(smart.Hashes, StringComparer.Ordinal);
+                else result.IntersectWith(smart.Hashes);
+            }
             if (_isGridReviewFilter && _gridReviewHashes != null)
             {
                 if (result == null) result = new HashSet<string>(_gridReviewHashes, StringComparer.Ordinal);
@@ -1472,8 +1504,12 @@ public partial class TrackListViewModel : ReactiveObject, IDisposable
                  }
             };
 
+            var refresh = _listRefreshVersion;
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
+                // Another view (a smart list) took over while this one waited for its turn.
+                if (refresh != _listRefreshVersion) { virtualized.Dispose(); return; }
+
                 // Dispose the outgoing collection (after assignment, same as RefreshFilteredTracks):
                 // each one holds 7 app-wide event-bus subscriptions plus up to 40 pages of row
                 // ViewModels, so skipping this leaked a live collection on every playlist switch —
@@ -1490,68 +1526,6 @@ public partial class TrackListViewModel : ReactiveObject, IDisposable
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to initialize virtualized track loading");
-        }
-    }
-
-    /// <summary>
-    /// Phase 23: Loads tracks for a Smart Crate (Dynamic Playlist).
-    /// </summary>
-    public async Task LoadSmartCrateAsync(List<string> trackGlobalIds)
-    {
-        try
-        {
-             _logger.LogInformation("Loading Smart Crate with {Count} tracks", trackGlobalIds.Count);
-             
-             // Dispose existing
-            foreach (var track in CurrentProjectTracks)
-            {
-               if (track is IDisposable disposable) disposable.Dispose();
-            }
-            
-            var tracks = new ObservableCollection<PlaylistTrackViewModel>();
-            
-            // Bulk fetch library entries
-            var entries = await _libraryService.GetLibraryEntriesByHashesAsync(trackGlobalIds);
-            
-            _logger.LogInformation("Resolved {Count} library entries for crate", entries.Count);
-            
-            foreach (var entry in entries)
-            {
-                 // Create VM (in-memory only, no PlaylistTrack ID relation yet)
-                 var vm = new PlaylistTrackViewModel(
-                    new PlaylistTrack
-                    {
-                        Id = Guid.NewGuid(), // Ephemeral ID
-                        PlaylistId = Guid.Empty,
-                        TrackUniqueHash = entry.UniqueHash,
-                        Artist = entry.Artist,
-                        Title = entry.Title,
-                        Album = entry.Album,
-                        Status = TrackStatus.Downloaded, // Assume downloaded
-                        ResolvedFilePath = entry.FilePath,
-                        Format = entry.Format
-                    },
-                    _eventBus,
-                    _libraryService,
-                    _artworkCache
-                );
-                
-                // Try to sync with Global State if available in MainViewModel (for active status)
-                // Accessing MainViewModel requires traversing parents or injection.
-                // Current architecture: We don't have MainViewModel injected here directly?
-                // We do have OnGlobalTrackUpdated event handling though.
-                
-                tracks.Add(vm);
-            }
-            
-            await Dispatcher.UIThread.InvokeAsync(() =>
-            {
-                CurrentProjectTracks = tracks;
-            });
-        }
-        catch (Exception ex)
-        {
-             _logger.LogError(ex, "Failed to load Smart Crate");
         }
     }
 
@@ -1601,10 +1575,13 @@ public partial class TrackListViewModel : ReactiveObject, IDisposable
     /// <summary>The sort a view is listed and played in. Mix follows the playlist's saved order, never
     /// the grid's temporary BPM/title sort; that sort comes back when Mix is turned off.</summary>
     internal (TrackSortColumn Column, bool Descending) ViewSortFor(Guid projectId) =>
-        IsMixModeEnabled && projectId != Guid.Empty ? (TrackSortColumn.Default, false) : (SortColumn, SortDescending);
+        IsMixModeEnabled && projectId != Guid.Empty ? (TrackSortColumn.Default, false)
+        : SortColumn == TrackSortColumn.Default && _smartList is { } smart ? (smart.Sort, true)
+        : (SortColumn, SortDescending);
 
     public void RefreshFilteredTracks()
     {
+        _listRefreshVersion++;
         var selectedProjectId = _mainViewModel?.LibraryViewModel?.SelectedProject?.Id ?? Guid.Empty;
 
         // Phase 23: Logic for In-Memory vs Database Virtualization
@@ -2353,3 +2330,6 @@ public partial class TrackListViewModel : ReactiveObject, IDisposable
         }
     }
 }
+
+/// <summary>A smart list as the track list shows it: its tracks, and its own order.</summary>
+public sealed record SmartListView(Guid Id, string Name, IReadOnlyCollection<string> Hashes, TrackSortColumn Sort, string EmptyText);

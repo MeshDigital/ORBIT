@@ -413,6 +413,46 @@
                             <Button Classes="primary small" Content="New playlist" Command="{Binding Projects.AddPlaylistCommand}"/>
                         </StackPanel>
 
+                        <!-- Smart playlists: lists that fill themselves -->
+                        <StackPanel x:Name="SmartPlaylistsSection" Spacing="2">
+                            <Border Classes="divider" Margin="12,8"/>
+                            <Grid ColumnDefinitions="*,Auto" Margin="16,0,8,0">
+                                <TextBlock Classes="section" Text="SMART PLAYLISTS" VerticalAlignment="Center"
+                                           ToolTip.Tip="Lists that fill themselves with every track that fits their rules"/>
+                                <Button Grid.Column="1" Classes="icon small" ToolTip.Tip="New smart playlist">
+                                    <PathIcon Data="{StaticResource icon_add}" Width="14" Height="14"/>
+                                    <Button.Flyout>
+                                        <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                            <MenuItem Header="By tempo, energy, rating…" Command="{Binding SmartPlaylists.CreateCustomSmartPlaylistCommand}"/>
+                                            <MenuItem Header="By genre and mood…" Command="{Binding SmartPlaylists.CreateCrateCommand}"/>
+                                        </MenuFlyout>
+                                    </Button.Flyout>
+                                </Button>
+                            </Grid>
+                            <ItemsControl ItemsSource="{Binding SmartPlaylists.SmartPlaylists}" Margin="4,0">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="liblib:SmartPlaylist">
+                                        <Button Classes="nav" Classes.selected="{Binding IsSelected}" Command="{Binding OpenCommand}" ToolTip.Tip="{Binding Name}"
+                                                HorizontalAlignment="Stretch">
+                                            <Button.ContextMenu>
+                                                <ContextMenu>
+                                                    <MenuItem Header="Open" Command="{Binding OpenCommand}"/>
+                                                    <MenuItem Header="Edit…" Command="{Binding EditCommand}" IsVisible="{Binding IsYours}"/>
+                                                    <Separator IsVisible="{Binding IsYours}"/>
+                                                    <MenuItem Header="Delete…" Command="{Binding DeleteCommand}" IsVisible="{Binding IsYours}"/>
+                                                </ContextMenu>
+                                            </Button.ContextMenu>
+                                            <Grid ColumnDefinitions="Auto,*">
+                                                <PathIcon Data="{StaticResource icon_wand}" IsVisible="{Binding IsYours}"/>
+                                                <PathIcon Data="{StaticResource icon_history}" IsVisible="{Binding !IsYours}"/>
+                                                <TextBlock Grid.Column="1" Text="{Binding Name}" Margin="12,0,0,0" TextTrimming="CharacterEllipsis"/>
+                                            </Grid>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+
                         <!-- Collapsible GENRES tree (Epic #561 / #564 GV3) -->
                         <StackPanel x:Name="GenresSidebarSection" Spacing="2">
                             <Border Classes="divider" Margin="12,8"/>

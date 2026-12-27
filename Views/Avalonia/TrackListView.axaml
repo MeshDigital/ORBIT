@@ -783,9 +783,9 @@
                 </MultiBinding>
             </StackPanel.IsVisible>
             <PathIcon Data="{StaticResource icon_music}"/>
-            <TextBlock Classes="h3" Text="No tracks here yet"/>
+            <TextBlock Classes="h3" Text="{Binding EmptyListTitle}"/>
             <TextBlock Classes="caption" TextWrapping="Wrap" TextAlignment="Center"
-                       Text="Search Soulseek and download tracks, import a playlist, or add a music folder under Library tools → Library folders."/>
+                       Text="{Binding EmptyListText}"/>
         </StackPanel>
 
         <!-- Empty: filters hide everything -->
