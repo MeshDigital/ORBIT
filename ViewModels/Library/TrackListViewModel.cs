@@ -1060,8 +1060,6 @@ public partial class TrackListViewModel : ReactiveObject, IDisposable
     public bool ShowDurationColumn => _columns.Duration;
     public bool ShowRatingColumn => _columns.Rating;
     public bool ShowPreparationColumn => _columns.Preparation;
-    public bool ShowQueueAction => _columns.QueueAction;
-    public bool ShowInsertAction => _columns.InsertAction;
     public bool ShowArtistColumn => _columns.ArtistColumn;
     /// <summary>Narrow list: the artist is shown as a second line under the title instead.</summary>
     public bool ShowArtistUnderTitle => !_columns.ArtistColumn;
@@ -1094,8 +1092,6 @@ public partial class TrackListViewModel : ReactiveObject, IDisposable
         this.RaisePropertyChanged(nameof(ShowDurationColumn));
         this.RaisePropertyChanged(nameof(ShowRatingColumn));
         this.RaisePropertyChanged(nameof(ShowPreparationColumn));
-        this.RaisePropertyChanged(nameof(ShowQueueAction));
-        this.RaisePropertyChanged(nameof(ShowInsertAction));
         this.RaisePropertyChanged(nameof(ShowArtistColumn));
         this.RaisePropertyChanged(nameof(ShowArtistUnderTitle));
         this.RaisePropertyChanged(nameof(ShowMixLabel));

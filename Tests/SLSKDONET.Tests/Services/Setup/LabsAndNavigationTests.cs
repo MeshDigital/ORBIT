@@ -31,7 +31,7 @@ public class LabsAndNavigationTests
         var xaml = ReadRepoFile("Views/Avalonia/MainWindow.axaml");
         foreach (var label in new[] { "Home", "Library", "Cue Forge", "Get music", "Auto-Mix", "Users", "Labs", "Analysis", "Settings" })
             Assert.Contains($"<TextBlock Text=\"{label}\"/>", xaml, StringComparison.Ordinal);
-        foreach (var tab in new[] { "Search", "Import", "Downloads", "Intake", "Settings", "Backup", "Sets", "Edit Lab" })
+        foreach (var tab in new[] { "Search", "Import", "Downloads", "Intake", "Settings", "Backup", "Analysis", "Statistics", "Sets", "Edit Lab" })
             Assert.Contains($"Classes=\"page-tab\" Content=\"{tab}\"", xaml, StringComparison.Ordinal);
         Assert.Contains("Header=\"Now Playing\"", xaml, StringComparison.Ordinal);
     }

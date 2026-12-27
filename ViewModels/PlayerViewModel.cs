@@ -1834,6 +1834,7 @@ namespace SLSKDONET.ViewModels
                  DebounceSaveQueue();
              }
              OnPropertyChanged(nameof(IsQueueEmpty));
+             OnPropertyChanged(nameof(CanPlay));
              OnPropertyChanged(nameof(ShowExpandedQueue));
              OnPropertyChanged(nameof(UpNextPreview));
              OnPropertyChanged(nameof(HasUpNext));

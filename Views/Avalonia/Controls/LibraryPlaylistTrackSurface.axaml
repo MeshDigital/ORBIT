@@ -89,7 +89,7 @@
                 </Grid.ColumnDefinitions>
                 <!-- Spacers for the status dot (8) and the queue button (26 + 8,0 margin). -->
                 <Panel Grid.Column="0" Width="8"/>
-                <Panel Grid.Column="1" Width="42" IsVisible="{Binding ShowQueueAction}"/>
+                <Panel Grid.Column="1" Width="42" IsVisible="{Binding ShowArtistColumn}"/>
                 <Panel Grid.Column="2" Width="{Binding ArtistColumnWidth}" IsVisible="{Binding ShowArtistColumn}">
                     <TextBlock Classes="col" Text="ARTIST"/>
                     <Thumb Tag="Artist" Width="6" HorizontalAlignment="Right" Background="Transparent"
@@ -197,7 +197,7 @@
                                              Fill="{Binding State, Converter={StaticResource TrackStateToColorConverter}}"
                                              ToolTip.Tip="{Binding StatusText}"/>
 
-                                    <Panel Grid.Column="1" Width="42" IsVisible="{Binding $parent[controls:LibraryPlaylistTrackSurface].DataContext.ShowQueueAction}">
+                                    <Panel Grid.Column="1" Width="42" IsVisible="{Binding $parent[controls:LibraryPlaylistTrackSurface].DataContext.ShowArtistColumn}">
                                         <Button Command="{Binding $parent[views:LibraryPage].DataContext.Operations.AddToQueueCommand}"
                                                 CommandParameter="{Binding}"
                                                 Classes="icon small"

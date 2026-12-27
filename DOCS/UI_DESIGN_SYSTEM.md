@@ -51,7 +51,8 @@ muted/section labels · `BrushText3` #949AA4 hints, placeholders, empty-state ic
 `BrushTextDisabled` #7A808A disabled controls. **Never add `Opacity` to a disabled control:** it is
 already muted, and dimming it twice makes the label unreadable (`ReadabilityTests`).
 
-**Text on a data colour** (key badges): bind to `Utils/ReadableText.On(brush)`, which picks dark or
+**Data colour in a list** (Camelot key in the track list): a 4 px stripe beside neutral text, so the title stays the
+loudest thing in the row. **Text on a solid data colour:** bind to `Utils/ReadableText.On(brush)`, which picks dark or
 light text by contrast. **Icons** inherit the text colour around them; set `Foreground` on a `PathIcon`
 only when it should differ.
 

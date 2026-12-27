@@ -516,6 +516,9 @@ public partial class App
         services.AddSingleton<ViewModels.AnalysisPageViewModel>();
         services.AddTransient<Views.Avalonia.IntakePage>();
         services.AddSingleton<ViewModels.Intake.IntakeViewModel>();
+        services.AddTransient<Views.Avalonia.StatisticsPage>();
+        services.AddSingleton<ViewModels.Statistics.StatisticsViewModel>();
+        services.AddSingleton<Services.Statistics.LibraryStatisticsService>();
         services.AddTransient<Views.Avalonia.VaultPage>();
         services.AddSingleton<ViewModels.Vault.VaultViewModel>();
         services.AddTransient<Views.Avalonia.EditLabPage>();

@@ -75,7 +75,7 @@ static partial class AppSnapshots
         problems.Report("start");
 
         var pages = (Environment.GetEnvironmentVariable("SNAP_PAGES")
-            ?? "Home,Search,Import,Projects,Users,Library,CueForge,Analysis,Intake,Vault,Player,FlowBuilder,Sets,EditLab,Settings,SignIn,Dialogs,Setup,Playing,Deck").Split(',');
+            ?? "Home,Search,Import,Projects,Users,Library,CueForge,Analysis,Statistics,Intake,Vault,Player,FlowBuilder,Sets,EditLab,Settings,SignIn,Dialogs,Setup,Playing,Deck").Split(',');
         var navigation = provider.GetRequiredService<INavigationService>();
         var n = 0;
         // SNAP_STEPS=playlist,track: of the deeper steps, only these.
@@ -267,6 +267,10 @@ static partial class AppSnapshots
                 var mix = provider.GetRequiredService<FlowBuilderViewModel>();
                 yield return ("playlist", () => mix.PickedPlaylist = mix.Playlists.First(p => p.Id == playlist));
                 yield return ("editor", () => mix.OpenFirstTransitionCommand.Execute().Subscribe());
+                break;
+            case "Statistics":
+                yield return ("database", () => window.GetVisualDescendants().OfType<StatisticsPage>().First()
+                    .GetVisualDescendants().OfType<ScrollViewer>().First().ScrollToEnd());
                 break;
             case "Settings":
                 var settingsPage = window.GetVisualDescendants().OfType<SettingsPage>().First();

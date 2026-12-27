@@ -73,14 +73,18 @@
                             </Panel>
                         </Button>
                         <Button Grid.Column="1" Classes="icon" Classes.active="{Binding IsCurrentTrackLiked}" Margin="4,0,0,0"
-                                Command="{Binding ToggleLikeCommand}" IsEnabled="{Binding !IsDeckOnIncomingTrack}" ToolTip.Tip="Like">
+                                Command="{Binding ToggleLikeCommand}" IsEnabled="{Binding ShowDeckCurrent}" ToolTip.Tip="Like">
                             <Panel>
                                 <PathIcon Data="{StaticResource icon_heart}" IsVisible="{Binding IsCurrentTrackLiked}"/>
                                 <PathIcon Data="{StaticResource icon_heart_outline}" IsVisible="{Binding !IsCurrentTrackLiked}"/>
                             </Panel>
                         </Button>
                         <Panel Grid.Column="2" Margin="8,0,12,0" VerticalAlignment="Center">
-                            <StackPanel Classes="identity" IsVisible="{Binding !IsDeckOnIncomingTrack}">
+                            <StackPanel x:Name="NothingPlaying" Classes="identity" IsVisible="{Binding !HasCurrentTrack}">
+                                <TextBlock Classes="body" FontWeight="SemiBold" Text="Nothing playing" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock Classes="body-sm" Text="Play a track to start" TextTrimming="CharacterEllipsis"/>
+                            </StackPanel>
+                            <StackPanel Classes="identity" IsVisible="{Binding ShowDeckCurrent}">
                                 <TextBlock Classes="body" FontWeight="SemiBold" Text="{Binding TrackTitle}" TextTrimming="CharacterEllipsis"/>
                                 <!-- Artist, then format and bitrate. A track that can't be played says so here. -->
                                 <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding !HasPlaybackError}">
@@ -113,7 +117,7 @@
                         <Button Classes="icon" Command="{Binding PreviousTrackCommand}" ToolTip.Tip="Previous">
                             <PathIcon Data="{StaticResource icon_skip_previous}" Width="{StaticResource IconSizeLg}" Height="{StaticResource IconSizeLg}"/>
                         </Button>
-                        <Button Classes="primary" Command="{Binding TogglePlayPauseCommand}"
+                        <Button Classes="primary" Command="{Binding TogglePlayPauseCommand}" IsEnabled="{Binding CanPlay}"
                                 Width="40" Height="40" Padding="0" CornerRadius="{StaticResource RadiusFull}"
                                 HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
                                 ToolTip.Tip="Play / pause">

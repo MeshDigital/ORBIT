@@ -4,7 +4,7 @@ namespace SLSKDONET.ViewModels.Library;
 /// artist moves onto a second line under the title instead of disappearing.</summary>
 public readonly record struct TrackListColumns(
     bool Energy, bool Format, bool Forensics, bool Duration, bool Rating,
-    bool QueueAction = true, bool InsertAction = true, bool ArtistColumn = true, bool Preparation = true,
+    bool ArtistColumn = true, bool Preparation = true,
     bool Vocals = false, bool MixLabel = false);
 
 /// <summary>Which filters show in the toolbar itself; the others are in its More filters menu.</summary>
@@ -13,7 +13,7 @@ public readonly record struct TrackListToolbar(bool TierChips, bool StatusSegmen
 /// <summary>
 /// Fits the track list's columns to the space it has. Hidden columns take no space. When the list
 /// is too narrow, secondary information steps aside in this order: Forensics, Preparation, Rating,
-/// Duration, Vocals, Format, Energy, the two hover actions, and finally the separate Artist column (artist
+/// Duration, Vocals, Format, Energy, and finally the separate Artist column (artist
 /// moves under Title). Artwork, title (≥ 180 px) and BPM/key always stay. Preparation therefore uses
 /// wide-screen space for actionable readiness without making narrow rows taller or clipped.
 /// In Mix mode the transition label shares the title cell: the artist folds under the title first, which
@@ -21,8 +21,8 @@ public readonly record struct TrackListToolbar(bool TierChips, bool StatusSegmen
 /// </summary>
 public static class TrackListColumnLayout
 {
-    public const double ArtworkWidth = 60, QueueWidth = 44, InsertWidth = 32, ArtistWidth = 150,
-        TitleMinWidth = 180, BpmKeyWidth = 110, ScrollbarAllowance = 16;
+    public const double ArtworkWidth = 56, ArtistWidth = 150,
+        TitleMinWidth = 180, BpmKeyWidth = 116, ScrollbarAllowance = 16;
 
     /// <summary>Five stars and the heart; narrower cut the heart off under the next column.</summary>
     public const double MinRatingWidth = 124, MaxRatingWidth = 160;
@@ -34,8 +34,8 @@ public static class TrackListColumnLayout
     public const double MinimumWidth = ArtworkWidth + TitleMinWidth + BpmKeyWidth + ScrollbarAllowance;
 
     /// <summary>Everything that shows before any optional data column drops: the minimum layout plus
-    /// the queue and smart-insert hover actions and a separate artist column.</summary>
-    public const double AlwaysShownWidth = MinimumWidth + QueueWidth + InsertWidth + ArtistWidth;
+    /// a separate artist column. The hover actions sit in the title cell and take no width of their own.</summary>
+    public const double AlwaysShownWidth = MinimumWidth + ArtistWidth;
 
     // Toolbar widths, each with the 8 px gap before it; LibraryToolbarHeadlessTests checks them in the real window.
     // Base = padding, search box, More filters and Columns. Clear is always reserved, so using a filter never moves others.
@@ -77,13 +77,13 @@ public static class TrackListColumnLayout
         bool wantMixLabel = false)
     {
         bool energy = true, format = wantFormat, forensics = wantForensics, duration = wantDuration, rating = true;
-        bool queue = true, insert = true, artist = true, preparation = true, vocals = wantVocals, mixLabel = wantMixLabel;
-        if (availableWidth <= 0) return new(energy, format, forensics, duration, rating, queue, insert, artist, preparation, vocals, mixLabel);
+        bool artist = true, preparation = true, vocals = wantVocals, mixLabel = wantMixLabel;
+        if (availableWidth <= 0) return new(energy, format, forensics, duration, rating, artist, preparation, vocals, mixLabel);
 
         // Account for the user's actual fixed-column widths, not just their defaults. Title remains
         // flexible, so widening a column folds secondary columns instead of overflowing the row.
         double Needed() => MinimumWidth
-            + (queue ? QueueWidth : 0) + (insert ? InsertWidth : 0) + (artist ? artistWidth : 0)
+            + (artist ? artistWidth : 0)
             + (energy ? energyWidth : 0) + (format ? formatWidth : 0) + (forensics ? forensicsWidth : 0)
             + (duration ? durationWidth : 0) + (rating ? ratingWidth : 0)
             + (preparation ? preparationWidth : 0) + (vocals ? VocalsWidth : 0)
@@ -98,9 +98,7 @@ public static class TrackListColumnLayout
         if (Needed() > availableWidth) format = false;
         if (Needed() > availableWidth) energy = false;
         if (Needed() > availableWidth) mixLabel = false;
-        if (Needed() > availableWidth) insert = false;
-        if (Needed() > availableWidth) queue = false;
         if (Needed() > availableWidth) artist = false;
-        return new(energy, format, forensics, duration, rating, queue, insert, artist, preparation, vocals, mixLabel);
+        return new(energy, format, forensics, duration, rating, artist, preparation, vocals, mixLabel);
     }
 }

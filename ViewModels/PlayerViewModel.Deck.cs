@@ -40,7 +40,14 @@ namespace SLSKDONET.ViewModels
         private bool _isTrackOpen;
         /// <summary>The player has opened the current track, so there is something to seek. False after startup, when
         /// last session's track is only remembered: the deck is one row until it is played.</summary>
-        public bool IsTrackOpen { get => _isTrackOpen; private set => SetProperty(ref _isTrackOpen, value); }
+        public bool IsTrackOpen
+        {
+            get => _isTrackOpen;
+            private set { if (SetProperty(ref _isTrackOpen, value)) OnPropertyChanged(nameof(CanPlay)); }
+        }
+
+        /// <summary>There is something the play button can start: a track, or a queue to begin.</summary>
+        public bool CanPlay => HasCurrentTrack || IsTrackOpen || !IsQueueEmpty;
 
         private bool _isDeckMixOpen;
         /// <summary>True from <see cref="DeckLeadInBars"/> before a mix until it is done.</summary>
@@ -53,9 +60,16 @@ namespace SLSKDONET.ViewModels
             get => _isDeckOnIncomingTrack;
             private set
             {
-                if (SetProperty(ref _isDeckOnIncomingTrack, value)) OnPropertyChanged(nameof(ShowDeckNext));
+                if (SetProperty(ref _isDeckOnIncomingTrack, value))
+                {
+                    OnPropertyChanged(nameof(ShowDeckNext));
+                    OnPropertyChanged(nameof(ShowDeckCurrent));
+                }
             }
         }
+
+        /// <summary>The deck names the current track: there is one, and the mix has not moved on to the next.</summary>
+        public bool ShowDeckCurrent => HasCurrentTrack && !IsDeckOnIncomingTrack;
 
         /// <summary>Once the next track has taken over, it is no longer "next".</summary>
         public bool ShowDeckNext => DeckNextTrack != null && !IsDeckOnIncomingTrack;

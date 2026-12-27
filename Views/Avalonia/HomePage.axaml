@@ -124,7 +124,10 @@
                                             <Border Classes="tile shelf" Width="148" ClipToBounds="True">
                                                 <StackPanel>
                                                     <Panel Height="96" Background="{StaticResource BrushBg3}">
-                                                        <PathIcon Data="{StaticResource icon_library}" Width="24" Height="24" Foreground="{StaticResource BrushText3}"/>
+                                                        <Border Background="{Binding FallbackArtBrush}" IsVisible="{Binding CoverBitmap, Converter={x:Static ObjectConverters.IsNull}}">
+                                                            <TextBlock Text="{Binding FallbackArtLetter}" FontSize="{StaticResource TextSizeH1}" FontWeight="SemiBold"
+                                                                       Foreground="{StaticResource BrushOnCover}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                        </Border>
                                                         <Image Source="{Binding CoverBitmap}" Stretch="UniformToFill"
                                                                IsVisible="{Binding CoverBitmap, Converter={x:Static ObjectConverters.IsNotNull}}"/>
                                                     </Panel>

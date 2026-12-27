@@ -28,7 +28,7 @@ public sealed class ShellMenuHeadlessTests
                 ("NavGetMusic", "NavInbox", PageType.Projects), ("NavGetMusic", "NavIntake", PageType.Intake),
                 ("NavFlowBuilder", null, PageType.FlowBuilder), ("NavUsers", null, PageType.Users),
                 ("NavLabs", "NavSets", PageType.Sets), ("NavLabs", "NavEditLab", PageType.EditLab),
-                ("NavAnalysis", null, PageType.Analysis),
+                ("NavAnalysis", "NavStatistics", PageType.Statistics), ("NavAnalysis", "NavAnalysisPage", PageType.Analysis),
                 ("NavSettings", "NavVault", PageType.Vault), ("NavSettings", "NavSettingsPage", PageType.Settings),
             })
             {
