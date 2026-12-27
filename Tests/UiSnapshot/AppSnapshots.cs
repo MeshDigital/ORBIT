@@ -268,6 +268,19 @@ static partial class AppSnapshots
                 yield return ("playlist", () => mix.PickedPlaylist = mix.Playlists.First(p => p.Id == playlist));
                 yield return ("editor", () => mix.OpenFirstTransitionCommand.Execute().Subscribe());
                 break;
+            case "Home":
+                var home = provider.GetRequiredService<HomeViewModel>();
+                foreach (var tab in new[] { "Downloaded", "Liked", "Surprise" })
+                    yield return (tab, () => home.SelectDiscoverTabCommand.Execute(tab));
+                yield return ("continue", () =>
+                {
+                    home.SelectDiscoverTabCommand.Execute("RecentlyAdded");
+                    home.Player.CurrentTrack = new PlaylistTrackViewModel(home.RecentDownloads[1].Model, null, null, provider.GetRequiredService<ArtworkCacheService>());
+                });
+                home.Player.CurrentTrack = null;
+                yield return ("lower", () => window.GetVisualDescendants().OfType<HomePage>().First()
+                    .GetVisualDescendants().OfType<ScrollViewer>().First().ScrollToEnd());
+                break;
             case "Statistics":
                 yield return ("database", () => window.GetVisualDescendants().OfType<StatisticsPage>().First()
                     .GetVisualDescendants().OfType<ScrollViewer>().First().ScrollToEnd());

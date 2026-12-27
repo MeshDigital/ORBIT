@@ -119,6 +119,14 @@
       </Transitions>
     </Setter>
   </Style>
+  <!-- Home's shelf glides a screenful on -->
+  <Style Selector="ScrollViewer.shelf-scroll">
+    <Setter Property="Transitions">
+      <Transitions>
+        <VectorTransition Property="Offset" Duration="0:0:0.3" Easing="CubicEaseOut"/>
+      </Transitions>
+    </Setter>
+  </Style>
   <!-- "Insert here" between two tracks -->
   <Style Selector="Border.gap-shell">
     <Setter Property="Transitions">
