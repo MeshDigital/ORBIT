@@ -125,7 +125,7 @@
         <Style Selector="Border#ToolbarBorder.compact-toolbar TextBlock#BarBeatLabel">
             <Setter Property="IsVisible" Value="False"/>
         </Style>
-        <Style Selector="StackPanel#ViewGroup">
+        <Style Selector="StackPanel#SnapGroup">
             <Setter Property="Spacing" Value="8"/>
         </Style>
         <!-- Tight: next to the track list on a laptop everything still fits one row, with smaller gaps. -->
@@ -138,7 +138,7 @@
         <Style Selector="Border#ToolbarBorder.tight-toolbar StackPanel#PlaceGroup">
             <Setter Property="Spacing" Value="0"/>
         </Style>
-        <Style Selector="Border#ToolbarBorder.tight-toolbar StackPanel#ViewGroup">
+        <Style Selector="Border#ToolbarBorder.tight-toolbar StackPanel#SnapGroup">
             <Setter Property="Spacing" Value="2"/>
         </Style>
         <Style Selector="Border#ToolbarBorder.tight-toolbar Border#TransportPlaceDivider">
@@ -156,14 +156,8 @@
         <Style Selector="Border#ToolbarBorder.tight-toolbar TextBlock#BarBeatLabel">
             <Setter Property="Margin" Value="4,0,0,0"/>
         </Style>
-        <Style Selector="Border#ToolbarBorder.tight-toolbar TextBlock#InVocalsText, Border#ToolbarBorder.compact-toolbar TextBlock#InVocalsText, Border#ToolbarBorder.tight-toolbar TextBlock#LayersText, Border#ToolbarBorder.tight-toolbar TextBlock#SnapText">
+        <Style Selector="Border#ToolbarBorder.tight-toolbar TextBlock#InVocalsText, Border#ToolbarBorder.compact-toolbar TextBlock#InVocalsText">
             <Setter Property="IsVisible" Value="False"/>
-        </Style>
-        <Style Selector="PathIcon#LayersIcon">
-            <Setter Property="IsVisible" Value="False"/>
-        </Style>
-        <Style Selector="Border#ToolbarBorder.tight-toolbar PathIcon#LayersIcon">
-            <Setter Property="IsVisible" Value="True"/>
         </Style>
         <Style Selector="StackPanel#LoopRow > Button.ghost">
             <Setter Property="Padding" Value="4,0"/>
@@ -181,9 +175,11 @@
                 IsVisible="{Binding IsBrowserOpen}">
             <DockPanel>
                 <Border DockPanel.Dock="Top" Classes="panel-header">
-                    <Grid ColumnDefinitions="*,Auto">
+                    <Grid ColumnDefinitions="Auto,*,Auto">
                         <TextBlock Classes="section" Text="TRACKS" VerticalAlignment="Center"/>
-                        <Button Grid.Column="1" Classes="icon small" Command="{Binding ToggleBrowserCommand}" ToolTip.Tip="Hide the track list">
+                        <TextBlock Grid.Column="1" Classes="caption mono" Text="{Binding BrowserPosition}" VerticalAlignment="Center" Margin="12,0"
+                                   TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding BrowserPosition}"/>
+                        <Button Grid.Column="2" Classes="icon small" Command="{Binding ToggleBrowserCommand}" ToolTip.Tip="Hide the track list">
                             <PathIcon Data="{StaticResource icon_close}" Width="12" Height="12"/>
                         </Button>
                     </Grid>
@@ -198,8 +194,6 @@
                         </ComboBox.ItemTemplate>
                     </ComboBox>
                     <TextBox Classes="search small" Text="{Binding BrowserQuery}" Watermark="Filter by title or artist"/>
-                    <TextBlock Classes="caption mono" Text="{Binding BrowserPosition}" TextWrapping="Wrap"
-                               IsVisible="{Binding BrowserPosition, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                 </StackPanel>
                 <Panel>
                     <TextBlock Classes="caption" Text="{Binding BrowserStatus}" TextWrapping="Wrap"
@@ -209,7 +203,7 @@
                              IsVisible="{Binding !HasBrowserStatus}" SelectionMode="Single" Background="Transparent">
                         <ListBox.ItemTemplate>
                             <DataTemplate x:DataType="vm:CueBrowserItem">
-                                <StackPanel Spacing="2" Margin="0,4" Background="Transparent">
+                                <StackPanel Spacing="0" Background="Transparent">
                                     <StackPanel.ContextMenu>
                                         <ContextMenu>
                                             <MenuItem Header="Play mix from here" Command="{Binding PlayMixFromHere}" CommandParameter="{Binding}"
@@ -230,7 +224,7 @@
                                     <TextBlock Classes="body" Text="{Binding Title}" TextTrimming="CharacterEllipsis"/>
                                     <TextBlock Classes="caption" Text="{Binding Artist}" TextTrimming="CharacterEllipsis"/>
                                     <!-- Connector to the next track (#911 HC1): what playback will do; click to choose. -->
-                                    <Button Classes="ghost small" Margin="0,4,0,0" Padding="4,2"
+                                    <Button Classes="ghost small" Margin="-4,0,0,0" Padding="4,2"
                                             HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
                                             IsVisible="{Binding HasConnector}"
                                             Command="{Binding NextTransition.Open}"
@@ -238,7 +232,7 @@
                                         <Grid ColumnDefinitions="Auto,*,Auto">
                                             <PathIcon Data="{StaticResource icon_mix}" Width="12" Height="12" Margin="0,0,8,0"
                                                       Foreground="{StaticResource BrushText2}"/>
-                                            <TextBlock Grid.Column="1" Classes="caption mono" Text="{Binding NextTransition.Label}"
+                                            <TextBlock Grid.Column="1" Classes="caption" Text="{Binding NextTransition.Label}"
                                                        TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                                             <Ellipse Grid.Column="2" Width="6" Height="6" Margin="4,0,0,0" VerticalAlignment="Center"
                                                      Fill="{StaticResource BrushAccent}" IsVisible="{Binding NextTransition.IsSaved}"/>
@@ -260,12 +254,13 @@
             <Grid ColumnDefinitions="Auto,*,Auto">
                 <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" Margin="0,0,16,0">
                     <Button Classes="icon small" Command="{Binding PreviousTrackCommand}" ToolTip.Tip="Previous track in the playlist">
-                        <PathIcon Data="{StaticResource icon_chevron_left}" Width="14" Height="14"/>
+                        <PathIcon Data="{StaticResource icon_chevron_up}" Width="14" Height="14"/>
                     </Button>
                     <Button Classes="icon small" Command="{Binding NextTrackCommand}" ToolTip.Tip="Next track in the playlist">
-                        <PathIcon Data="{StaticResource icon_chevron_right}" Width="14" Height="14"/>
+                        <PathIcon Data="{StaticResource icon_chevron_down}" Width="14" Height="14"/>
                     </Button>
-                    <ToggleButton Classes="chip" IsChecked="{Binding IsBrowserOpen}" ToolTip.Tip="Show or hide the track list (playlist and its tracks)">
+                    <!-- Only while the list is hidden: the open list has its own title and close button. -->
+                    <ToggleButton Classes="chip" IsChecked="{Binding IsBrowserOpen}" IsVisible="{Binding !IsBrowserOpen}" ToolTip.Tip="Show the track list (playlist and its tracks)">
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <PathIcon Data="{StaticResource icon_music}" Width="14" Height="14"/>
                             <TextBlock Text="Tracks"/>
@@ -451,8 +446,8 @@
 
                 <Border x:Name="PlaceGridDivider" Grid.Column="3" Classes="divider vertical" Height="20"/>
 
-                <!-- Grid + view -->
-                <StackPanel x:Name="ViewGroup" Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center">
+                <!-- Snap, dock and more -->
+                <StackPanel x:Name="SnapGroup" Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center">
                     <ToggleButton Classes="chip" IsChecked="{Binding Session.SnapToGrid}" AutomationProperties.Name="Snap" ToolTip.Tip="Snap (quantise): put new and dragged cues on the beat grid (Q; hold Shift while dragging to place freely)">
                         <StackPanel Orientation="Horizontal" Spacing="4">
                             <PathIcon Data="{StaticResource cf_magnet}" Width="12" Height="12"/>
@@ -461,51 +456,6 @@
                     </ToggleButton>
                     <ComboBox Classes="small" Width="76" ItemsSource="{x:Static vm:CueEditorSession.SnapResolutions}"
                               SelectedItem="{Binding Session.SnapResolution}" IsEnabled="{Binding Session.SnapToGrid}" ToolTip.Tip="Snap resolution"/>
-                    <Button Classes="icon small" Command="{Binding ZoomOutCommand}" ToolTip.Tip="Zoom out (minus, or mouse wheel on the waveform)">
-                        <PathIcon Data="{StaticResource ws_zoom_out_regular}" Width="14" Height="14"/>
-                    </Button>
-                    <Button Classes="ghost small" Padding="4,0" Command="{Binding ZoomToFitCommand}" ToolTip.Tip="Waveform zoom. Click to show the whole track.">
-                        <TextBlock Classes="mono" Text="{Binding ZoomDisplay}" Width="40" TextAlignment="Center"/>
-                    </Button>
-                    <Button Classes="icon small" Command="{Binding ZoomInCommand}" ToolTip.Tip="Zoom in (plus, or mouse wheel on the waveform)">
-                        <PathIcon Data="{StaticResource ws_zoom_in_regular}" Width="14" Height="14"/>
-                    </Button>
-                    <ToggleButton Classes="chip" IsChecked="{Binding FollowPlayhead}" ToolTip.Tip="Follow the playhead while playing (F)">
-                        <PathIcon Data="{StaticResource cf_follow}" Width="12" Height="12"/>
-                    </ToggleButton>
-                    <Button x:Name="LayersButton" Classes="ghost small" AutomationProperties.Name="Layers" ToolTip.Tip="Layers: choose waveform overlays and vertical gain">
-                        <Panel>
-                            <TextBlock x:Name="LayersText" Text="Layers"/>
-                            <PathIcon x:Name="LayersIcon" Data="{StaticResource icon_waves}" Width="14" Height="14"/>
-                        </Panel>
-                        <Button.Flyout>
-                            <Flyout Placement="BottomEdgeAlignedLeft">
-                                <StackPanel Width="220" Spacing="8">
-                                    <TextBlock Classes="section" Text="WAVEFORM LAYERS"/>
-                                    <CheckBox Content="Energy curve" IsChecked="{Binding ShowEnergyCurve}"/>
-                                    <CheckBox Content="Onset density" IsChecked="{Binding ShowOnsetDensity}"/>
-                                    <CheckBox Content="Phrase sections" IsChecked="{Binding ShowPhraseSections}"/>
-                                    <CheckBox Content="Beat grid" IsChecked="{Binding ShowBeatGrid}"/>
-                                    <CheckBox Content="Vocals lane" IsChecked="{Binding ShowVocals}"/>
-                                    <CheckBox Content="Lyrics lane" IsChecked="{Binding ShowLyrics}"/>
-                                    <Border Classes="divider" Margin="0,4"/>
-                                    <TextBlock Classes="section" Text="VERTICAL GAIN"/>
-                                    <StackPanel Orientation="Horizontal" Spacing="4">
-                                        <Button Classes="ghost small" Content="Fit" Command="{Binding SetWaveformGainCommand}">
-                                            <Button.CommandParameter><x:Double>1</x:Double></Button.CommandParameter>
-                                        </Button>
-                                        <Button Classes="ghost small" Content="150%" Command="{Binding SetWaveformGainCommand}">
-                                            <Button.CommandParameter><x:Double>1.5</x:Double></Button.CommandParameter>
-                                        </Button>
-                                        <Button Classes="ghost small" Content="200%" Command="{Binding SetWaveformGainCommand}">
-                                            <Button.CommandParameter><x:Double>2</x:Double></Button.CommandParameter>
-                                        </Button>
-                                    </StackPanel>
-                                    <TextBlock Classes="caption muted" TextWrapping="Wrap" Text="Gain changes only the display, not the audio or analysis."/>
-                                </StackPanel>
-                            </Flyout>
-                        </Button.Flyout>
-                    </Button>
                     <ToggleButton x:Name="DockToggleButton" Classes="chip" Content="Dock" IsChecked="{Binding IsPreparationDockOpen}" ToolTip.Tip="Show or hide the pads, cue list and side panel"/>
                     <!-- The rarely used actions. Generate and Grid live in the side panel. -->
                     <Button x:Name="PreparationButton" Classes="icon small" AutomationProperties.Name="More cue actions"
@@ -545,12 +495,11 @@
                         </Button.Flyout>
                     </Button>
                     <Button x:Name="ToolbarOverflowButton" Classes="ghost small" IsVisible="False"
-                            ToolTip.Tip="Layers, dock and more"
+                            ToolTip.Tip="Dock and more"
                             AutomationProperties.Name="More cue tools">
                         <PathIcon Data="{StaticResource cf_more}" Width="14" Height="14"/>
                         <Button.Flyout>
                             <MenuFlyout Placement="BottomEdgeAlignedRight">
-                                <MenuItem Header="Layers…" Click="OnOverflowLayersClick"/>
                                 <MenuItem Header="More…" Click="OnOverflowPreparationClick"/>
                                 <Separator/>
                                 <MenuItem Header="Show the dock" ToggleType="CheckBox" IsChecked="{Binding IsPreparationDockOpen, Mode=TwoWay}"/>
@@ -764,39 +713,86 @@
                     <!-- Vocals & lyrics: what's known, and what you can do with it. -->
                     <Border Grid.Row="3" Padding="8,0" Background="{StaticResource BrushBg1}"
                             BorderBrush="{StaticResource BrushBorder0}" BorderThickness="0,1,0,0">
-                        <WrapPanel Orientation="Horizontal">
-                            <ToggleButton Classes="chip" IsChecked="{Binding ShowVocals}" Margin="0,0,8,0"
-                                          ToolTip.Tip="Show where the singing is, under the waveform">
-                                <StackPanel Orientation="Horizontal" Spacing="4">
-                                    <PathIcon Data="{StaticResource icon_mic}" Width="12" Height="12"/>
-                                    <TextBlock Text="Vocals"/>
+                        <Grid ColumnDefinitions="*,Auto">
+                            <WrapPanel Orientation="Horizontal">
+                                <ToggleButton Classes="chip" IsChecked="{Binding ShowVocals}" Margin="0,0,8,0"
+                                              ToolTip.Tip="Show where the singing is, under the waveform">
+                                    <StackPanel Orientation="Horizontal" Spacing="4">
+                                        <PathIcon Data="{StaticResource icon_mic}" Width="12" Height="12"/>
+                                        <TextBlock Text="Vocals"/>
+                                    </StackPanel>
+                                </ToggleButton>
+                                <TextBlock Classes="caption" VerticalAlignment="Center" Margin="0,0,8,0" Text="{Binding VocalStatus}"/>
+                                <StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding HasVocals}">
+                                    <Button Classes="icon small" Command="{Binding PreviousVocalCommand}" ToolTip.Tip="Previous vocal part (Shift+V)">
+                                        <PathIcon Data="{StaticResource icon_chevron_left}" Width="12" Height="12"/>
+                                    </Button>
+                                    <Button Classes="icon small" Command="{Binding NextVocalCommand}" ToolTip.Tip="Next vocal part (V)">
+                                        <PathIcon Data="{StaticResource icon_chevron_right}" Width="12" Height="12"/>
+                                    </Button>
+                                    <Button Classes="ghost small" Content="Mark in/out" Command="{Binding MarkVocalsCommand}"
+                                            ToolTip.Tip="Memory cues [VOX IN] and [VOX OUT] around every vocal part. Your other cues stay; Ctrl+Z undoes."/>
                                 </StackPanel>
+                                <Button Classes="secondary small" Content="Measure" Command="{Binding MeasureVocalsCommand}"
+                                        IsVisible="{Binding CanMeasureVocals}" ToolTip.Tip="Finds where the vocals are; takes about a minute"/>
+                                <Button Classes="secondary small" Content="Get the stem model" Command="{Binding GetStemModelCommand}"
+                                        IsVisible="{Binding NeedsStemModel}" ToolTip.Tip="Finding vocals needs a stem separation model: download one in Settings → Components"/>
+                                <Border Classes="divider vertical" Height="20" Margin="12,0"/>
+                                <ToggleButton Classes="chip" IsChecked="{Binding ShowLyrics}" Content="Lyrics" Margin="0,0,8,0"
+                                              ToolTip.Tip="Show the lyrics under the waveform, in time. Right-click a line to put a cue on it."/>
+                                <TextBlock Classes="caption" VerticalAlignment="Center" Margin="0,0,8,0" Text="{Binding LyricsStatus}"
+                                           IsVisible="{Binding ShowLyrics}"/>
+                                <Button Classes="secondary small" Content="Turn on lyrics" Command="{Binding EnableLyricsCommand}"
+                                        IsVisible="{Binding IsLyricsOfferVisible}"/>
+                                <Button Classes="secondary small" Content="Try again" Command="{Binding RetryLyricsCommand}"
+                                        IsVisible="{Binding CanRetryLyrics}"/>
+                            </WrapPanel>
+                            <!-- How the waveform is shown: beside it, not between the cue tools. -->
+                            <StackPanel x:Name="ViewGroup" Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Top">
+                            <Button Classes="icon small" Command="{Binding ZoomOutCommand}" ToolTip.Tip="Zoom out (minus, or mouse wheel on the waveform)">
+                                <PathIcon Data="{StaticResource ws_zoom_out_regular}" Width="14" Height="14"/>
+                            </Button>
+                            <Button Classes="ghost small" Padding="4,0" Command="{Binding ZoomToFitCommand}" ToolTip.Tip="Waveform zoom. Click to show the whole track.">
+                                <TextBlock Classes="mono" Text="{Binding ZoomDisplay}" Width="40" TextAlignment="Center"/>
+                            </Button>
+                            <Button Classes="icon small" Command="{Binding ZoomInCommand}" ToolTip.Tip="Zoom in (plus, or mouse wheel on the waveform)">
+                                <PathIcon Data="{StaticResource ws_zoom_in_regular}" Width="14" Height="14"/>
+                            </Button>
+                            <ToggleButton Classes="chip" IsChecked="{Binding FollowPlayhead}" ToolTip.Tip="Follow the playhead while playing (F)">
+                                <PathIcon Data="{StaticResource cf_follow}" Width="12" Height="12"/>
                             </ToggleButton>
-                            <TextBlock Classes="caption" VerticalAlignment="Center" Margin="0,0,8,0" Text="{Binding VocalStatus}"/>
-                            <StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding HasVocals}">
-                                <Button Classes="icon small" Command="{Binding PreviousVocalCommand}" ToolTip.Tip="Previous vocal part (Shift+V)">
-                                    <PathIcon Data="{StaticResource icon_chevron_left}" Width="12" Height="12"/>
-                                </Button>
-                                <Button Classes="icon small" Command="{Binding NextVocalCommand}" ToolTip.Tip="Next vocal part (V)">
-                                    <PathIcon Data="{StaticResource icon_chevron_right}" Width="12" Height="12"/>
-                                </Button>
-                                <Button Classes="ghost small" Content="Mark in/out" Command="{Binding MarkVocalsCommand}"
-                                        ToolTip.Tip="Memory cues [VOX IN] and [VOX OUT] around every vocal part. Your other cues stay; Ctrl+Z undoes."/>
+                            <Button x:Name="LayersButton" Classes="ghost small" AutomationProperties.Name="Layers" ToolTip.Tip="Layers: choose waveform overlays and vertical gain">
+                                <TextBlock Text="Layers"/>
+                                <Button.Flyout>
+                                    <Flyout Placement="TopEdgeAlignedRight">
+                                        <StackPanel Width="220" Spacing="8">
+                                            <TextBlock Classes="section" Text="WAVEFORM LAYERS"/>
+                                            <CheckBox Content="Energy curve" IsChecked="{Binding ShowEnergyCurve}"/>
+                                            <CheckBox Content="Onset density" IsChecked="{Binding ShowOnsetDensity}"/>
+                                            <CheckBox Content="Phrase sections" IsChecked="{Binding ShowPhraseSections}"/>
+                                            <CheckBox Content="Beat grid" IsChecked="{Binding ShowBeatGrid}"/>
+                                            <CheckBox Content="Vocals lane" IsChecked="{Binding ShowVocals}"/>
+                                            <CheckBox Content="Lyrics lane" IsChecked="{Binding ShowLyrics}"/>
+                                            <Border Classes="divider" Margin="0,4"/>
+                                            <TextBlock Classes="section" Text="VERTICAL GAIN"/>
+                                            <StackPanel Orientation="Horizontal" Spacing="4">
+                                                <Button Classes="ghost small" Content="Fit" Command="{Binding SetWaveformGainCommand}">
+                                                    <Button.CommandParameter><x:Double>1</x:Double></Button.CommandParameter>
+                                                </Button>
+                                                <Button Classes="ghost small" Content="150%" Command="{Binding SetWaveformGainCommand}">
+                                                    <Button.CommandParameter><x:Double>1.5</x:Double></Button.CommandParameter>
+                                                </Button>
+                                                <Button Classes="ghost small" Content="200%" Command="{Binding SetWaveformGainCommand}">
+                                                    <Button.CommandParameter><x:Double>2</x:Double></Button.CommandParameter>
+                                                </Button>
+                                            </StackPanel>
+                                            <TextBlock Classes="caption muted" TextWrapping="Wrap" Text="Gain changes only the display, not the audio or analysis."/>
+                                        </StackPanel>
+                                    </Flyout>
+                                </Button.Flyout>
+                            </Button>
                             </StackPanel>
-                            <Button Classes="secondary small" Content="Measure" Command="{Binding MeasureVocalsCommand}"
-                                    IsVisible="{Binding CanMeasureVocals}" ToolTip.Tip="Finds where the vocals are; takes about a minute"/>
-                            <Button Classes="secondary small" Content="Get the stem model" Command="{Binding GetStemModelCommand}"
-                                    IsVisible="{Binding NeedsStemModel}" ToolTip.Tip="Finding vocals needs a stem separation model: download one in Settings → Components"/>
-                            <Border Classes="divider vertical" Height="20" Margin="12,0"/>
-                            <ToggleButton Classes="chip" IsChecked="{Binding ShowLyrics}" Content="Lyrics" Margin="0,0,8,0"
-                                          ToolTip.Tip="Show the lyrics under the waveform, in time. Right-click a line to put a cue on it."/>
-                            <TextBlock Classes="caption" VerticalAlignment="Center" Margin="0,0,8,0" Text="{Binding LyricsStatus}"
-                                       IsVisible="{Binding ShowLyrics}"/>
-                            <Button Classes="secondary small" Content="Turn on lyrics" Command="{Binding EnableLyricsCommand}"
-                                    IsVisible="{Binding IsLyricsOfferVisible}"/>
-                            <Button Classes="secondary small" Content="Try again" Command="{Binding RetryLyricsCommand}"
-                                    IsVisible="{Binding CanRetryLyrics}"/>
-                        </WrapPanel>
+                        </Grid>
                     </Border>
                 </Grid>
             </Border>

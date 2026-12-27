@@ -870,14 +870,6 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
 
     // ── Responsive breakpoints — Epic 12 (#111/#112) ──────────────────────
 
-    private bool _isTabletMode;
-    /// <summary>True when window width is between 600px and 1023px inclusive.</summary>
-    public bool IsTabletMode
-    {
-        get => _isTabletMode;
-        set => SetProperty(ref _isTabletMode, value);
-    }
-
     private bool _isMobileMode;
     /// <summary>True when window width is below 600px.</summary>
     public bool IsMobileMode

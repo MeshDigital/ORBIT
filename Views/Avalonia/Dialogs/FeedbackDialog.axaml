@@ -34,12 +34,12 @@
                 </Border>
                 <StackPanel Grid.Column="1" Margin="12,0,0,0" Spacing="4" VerticalAlignment="Center">
                     <CheckBox IsChecked="{Binding IncludeScreenshot}" Content="Include screenshot"/>
-                    <TextBlock Classes="caption" TextWrapping="Wrap"
+                    <TextBlock Classes="help"
                                Text="Uncheck it if the window shows something private."/>
                 </StackPanel>
             </Grid>
 
-            <TextBlock Classes="caption" TextWrapping="Wrap"
+            <TextBlock Classes="help"
                        Text="Passwords, sign-in tokens and your Windows user name are removed from the log."/>
         </StackPanel>
 

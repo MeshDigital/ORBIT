@@ -69,7 +69,6 @@
         <!-- ═══ Header ═══════════════════════════════════════════════════════════════════ -->
         <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="24,16,24,12">
             <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
-                <TextBlock Classes="h1" Text="Analysis"/>
                 <StackPanel Orientation="Horizontal" Spacing="8">
                     <Ellipse Classes="status-dot" Classes.accent="{Binding IsProcessing}" VerticalAlignment="Center"/>
                     <TextBlock Classes="subtitle" Text="{Binding ProcessingState}"/>

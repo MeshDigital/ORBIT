@@ -117,11 +117,8 @@
         <!-- ── Selected set ────────────────────────────────────────────── -->
         <DockPanel Grid.Column="1" Margin="{StaticResource PaddingPage}">
 
-            <!-- Page title while no set is open; an open set's name takes its place (#871). -->
-            <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,16" IsVisible="{Binding !HasSelection}">
-                <TextBlock Classes="h1" Text="Sets" />
-                <TextBlock Classes="subtitle" Text="Gig plans: tracks in slots with roles and energy targets." />
-            </StackPanel>
+            <TextBlock DockPanel.Dock="Top" Classes="subtitle" Margin="0,0,0,16" IsVisible="{Binding !HasSelection}"
+                       Text="Gig plans: tracks in slots with roles and energy targets." />
 
             <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,16"
                   IsVisible="{Binding HasSelection}">

@@ -50,27 +50,10 @@ namespace SLSKDONET.ViewModels
         }
 
         /// <summary>
-        /// Expands/collapses the inline Mix editor in the Now Playing screen. Loads the actual
-        /// current→next pair into the shared MixTransitionVm on every expand (not just the first
-        /// time) so re-opening after the track has advanced always reflects the real upcoming
-        /// hop rather than whatever pair happened to be loaded last.
-        /// </summary>
-        private void ToggleMixPanel()
-        {
-            IsMixPanelExpanded = !IsMixPanelExpanded;
-            if (IsMixPanelExpanded) LoadCurrentPairIntoMixPanel();
-        }
-
-        /// <summary>
         /// Surfaces the transition settings for the current→next pair immediately after starting
         /// playback of a Mix-mode playlist (see the PlayAlbumRequestEvent handler below), instead
         /// of leaving the user to discover the MIX module — and that it does anything — on their
-        /// own. Does both of this app's two separate "show the Mix editor" routes: expands the
-        /// inline module for whenever the player is docked in the vertical sidebar, AND opens the
-        /// CONTEXT sidepanel's own "Mix" tab (the same route a badge click uses) since starting
-        /// playback also switches the player to the bottom bar by default — the inline module
-        /// lives inside the vertical PlayerControl view, which isn't the visible surface in that
-        /// dock mode, so relying on it alone would silently show nothing.
+        /// own. Opens the side panel's "Mix" tab (the same route a badge click uses).
         ///
         /// Public so LibraryViewModel can also call it when the "+ Mix" toggle is switched on
         /// mid-playback (not just at the moment Play is first pressed) — turning Mix on should
@@ -79,7 +62,6 @@ namespace SLSKDONET.ViewModels
         /// </summary>
         public void ShowMixPanelForCurrentPair()
         {
-            IsMixPanelExpanded = true;
             LoadCurrentPairIntoMixPanel();
 
             var nextIndex = PeekNextIndex();
@@ -591,7 +573,7 @@ namespace SLSKDONET.ViewModels
             // preload — a plan that lands after SchedulePreloadNext would pick the wrong deck.
             RememberFlowHistory(track);
             PlanFlowPath();
-            if (MixTransitionVm != null && !MixTransitionVm.IsDirty && (IsMixPanelExpanded || IsMixSessionActive))
+            if (MixTransitionVm != null && !MixTransitionVm.IsDirty && IsMixSessionActive)
             {
                 LoadCurrentPairIntoMixPanel();
             }

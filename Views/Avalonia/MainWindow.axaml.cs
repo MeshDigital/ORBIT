@@ -367,7 +367,6 @@ namespace SLSKDONET.Views.Avalonia
 
                 // Responsive breakpoints for Epic 12 #111 / #112
                 vm.IsMobileMode  = width < 600;
-                vm.IsTabletMode  = width >= 600 && width < 1024;
 
                 var responsiveDisplayMode = MainViewModel.ResolveSidebarDisplayMode(width);
                 if (this.FindControl<SplitView>("ShellSplitView") is { } shellSplitView && shellSplitView.DisplayMode != responsiveDisplayMode)

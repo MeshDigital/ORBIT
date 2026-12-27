@@ -584,6 +584,12 @@
     <Setter Property="FontSize" Value="{DynamicResource TextSizeCaption}"/>
     <Setter Property="Foreground" Value="{DynamicResource BrushText2}"/>
   </Style>
+  <!-- help: a sentence that explains something (settings rows, empty pages, dialogs). caption is for facts and labels. -->
+  <Style Selector="TextBlock.help, StackPanel.empty-state > TextBlock.caption">
+    <Setter Property="FontSize" Value="{DynamicResource TextSizeBodySm}"/>
+    <Setter Property="Foreground" Value="{DynamicResource BrushText2}"/>
+    <Setter Property="TextWrapping" Value="Wrap"/>
+  </Style>
   <!-- section: the ONLY all-caps style. Write the text in caps: Text="DOWNLOADS". -->
   <Style Selector="TextBlock.section">
     <Setter Property="FontSize" Value="{DynamicResource TextSizeCaption}"/>

@@ -72,7 +72,7 @@
                                                 <TextBlock Classes="body-sm" FontWeight="SemiBold" Text="{Binding EdgeLabel}"
                                                            TextTrimming="CharacterEllipsis"/>
                                                 <TextBlock Classes="caption accent" Text="{Binding StyleChangeLabel}"/>
-                                                <TextBlock Classes="caption" Text="{Binding Reason}" TextWrapping="Wrap"/>
+                                                <TextBlock Classes="help" Text="{Binding Reason}"/>
                                             </StackPanel>
                                         </Border>
                                     </DataTemplate>

@@ -56,13 +56,13 @@ public class AppConfig
     // Settings → Advanced → Network Activity. Local-only, default on since it's the tool used to
     // diagnose ban-causing traffic patterns; overhead is connection/request-level only.
     public bool EnableNetworkActivityMonitor { get; set; } = true;
-    /// <summary>Windows Mica behind the top bar and navigation (Settings → Advanced → Appearance).</summary>
+    /// <summary>Windows Mica behind the top bar and navigation (Settings → Appearance).</summary>
     public bool GlassEnabled { get; set; } = true;
-    /// <summary>Light, dark or as Windows (Settings → Advanced → Appearance).</summary>
+    /// <summary>Light, dark or as Windows (Settings → Appearance).</summary>
     public AppThemeChoice Theme { get; set; } = AppThemeChoice.Dark;
-    /// <summary>No animations (Settings → Advanced → Appearance). Off still follows Windows' own switch.</summary>
+    /// <summary>No animations (Settings → Appearance). Off still follows Windows' own switch.</summary>
     public bool ReduceMotion { get; set; }
-    /// <summary>The player deck; off brings back the top transport and bottom bar (Settings → Advanced → Appearance).</summary>
+    /// <summary>The player deck; off brings back the top transport and bottom bar (Settings → Appearance).</summary>
     public bool PlayerDeckEnabled { get; set; } = true;
     /// <summary>The deck draws a mix as two lanes instead of overlapping waveforms.</summary>
     public bool PlayerDeckLanes { get; set; }

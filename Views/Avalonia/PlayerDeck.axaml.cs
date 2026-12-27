@@ -1,5 +1,8 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
+using SLSKDONET.Services;
+using SLSKDONET.ViewModels;
 
 namespace SLSKDONET.Views.Avalonia;
 
@@ -11,6 +14,21 @@ public partial class PlayerDeck : UserControl
     public PlayerDeck()
     {
         InitializeComponent();
+        // Drop a library track on the player to queue it.
+        DragDrop.SetAllowDrop(this, true);
+        AddHandler(DragDrop.DragOverEvent, (_, e) =>
+        {
+            e.DragEffects = e.Data.Contains(DragContext.LibraryRowFormat) ? DragDropEffects.Copy : DragDropEffects.None;
+            e.Handled = true;
+        });
+        AddHandler(DragDrop.DropEvent, OnDrop);
+    }
+
+    private void OnDrop(object? sender, DragEventArgs e)
+    {
+        if (e.Data.Get(DragContext.LibraryRowFormat) is not PlaylistTrackViewModel track || DataContext is not PlayerViewModel player) return;
+        e.Handled = true;
+        player.AddToQueue(track);
     }
 
     private void OnQueueSidePanelClick(object? sender, global::Avalonia.Interactivity.RoutedEventArgs e) => QueueButton.Flyout?.Hide();

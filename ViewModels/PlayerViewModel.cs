@@ -448,16 +448,6 @@ namespace SLSKDONET.ViewModels
         public bool CanMixNow =>
             IsMixSessionActive && IsPlaying && !IsCrossfading && _preloadedQueueIndex.HasValue;
 
-        private bool _isMixPanelExpanded;
-        /// <summary>Whether the inline Mix editor (dual waveform, preset picker, trigger
-        /// controls — the same content the CONTEXT sidepanel's "Mix" tab hosts) is expanded
-        /// within the Now Playing screen itself. See <see cref="ToggleMixPanelCommand"/>.</summary>
-        public bool IsMixPanelExpanded
-        {
-            get => _isMixPanelExpanded;
-            set => SetProperty(ref _isMixPanelExpanded, value);
-        }
-
         private int _currentQueueIndex = -1;
         public int CurrentQueueIndex
         {
@@ -1244,12 +1234,6 @@ namespace SLSKDONET.ViewModels
         /// navigating back to the Library page and re-finding the pair.</summary>
         public ICommand OpenMixTransitionCommand { get; }
 
-        /// <summary>Expands/collapses the inline Mix editor in the Now Playing screen itself
-        /// (see <see cref="IsMixPanelExpanded"/>) instead of requiring a trip to the separate
-        /// CONTEXT-sidepanel "Mix" tab. Loads the current→next pair into the shared
-        /// <see cref="MixTransitionVm"/> on expand.</summary>
-        public ICommand ToggleMixPanelCommand { get; }
-
         // Entertainment Engine Commands
         public ICommand ToggleAmbientModeCommand { get; }
         public ICommand ToggleFlowModeCommand { get; }
@@ -1723,7 +1707,6 @@ namespace SLSKDONET.ViewModels
             AddCurrentTrackToProjectCommand = new RelayCommand(AddCurrentTrackToProject);
             PlayQueueItemCommand = new RelayCommand<PlaylistTrackViewModel>(PlayQueueItem);
             OpenMixTransitionCommand = new RelayCommand<PlaylistTrackViewModel>(OpenMixTransition);
-            ToggleMixPanelCommand = new RelayCommand(ToggleMixPanel);
 
             // Entertainment Engine Commands
             ToggleAmbientModeCommand = new RelayCommand(() =>

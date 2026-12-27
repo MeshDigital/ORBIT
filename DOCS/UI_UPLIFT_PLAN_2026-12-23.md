@@ -196,7 +196,7 @@ on Windows 11: Mica visible, Glass switched off and on live, Zen mode in and out
 nothing measurable while the Library scrolls (7.6 against 7.7 ms per frame, headless software rendering, 72 tracks).
 For such checks, `SNAP_ONLY=demoprofile` makes a filled profile that `ORBIT.exe --profile` can open.
 
-**U3b as built:** `Views/Avalonia/PlayerDeck.axaml`, on by default (Settings, Advanced, Appearance: "Player deck"
+**U3b as built:** `Views/Avalonia/PlayerDeck.axaml`, on by default (Settings, Appearance: "Player deck"
 and "Mix view on the deck"). Off brings back the old bars. While it shows, the top transport and the old bottom bar are gone. On Now Playing,
 or with no track, the top transport is back. The deck has its own window row, so it never covers a page.
 
@@ -327,7 +327,7 @@ Measured at 1440 x 900.
 - **One file:** all animations moved to `Themes/Motion.axaml`; a guard test keeps them there.
 - **Pages** fade in while rising 8 px in 200 ms. The old page goes at once, so two pages are never drawn together.
 - **Buttons** dip when pressed and spring back; hover colours now really fade (the old transition sat on the wrong element).
-- **Reduce motion** (Settings, Advanced, Appearance) turns it all off at once in every window. Also off when Windows'
+- **Reduce motion** (Settings, Appearance) turns it all off at once in every window. Also off when Windows'
   animation effects are off. Waveforms and visualizers keep moving with the music.
 - **Idle:** "busy" pulses kept running inside hidden panels. They now stop. Idle CPU on the demo profile, same steps and
   timing: 52-59% of one core before, 7-13% after (debug build).
@@ -335,7 +335,7 @@ Measured at 1440 x 900.
 
 ### U7 as built: light theme (#811)
 
-- **Setting:** Settings, Advanced, Appearance, Theme: System, Dark (default) or Light. Changes at once, no restart, and
+- **Setting:** Settings, Appearance, Theme: System, Dark (default) or Light. Changes at once, no restart, and
   the open tab stays open.
 - **One set of names:** `DesignTokens.axaml` has a Dark and a Light colour set with the same names. The shared brushes are
   in the new `Themes/Brushes.axaml` and follow the theme, so the views did not have to change.
@@ -360,3 +360,15 @@ Measured at 1440 x 900.
   (`MainViewModel.ShowLyricsStrip`). Opened from the bar's microphone button, its menu in a narrow window, or Ctrl+K.
 - **Small windows:** below 860 px of player width the side buttons move under the play buttons. Tests hold that no
   button is cut off or overlaps at 900, 1100 and 1440 px.
+
+### Matching pages as built (round 3, 2026-12-27)
+
+- **Titles:** a page under tabs no longer repeats its tab as a title (Analysis, Statistics, Sets, Edit Lab).
+- **Dialogs:** one margin, a quiet Cancel, one main button, height follows the content. Explaining sentences are 12 px (`help`).
+- **Settings:** new Appearance tab (theme, glass, motion, deck, waveform). The search box searches every category and hides
+  those without a match. All categories have the same width (`FormColumn`).
+- **Auto-Mix:** both waveforms fit at 1440x900. At 1000 px wide the incoming one still needs a short scroll.
+- **Cue Forge:** zoom, follow and Layers sit at the waveform's bottom right instead of between the cue tools.
+- **Narrow windows:** the bottom sheet at 600 to 1023 px is gone. It showed the side panel a second time, and its close
+  button did not close it. The side panel's own tabs do the same.
+- **Player bar:** takes tracks dragged from the Library and queues them; the removed `PlayerControl` used to do that.
