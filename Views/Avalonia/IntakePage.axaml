@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:ctrl="clr-namespace:SLSKDONET.Views.Avalonia.Controls"
              xmlns:vmIntake="clr-namespace:SLSKDONET.ViewModels.Intake"
              mc:Ignorable="d" d:DesignWidth="1280" d:DesignHeight="800"
              x:Class="SLSKDONET.Views.Avalonia.IntakePage"
@@ -293,7 +294,8 @@
         <!-- Body -->
         <Panel>
             <!-- Start: no session yet -->
-            <StackPanel Classes="empty-state" IsVisible="{Binding IsStart}" VerticalAlignment="Center" MaxWidth="560">
+            <ScrollViewer IsVisible="{Binding IsStart}">
+            <StackPanel Classes="empty-state wide">
                 <PathIcon Data="{StaticResource icon_inbox}"/>
                 <TextBlock Classes="h3" Text="Take in a drive or folder"/>
                 <TextBlock Classes="caption" TextWrapping="Wrap" TextAlignment="Center"
@@ -303,7 +305,12 @@
                           ToolTip.Tip="Off: a quick check of tags, quality and duplicates only."/>
                 <Button Classes="primary" Content="Choose drive or folder…" Command="{Binding ChooseSourceCommand}"
                         HorizontalAlignment="Center" Margin="0,8,0,0"/>
+                <ctrl:StartOptionsList DataContext="{Binding Sources}" Header="CONNECTED DRIVES AND EARLIER FOLDERS"
+                                       Icon="{StaticResource icon_drive}" ActionText="Check" MinWidth="480"/>
+                <Button Classes="ghost small" Content="Look for drives again" Command="{Binding RefreshSourcesCommand}"
+                        ToolTip.Tip="Just plugged one in? This lists it."/>
             </StackPanel>
+            </ScrollViewer>
 
             <!-- Which folders to check (#691) -->
             <Panel IsVisible="{Binding IsChoosingFolders}">

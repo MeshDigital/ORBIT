@@ -631,11 +631,16 @@
                     </ScrollViewer>
                 </Border>
 
-                <StackPanel Classes="empty-state" IsVisible="{Binding HasNoSets}">
+                <ScrollViewer IsVisible="{Binding HasNoSets}">
+                <StackPanel Classes="empty-state wide">
+                    <PathIcon Data="{StaticResource icon_queue}"/>
                     <TextBlock Classes="h3" Text="Plan your first set" />
                     <TextBlock Classes="caption" Text="Create a set, then add tracks from the Library with right-click → Add to Set." />
                     <Button Classes="primary" Content="New set" Command="{Binding NewSetCommand}" />
+                    <ctrl:StartOptionsList DataContext="{Binding StartPlaylists}" Header="OR START FROM A PLAYLIST"
+                                           Icon="{StaticResource icon_queue}" ActionText="Make a set" MinWidth="480"/>
                 </StackPanel>
+                </ScrollViewer>
 
                 <StackPanel Classes="empty-state" IsVisible="{Binding ShowNoSelection}">
                     <TextBlock Classes="h3" Text="Pick a set" />

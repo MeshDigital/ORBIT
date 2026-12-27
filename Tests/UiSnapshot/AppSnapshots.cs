@@ -59,6 +59,13 @@ static partial class AppSnapshots
         Wait(Task.Run(() => provider.GetRequiredService<DatabaseService>().InitAsync()), pump);
         var playlist = Seed(profile);
 
+        // Made-up drives: the pictures must not show what is plugged into this computer.
+        provider.GetRequiredService<SLSKDONET.Services.IO.ConnectedDrives>().Source = () => new SLSKDONET.Services.IO.ConnectedDrive[]
+        {
+            new(@"Q:\", "Samsung T7 (Q:)", 1_240_000_000_000, 2_000_000_000_000),
+            new(@"R:\", "GIG STICK (R:)", 41_000_000_000, 128_000_000_000),
+        };
+        provider.GetRequiredService<RecentSearchStore>().Save(new[] { "Netsky Rio", "Calibre Even If", "Sub Focus Solar System" });
         var config = provider.GetRequiredService<AppConfig>();
         config.LabsEnabled = true;
         if (Enum.TryParse<AppThemeChoice>(Environment.GetEnvironmentVariable("SNAP_THEME"), out var theme)) config.Theme = theme;

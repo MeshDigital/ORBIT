@@ -675,6 +675,23 @@
     <Setter Property="MaxWidth" Value="360"/>
     <Setter Property="Margin" Value="24"/>
   </Style>
+  <!-- wide: an empty page that also offers things to begin with (StartOptionsList) -->
+  <Style Selector="StackPanel.empty-state.wide">
+    <Setter Property="MaxWidth" Value="560"/>
+  </Style>
+  <Style Selector="Button.start-option">
+    <Setter Property="Background" Value="{DynamicResource BrushBg2}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource BrushBorder0}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="CornerRadius" Value="{DynamicResource RadiusLg}"/>
+    <Setter Property="Padding" Value="12,8"/>
+    <Setter Property="HorizontalAlignment" Value="Stretch"/>
+    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+  </Style>
+  <Style Selector="Button.start-option:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.start-option:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource BrushBg3}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource BrushAccentBorder}"/>
+  </Style>
   <Style Selector="StackPanel.empty-state > PathIcon">
     <Setter Property="Width" Value="{DynamicResource IconSizeXl}"/>
     <Setter Property="Height" Value="{DynamicResource IconSizeXl}"/>

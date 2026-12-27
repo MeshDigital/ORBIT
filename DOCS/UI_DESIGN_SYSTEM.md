@@ -203,6 +203,8 @@ focus border. `TextBox.search` adds a leading magnifier. `.small` gives 28px.
   <Button Classes="primary" Content="Import"/>   <!-- optional, max one -->
 </StackPanel>
 ```
+A whole page that is empty should offer real things to begin with: `empty-state wide` plus `ctrl:StartOptionsList` bound to a
+`StartSection` (up to 6 rows: connected drives, playlists, missing tracks). It hides itself when there is nothing to offer.
 
 ### Tabs
 `TabControl.tabs-underline` gives compact underline tabs (12px Medium, accent underline). The

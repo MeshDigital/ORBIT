@@ -341,6 +341,7 @@ public partial class App
         services.AddSingleton<MainViewModel>();
         // Lazy<MainViewModel> breaks the circular dependency: MainViewModel → GlobalHotkeyService → KeyboardEventRouter → MainViewModel
         services.AddSingleton(sp => new Lazy<MainViewModel>(sp.GetRequiredService<MainViewModel>));
+        services.AddSingleton<RecentSearchStore>();
         services.AddSingleton<SearchViewModel>();
         // Transient (not singleton): a per-profile Users/Contacts page needs its own fresh browse
         // instance per opened profile. SearchViewModel is itself a singleton, so it still captures
@@ -638,6 +639,7 @@ public partial class App
         services.AddSingleton<Services.Intake.IntakeApplyService>();
         services.AddSingleton<Services.Intake.IIntakeCompareService, Services.Intake.IntakeCompareService>(); // #653 your copy vs incoming
         // Vault (#632): back the library up to a drive the user owns.
+        services.AddSingleton<Services.IO.ConnectedDrives>(); // drives Intake and Backup offer by name
         services.AddSingleton<Services.Vault.VaultLocalState>();
         services.AddSingleton<Services.Vault.VaultService>();
         services.AddSingleton<Services.Vault.DriveCopyService>(); // #727: copy chosen playlists to a drive

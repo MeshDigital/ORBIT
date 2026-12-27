@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:ctrl="clr-namespace:SLSKDONET.Views.Avalonia.Controls"
              xmlns:vmVault="clr-namespace:SLSKDONET.ViewModels.Vault"
              mc:Ignorable="d" d:DesignWidth="1100" d:DesignHeight="760"
              x:Class="SLSKDONET.Views.Avalonia.VaultPage"
@@ -15,8 +16,8 @@
          → Everything: status callouts → Vault card → Restore card (preview first, then act)
          → Selected playlists: drive card → playlists card. -->
 
-    <Panel>
     <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <Grid RowDefinitions="Auto,*">
         <StackPanel Margin="{StaticResource PaddingPage}" Spacing="16" MaxWidth="880" HorizontalAlignment="Left">
 
             <!-- Header: title left, one primary action right -->
@@ -262,15 +263,19 @@
             </StackPanel>
             </Panel>
         </StackPanel>
-    </ScrollViewer>
 
-    <!-- No Vault yet: centred on the page, like Intake's start -->
-    <StackPanel Classes="empty-state" IsVisible="{Binding ShowNoVault}" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="560">
-        <PathIcon Data="{StaticResource icon_history}"/>
+    <!-- No Vault yet: centred in the room below the header -->
+    <StackPanel Grid.Row="1" Classes="empty-state wide" IsVisible="{Binding ShowNoVault}">
+        <PathIcon Data="{StaticResource icon_drive}"/>
         <TextBlock Classes="h3" Text="Choose a backup drive"/>
         <TextBlock Classes="caption" TextWrapping="Wrap" TextAlignment="Center"
                    Text="ORBIT makes an &quot;ORBIT Vault&quot; folder on it: your music laid out by library folder, plus a snapshot of your library database with every cue, grid, tag and playlist. Plain files you can open without ORBIT. A backup never deletes anything in the Vault."/>
         <Button Classes="primary" Content="Choose drive or folder…" Command="{Binding ChooseVaultCommand}" HorizontalAlignment="Center"/>
+        <ctrl:StartOptionsList DataContext="{Binding Drives}" Header="CONNECTED DRIVES" Icon="{StaticResource icon_drive}"
+                               ActionText="Use this drive" MinWidth="480"/>
+        <Button Classes="ghost small" Content="Look for drives again" Command="{Binding RefreshDrivesCommand}"
+                ToolTip.Tip="Just plugged one in? This lists it."/>
     </StackPanel>
-    </Panel>
+    </Grid>
+    </ScrollViewer>
 </UserControl>

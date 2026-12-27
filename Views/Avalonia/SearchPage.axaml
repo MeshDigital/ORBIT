@@ -502,7 +502,8 @@
                 </controls:VirtualGrid>
 
                 <!-- Idle: never searched -->
-                <StackPanel Grid.Row="1" Classes="empty-state" IsVisible="{Binding ShowNeverSearchedEmptyState}">
+                <ScrollViewer Grid.Row="1" IsVisible="{Binding ShowNeverSearchedEmptyState}">
+                <StackPanel Classes="empty-state wide">
                     <PathIcon Data="{StaticResource icon_search}"/>
                     <TextBlock Classes="h3" Text="Search Soulseek"/>
                     <TextBlock Classes="caption" Text="Type an artist and title and press Enter. Add flac, mp3, wav or 320+ to the query to set filters, or drop a CSV file here and press Enter to import it."/>
@@ -515,13 +516,16 @@
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="x:String">
-                                <Button Classes="ghost small" Margin="2" Content="{Binding}"
+                                <Button Classes="secondary small" Margin="4" Content="{Binding}"
                                         Command="{ReflectionBinding $parent[UserControl].DataContext.RunRecentSearchCommand}"
                                         CommandParameter="{Binding}"/>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
+                    <controls:StartOptionsList DataContext="{Binding WantedTracks}" Header="MISSING FROM YOUR PLAYLISTS"
+                                               Icon="{StaticResource icon_music}" ActionText="Search" MinWidth="480"/>
                 </StackPanel>
+                </ScrollViewer>
 
                 <!-- Album-mode grouped results (#427) -->
                 <ScrollViewer Grid.Row="1" IsVisible="{Binding ShowAlbumResults}" VerticalScrollBarVisibility="Auto">
