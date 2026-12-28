@@ -126,8 +126,10 @@ so changing one is not enough.
 **Result:** 25 of 52, up from 19, all of them the right track. Off switch: `FreeSlotIgnoresQueueLimit = False` in
 `config.ini`.
 
-**Known gap, not changed here:** the matcher can give a wrong title by the same artist with the same length a score of 70
-(length 40 + artist 30), enough to be acceptable. It did not happen in the 52 tracks.
+**Known gap, closed 2026-12-28:** the matcher could give a wrong title by the same artist with the same length a score of
+70 (length 40 + artist 30), enough to be acceptable, and counted a title found only in the folder name (every track of an
+EP). The file name itself must now name the song (`TitleGate`); anything else stays at 60 at most and can only be picked
+by hand. Replayed on 4,376 results accepted in the search logs, 165 are now refused; nearly all were another song.
 
 ### S2. Honest counts and reasons (built)
 

@@ -176,7 +176,7 @@ public class TransitionOverlayTests
     }
 
     [Fact]
-    public async Task ClickingACueChip_OutsideEditMode_SetsTheMixPoint_AndPlaysFromTheCue()
+    public async Task ClickingACue_PlaysFromIt_AndLeavesTheMixPointAlone()
     {
         var preview = new Mock<ILibraryPreviewPlayer>();
         var cueRows = new List<CuePointEntity>
@@ -187,12 +187,35 @@ public class TransitionOverlayTests
         vm.MixCuesOnly = false;
 
         var drop = vm.IncomingCues.Single(c => c.Name == "[DROP 1]");
+        double mixIn = vm.TargetTriggerSeconds;
+        Assert.NotEqual(48, mixIn);
         vm.IncomingCueClickedCommand.Execute(drop.Timestamp).Subscribe();
 
-        Assert.Equal(48, vm.TargetTriggerSeconds, 6);
+        Assert.Equal(mixIn, vm.TargetTriggerSeconds, 6);
+        Assert.False(vm.CanUndoMixPoint);
         Assert.Same(drop, vm.IncomingEditor.Session.SelectedCue);
         preview.Verify(p => p.RequestPreview("C:/music/B.flac", It.IsAny<double?>(), 48), Times.Once);
+
+        // Moving the mix point is its own action.
+        vm.IncomingCueRail.Single(c => c.Name == "[DROP 1]").MixHereCommand.Execute().Subscribe();
+        Assert.Equal(48, vm.TargetTriggerSeconds, 6);
         Assert.True(vm.CanUndoMixPoint);
+    }
+
+    [Fact]
+    public async Task Preview_StartsFourBarsBeforeTheBassSwap_OrAtTheLeadInWithoutOne()
+    {
+        var vm = await LoadedEditorAsync();
+        double bar = 4 * 60.0 / vm.ProjectBpm;
+        vm.SelectedPreset = "Drop Sync";
+        vm.DurationBars = 48; // 32-bar run-up: the drop is a minute into the blend
+        double swap = Assert.Single(vm.Overlay!.Markers).Seconds;
+
+        Assert.Equal(8 + swap - 4 * bar, vm.PreviewStartSeconds(8), 6);
+        Assert.True(vm.PreviewStartSeconds(8) > 8 + 20 * bar);
+
+        vm.SelectedPreset = "Fade";
+        Assert.Equal(0, vm.PreviewStartSeconds(8));
     }
 
     [Fact]

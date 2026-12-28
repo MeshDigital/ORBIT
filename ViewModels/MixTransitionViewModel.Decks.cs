@@ -22,7 +22,6 @@ public sealed class DeckCueItem : ReactiveObject
         IsOutgoing = isOutgoing;
         ClickCommand = ReactiveCommand.Create(() => owner.ClickDeckCue(isOutgoing, cue));
         MixHereCommand = ReactiveCommand.Create(() => owner.SetMixPointOnCue(isOutgoing, cue));
-        PlayCommand = ReactiveCommand.Create(() => owner.PlayDeckCue(isOutgoing, cue));
         EditInCueForgeCommand = ReactiveCommand.CreateFromTask(() => owner.EditDeckCueInCueForgeAsync(isOutgoing, cue));
     }
 
@@ -43,9 +42,7 @@ public sealed class DeckCueItem : ReactiveObject
 
     public string MixHereLabel => IsOutgoing ? "Mix out here" : "Mix in here";
 
-    public string Tip => IsOutgoing
-        ? $"{Name} · {KindDisplay} · {TimeDisplay}\nClick: mix out here and play from it. Right-click for more."
-        : $"{Name} · {KindDisplay} · {TimeDisplay}\nClick: mix in here and play from it. Right-click for more.";
+    public string Tip => $"{Name} · {KindDisplay} · {TimeDisplay}\nClick to play from here. Right-click to {MixHereLabel.ToLowerInvariant()}.";
 
     private bool _isCurrentMixPoint;
     /// <summary>The deck's mix point sits on this cue.</summary>
@@ -55,10 +52,9 @@ public sealed class DeckCueItem : ReactiveObject
         set => this.RaiseAndSetIfChanged(ref _isCurrentMixPoint, value);
     }
 
-    /// <summary>Plain click: same as clicking the cue's flag (mix here and play from it; select it in edit mode).</summary>
+    /// <summary>Plain click: same as clicking the cue's flag (select it and play from it).</summary>
     public ReactiveCommand<Unit, Unit> ClickCommand { get; }
     public ReactiveCommand<Unit, Unit> MixHereCommand { get; }
-    public ReactiveCommand<Unit, Unit> PlayCommand { get; }
     public ReactiveCommand<Unit, Unit> EditInCueForgeCommand { get; }
 }
 
@@ -384,18 +380,7 @@ public partial class MixTransitionViewModel
     }
 
     internal void ClickDeckCue(bool isOutgoing, OrbitCue cue) =>
-        OnCueClicked(isOutgoing ? OutgoingEditor : IncomingEditor, cue, cue.Timestamp, isOutgoing);
-
-    /// <summary>Rail menu "Play from here": prelisten the cue without moving the mix point.</summary>
-    internal void PlayDeckCue(bool isOutgoing, OrbitCue cue)
-    {
-        var deck = isOutgoing ? OutgoingEditor : IncomingEditor;
-        if (IsPlaying) _previewPlayer.StopPreview();
-        (isOutgoing ? IncomingEditor : OutgoingEditor).Session.StopPrelisten();
-        deck.Session.PrelistenCue(cue);
-        IsPreviewSeekPlaying = deck.Session.PrelisteningCue != null;
-        PreviewSeekStatusText = IsPreviewSeekPlaying ? $"Playing {deck.TrackTitle} from {cue.Name} ({FormatTimestamp(cue.Timestamp)})" : string.Empty;
-    }
+        OnCueClicked(isOutgoing ? OutgoingEditor : IncomingEditor, cue);
 
     internal System.Threading.Tasks.Task EditDeckCueInCueForgeAsync(bool isOutgoing, OrbitCue cue) =>
         OpenTrackInCueForgeAsync(isOutgoing ? OutgoingTrack : IncomingTrack, focusSeconds: cue.Timestamp);

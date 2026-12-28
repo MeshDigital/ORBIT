@@ -1936,10 +1936,13 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
             if (_transport.CurrentTrackHash is { Length: > 0 } current)
                 _ = LoadTrackAsync(current, _transport.Title, _transport.Artist, autoMeasureVocals: false);
             else if (!string.IsNullOrEmpty(_config.CueForgeLastTrackHash))
+            {
                 _ = LoadTrackAsync(_config.CueForgeLastTrackHash,
                                    _config.CueForgeLastTrackTitle,
                                    _config.CueForgeLastTrackArtist,
                                    autoMeasureVocals: false);
+                _followsPlayer = true; // reopened from last time, not chosen now
+            }
         }
     }
 
@@ -2048,7 +2051,8 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
     // ── Player track changes ───────────────────────────────────────────────
 
     /// <summary>The player's queue moved to another track (natural advance or the user playing
-    /// something). Cue Forge follows it, auto-saving the previous draft first so work is never lost.</summary>
+    /// something). Cue Forge follows it, auto-saving the previous draft first so work is never lost,
+    /// unless you opened a track here yourself.</summary>
     private void ApplyIncomingMixState(CueForgeIncomingMixInfo info)
     {
         _incomingMixPresetName = info.PresetName;
@@ -2066,9 +2070,15 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
         this.RaisePropertyChanged(nameof(IsPlaying));
         if (track == null) return; // player stopped: keep the current draft open
         if (string.Equals(track.Hash, TrackHash, StringComparison.OrdinalIgnoreCase)) return;
+        if (TrackHash is not null && !_followsPlayer)
+        {
+            RefreshPlayingOtherTrack(_transport.PositionFraction, _transport.LengthSeconds);
+            return;
+        }
         // Playing a track is not consent to download/run a neural stem model. Vocal measurement
         // starts only from the explicit Measure vocals action.
         await LoadTrackAsync(track.Hash, track.Title, track.Artist, autoMeasureVocals: false);
+        if (string.Equals(TrackHash, track.Hash, StringComparison.OrdinalIgnoreCase)) _followsPlayer = true;
     }
 
     // ── Public API ─────────────────────────────────────────────────────────
@@ -2109,6 +2119,7 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
         }
 
         int version = ++_loadVersion;
+        _followsPlayer = string.Equals(trackHash, _transport.CurrentTrackHash, StringComparison.OrdinalIgnoreCase);
         IsAuditioningLoop = false;
         Session.Unload();
         TrackHash = trackHash;
@@ -2666,37 +2677,33 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
         return true;
     }
 
-    /// <summary>Set while a track was opened for a specific purpose (Mix panel "Edit cues", Library
-    /// "Open in Cue Forge"). Those links exist to work on an incoming/other track while something
-    /// else plays, so the explicitly requested track wins for that one visit only.</summary>
-    private DateTime _keepExplicitTrackUntilUtc;
+    /// <summary>Whether the open track is simply the one the player is on. Then Cue Forge moves along
+    /// with the player. A track you opened yourself stays open, with its zoom, until you open another
+    /// one; "Playing: … Open" goes to the player's track.</summary>
+    private bool _followsPlayer = true;
 
-    /// <summary>Marks the track currently loaded as deliberately chosen, so the next page open keeps
-    /// it instead of following the player.</summary>
-    public void KeepLoadedTrackForThisVisit()
+    /// <summary>Marks the track currently loaded as deliberately chosen, so it stays open instead
+    /// of following the player, also when it happens to be the playing track.</summary>
+    public void KeepLoadedTrack()
     {
-        _keepExplicitTrackUntilUtc = DateTime.UtcNow.AddSeconds(15);
+        _followsPlayer = false;
         // "Open this track" is about its cues, also when the page was left on the Mix view.
         if (Transitions is { IsMixView: true } mix) mix.IsCuesView = true;
     }
 
     /// <summary>
-    /// The page was opened. Cue Forge shows what you can hear: when the shared player is on a
-    /// different track than the one left open, follow it. This is what the constructor used to do
-    /// once — but the view model is a singleton created at startup, so by the time you actually open
-    /// the page it had no playing track to follow and kept whatever track was last edited.
+    /// The page was opened. Coming back from another page must show the work you left: the same track,
+    /// zoom and place. Only when no track was chosen here does the page show what is playing now.
     /// </summary>
     public async Task OnViewActivatedAsync()
     {
-        bool pinned = DateTime.UtcNow < _keepExplicitTrackUntilUtc;
-        _keepExplicitTrackUntilUtc = default;
         // A return point is only valid for the visit it was set for; a plain visit gets the
         // generic "Back to <previous page>" (see CueForgeVisitStartedEvent).
         if (DateTime.UtcNow >= _returnPointArmedUntilUtc) ReturnPoint = _previousPageReturn;
         _returnPointArmedUntilUtc = default;
         _previousPageReturn = null;
 
-        if (!pinned &&
+        if ((TrackHash is null || (_followsPlayer && _transport.IsPlaying)) &&
             _transport.CurrentTrackHash is { Length: > 0 } playing &&
             !string.Equals(playing, TrackHash, StringComparison.OrdinalIgnoreCase))
         {
@@ -2708,7 +2715,7 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
         }
         else
         {
-            // Already on the open track (or the visit is pinned to it): re-read the player straight
+            // The open track stays: re-read the player straight
             // away so the playhead and the play/pause icon are right the moment the page comes back
             // — even if the track was paused, seeked or advanced while another page was open.
             if (IsAttachedToPlayer)
@@ -2731,7 +2738,6 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
     /// </summary>
     public void OnViewDeactivated()
     {
-        _keepExplicitTrackUntilUtc = default;
         _returnPointArmedUntilUtc = default;
         ReturnPoint = null;
         IsAuditioningLoop = false;
