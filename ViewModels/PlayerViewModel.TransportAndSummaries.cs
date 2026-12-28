@@ -234,6 +234,13 @@ namespace SLSKDONET.ViewModels
 
         private void TogglePlayPause()
         {
+            if (IsAuditioning)
+            {
+                // Cue Forge has the engine: play takes it back and goes on where the player was paused.
+                bool resumes = _auditionReturn != null;
+                Resume(_auditionReturn is { } r ? r with { WasPlaying = true } : null, play: true);
+                if (resumes) return;
+            }
             if (IsPlaying)
             {
                 _playerService.Pause();
@@ -283,6 +290,7 @@ namespace SLSKDONET.ViewModels
 
         private void Stop()
         {
+            EndAudition();
             _playerService.Stop();
             ClearActiveCrossfadeUiState();
             IsPlaying = false;
@@ -303,7 +311,8 @@ namespace SLSKDONET.ViewModels
         // Seek (User Drag)
         public void Seek(float position)
         {
-            _playerService.Position = position;
+            if (IsAuditioning) MoveInterruptedPosition(position);
+            else _playerService.Position = position;
         }
 
         /// <summary>Enables/disables the Cue Forge metronome click on the shared player (issue #222).</summary>
@@ -312,12 +321,13 @@ namespace SLSKDONET.ViewModels
 
         private void JumpToPhrase(CueRole role, double fallbackRatio)
         {
-            if (_playerService.Length <= 0)
+            long lengthMs = IsAuditioning ? LengthMs : _playerService.Length;
+            if (lengthMs <= 0)
                 return;
 
-            double durationSeconds = _playerService.Length / 1000.0;
+            double durationSeconds = lengthMs / 1000.0;
             double targetSeconds = ResolvePhraseJumpTarget(_currentTrack?.Cues, role, durationSeconds, fallbackRatio);
-            float targetPosition = (float)Math.Clamp(targetSeconds * 1000.0 / _playerService.Length, 0.0, 1.0);
+            float targetPosition = (float)Math.Clamp(targetSeconds * 1000.0 / lengthMs, 0.0, 1.0);
             Seek(targetPosition);
         }
 
@@ -455,12 +465,12 @@ namespace SLSKDONET.ViewModels
         // Seek relative by seconds
         private void SeekRelative(double seconds)
         {
-            if (_playerService.Length > 0)
+            long lengthMs = IsAuditioning ? LengthMs : _playerService.Length;
+            if (lengthMs > 0)
             {
-                double currentSeconds = _playerService.Position * _playerService.Length / 1000.0;
-                double newSeconds = Math.Max(0, Math.Min(_playerService.Length / 1000.0, currentSeconds + seconds));
-                double newPosition = newSeconds * 1000.0 / _playerService.Length;
-                _playerService.Position = (float)newPosition;
+                double currentSeconds = (IsAuditioning ? Position : _playerService.Position) * lengthMs / 1000.0;
+                double newSeconds = Math.Max(0, Math.Min(lengthMs / 1000.0, currentSeconds + seconds));
+                Seek((float)(newSeconds * 1000.0 / lengthMs));
             }
         }
         
@@ -549,6 +559,7 @@ namespace SLSKDONET.ViewModels
 
             try
             {
+                EndAudition();
                 _currentFilePath = filePath;
                 TrackTitle = title;
                 TrackArtist = artist;

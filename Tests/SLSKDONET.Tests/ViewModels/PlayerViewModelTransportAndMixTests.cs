@@ -358,6 +358,57 @@ public sealed class PlayerViewModelTransportAndMixTests : IDisposable
     }
 
     [Fact]
+    public void CueForgeTakesOver_ThePlayerStaysPausedOnItsOwnTrack_AndCueForgeGetsThePosition()
+    {
+        var sut = CreatePlaying(out var engine, CreateTrack("to0"), CreateTrack("to1"));
+        sut.TrackTitle = "Playlist track";
+        sut.Position = 0.4f;
+        var transport = new PlayerViewModelCueForgeTransport(sut, null);
+        (double Fraction, double Length) seen = default;
+        using var _ = transport.PositionChanged.Subscribe(p => seen = p);
+
+        transport.MarkInterrupted();
+        transport.SuspendMixForCueEditing();
+        transport.LoadPaused("C:/music/edited.flac", "Edited", "Someone");
+        transport.SeekFraction(0.7);
+        transport.Play();
+
+        Assert.True(engine.Object.IsPlaying);
+        Assert.True(transport.IsPlaying);
+        Assert.Equal(0.7, transport.PositionFraction, 4);
+        Assert.Equal(0.7, seen.Fraction, 4);
+        Assert.Equal(200, seen.Length, 4);
+        Assert.False(sut.IsPlaying);
+        Assert.Equal(0.4f, sut.Position);
+        Assert.Equal("Playlist track", sut.TrackTitle);
+
+        engine.Invocations.Clear();
+        sut.Seek(0.2f); // the player's own waveform: where it goes on, not Cue Forge's sound
+        engine.VerifySet(p => p.Position = It.IsAny<float>(), Times.Never());
+        Assert.Equal(0.2f, sut.Position);
+        Assert.Equal(0.2, ((PlaybackResumePoint)GetField(sut, "_resumePoint")!).Fraction, 4);
+    }
+
+    [Fact]
+    public void PlayOnThePlayer_TakesItBackFromCueForge()
+    {
+        var sut = CreatePlaying(out var engine, CreateTrack("tb0"));
+        var transport = new PlayerViewModelCueForgeTransport(sut, null);
+        transport.MarkInterrupted();
+        transport.LoadPaused("C:/music/edited.flac", "Edited", "Someone");
+        SetField(sut, "_resumePoint", new PlaybackResumePoint("C:/music/other.mp3", "Other", "Someone", 0.5, WasPlaying: false, null));
+        SetField(sut, "_auditionReturn", GetField(sut, "_resumePoint")!);
+
+        Invoke(sut, "TogglePlayPause");
+
+        Assert.False(sut.IsAuditioning);
+        Assert.True(sut.IsPlaying);
+        Assert.False(transport.IsInterrupted);
+        engine.Verify(p => p.LoadWithoutPlaying("C:/music/other.mp3", It.IsAny<double?>(), It.IsAny<double?>()), Times.Once());
+        engine.VerifySet(p => p.Position = 0.5f, Times.Once());
+    }
+
+    [Fact]
     public void InterruptedDuringAMix_ResumesBeforeThatMix()
     {
         var sut = CreatePlaying(out var engine, CreateTrack("im0"), CreateTrack("im1"));

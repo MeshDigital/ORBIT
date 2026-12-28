@@ -276,6 +276,58 @@ public class TransitionOverlayTests
         Assert.Equal(string.Empty, vm.AttentionMessage);
     }
 
+    private static CuePointEntity Cue(string track, double at, CuePointType type) =>
+        new() { TrackUniqueHash = "hash-" + track, TimestampInSeconds = at, Type = type, Label = type.ToString(), SlotIndex = -1 };
+
+    [Theory]
+    [InlineData(0, 0, "Outgoing \"A\" has no second drop.", "Incoming \"B\" has no first drop.")]
+    [InlineData(1, 1, "Outgoing \"A\" has no second drop.", null)]
+    [InlineData(2, 0, null, "Incoming \"B\" has no first drop.")]
+    [InlineData(2, 1, null, null)]
+    public async Task MissingDrops_AreNamedPerTrack(int outgoing, int incoming, string? expectOut, string? expectIn)
+    {
+        var rows = new List<CuePointEntity> { Cue("A", 1, CuePointType.MixIn), Cue("B", 1, CuePointType.MixIn) };
+        for (int i = 0; i < outgoing; i++) rows.Add(Cue("A", 60 + i * 100, CuePointType.Drop));
+        for (int i = 0; i < incoming; i++) rows.Add(Cue("B", 60 + i * 100, CuePointType.Drop));
+        var vm = await LoadedEditorAsync(cueRows: rows);
+
+        Assert.Equal(expectOut != null, vm.CanSetOutgoingDrop);
+        Assert.Equal(expectIn != null, vm.CanSetIncomingDrop);
+        if (expectOut != null) Assert.Contains(expectOut, vm.MissingDropsMessage); else Assert.DoesNotContain("Outgoing", vm.MissingDropsMessage);
+        if (expectIn != null) Assert.Contains(expectIn, vm.MissingDropsMessage); else Assert.DoesNotContain("Incoming", vm.MissingDropsMessage);
+        Assert.Equal(expectOut == null && expectIn == null, vm.MissingDropsMessage.Length == 0);
+    }
+
+    [Fact]
+    public async Task ADropNamedDrop2_IsASecondDrop_NotAFirst()
+    {
+        var a = Cue("A", 132, CuePointType.Drop);
+        var b = Cue("B", 134, CuePointType.Drop);
+        a.Label = b.Label = "[DROP 2]";
+        var vm = await LoadedEditorAsync(cueRows: new() { a, b });
+
+        Assert.False(vm.CanSetOutgoingDrop);
+        Assert.True(vm.CanSetIncomingDrop);
+        Assert.StartsWith("Incoming \"B\" has no first drop.", vm.MissingDropsMessage);
+    }
+
+    [Fact]
+    public async Task SettingTheMissingSecondDrop_PutsItAtThePlayhead_AndClearsTheNotice()
+    {
+        var vm = await LoadedEditorAsync(cueRows: new()
+        {
+            Cue("A", 60, CuePointType.Drop), Cue("B", 60, CuePointType.Drop),
+        });
+        vm.OutgoingDeck.Seek(180);
+
+        vm.SetMissingDropCommand.Execute("out").Subscribe();
+
+        Assert.Equal(2, vm.OutgoingEditor.Session.Cues.Count(c => c.Role == CueRole.Drop));
+        Assert.Contains(vm.OutgoingEditor.Session.Cues, c => c.Role == CueRole.Drop && Math.Abs(c.Timestamp - 180) < 2);
+        Assert.Equal(string.Empty, vm.MissingDropsMessage);
+        Assert.True(vm.IsCueEditMode);
+    }
+
     // ── Draggable fader-shape handles ────────────────────────────────────────────────
 
     [Fact]

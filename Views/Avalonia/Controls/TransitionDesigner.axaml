@@ -79,8 +79,8 @@
         </Border>
 
         <!-- ── Missing cues: the one thing that blocks picking mix points on phrases ── -->
-        <Border Grid.Row="1"
-                Margin="16,12,16,0" Padding="12,8" CornerRadius="{StaticResource RadiusMd}"
+        <StackPanel Grid.Row="1">
+        <Border Margin="16,12,16,0" Padding="12,8" CornerRadius="{StaticResource RadiusMd}"
                 Background="{StaticResource BrushWarningSubtle}" BorderBrush="{StaticResource BrushWarningBorder}" BorderThickness="1"
                 IsVisible="{Binding MissingCuesMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
             <Grid ColumnDefinitions="Auto,*,Auto">
@@ -96,6 +96,25 @@
                 </StackPanel>
             </Grid>
         </Border>
+
+        <!-- ── Missing drops: what a drop-on-drop mix lines up ── -->
+        <Border Margin="16,12,16,0" Padding="12,8" CornerRadius="{StaticResource RadiusMd}"
+                Background="{StaticResource BrushWarningSubtle}" BorderBrush="{StaticResource BrushWarningBorder}" BorderThickness="1"
+                IsVisible="{Binding MissingDropsMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+                <PathIcon Data="{StaticResource icon_alert}" Width="16" Height="16" Foreground="{StaticResource BrushWarning}" Margin="0,0,8,0"/>
+                <TextBlock Grid.Column="1" Classes="body-sm" Text="{Binding MissingDropsMessage}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" Margin="12,0,0,0">
+                    <Button Classes="secondary small" Content="{Binding SetOutgoingDropText}"
+                            Command="{Binding SetMissingDropCommand}" CommandParameter="out"
+                            IsVisible="{Binding CanSetOutgoingDrop}" ToolTip.Tip="Puts the drop at the top track's playhead"/>
+                    <Button Classes="secondary small" Content="{Binding SetIncomingDropText}"
+                            Command="{Binding SetMissingDropCommand}" CommandParameter="in"
+                            IsVisible="{Binding CanSetIncomingDrop}" ToolTip.Tip="Puts the drop at the bottom track's playhead"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+        </StackPanel>
 
         <!-- ── The two decks ── -->
         <ScrollViewer Grid.Row="2" x:Name="Decks"

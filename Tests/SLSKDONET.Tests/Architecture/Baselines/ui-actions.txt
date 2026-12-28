@@ -1052,6 +1052,8 @@ SetMinBitrateCommand(128)
 SetMinBitrateCommand(192)
 SetMinBitrateCommand(256)
 SetMinBitrateCommand(320)
+SetMissingDropCommand(in)
+SetMissingDropCommand(out)
 SetMusicStartAtPlayheadCommand
 SetNormalCommand
 SetNumberedDropAtPlayheadCommand

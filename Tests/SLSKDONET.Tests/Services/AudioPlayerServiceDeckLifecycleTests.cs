@@ -69,6 +69,28 @@ public class AudioPlayerServiceDeckLifecycleTests : IDisposable
         Assert.False(sut.IsPlaying);
     }
 
+    /// <summary>A file Windows can't decode plays from a decoded copy. Cue Forge compares the loaded file with
+    /// its own to know whose position it is: with the copy's path it never showed its play line.</summary>
+    [Fact]
+    public void AFilePlayedFromItsDecodedCopy_IsReportedAsTheFileThatWasAskedFor()
+    {
+        using var sut = NewService(true);
+        var copy = NewWav();
+        var original = Path.Combine(Path.GetTempPath(), $"orbit-{Guid.NewGuid():N}.flac");
+        var resolved = (System.Collections.Concurrent.ConcurrentDictionary<string, string>)typeof(SLSKDONET.Services.Audio.PlayableAudio)
+            .GetField("Resolved", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!.GetValue(null)!;
+        resolved[original] = copy;
+        try
+        {
+            sut.LoadWithoutPlaying(original);
+            Assert.Equal(original, sut.LoadedFilePath);
+        }
+        finally
+        {
+            resolved.TryRemove(original, out _);
+        }
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
