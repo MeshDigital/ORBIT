@@ -10,6 +10,10 @@ public interface ISoulseekAdapter
     bool IsConnected { get; }
     bool IsLoggedIn { get; }
     int SharedFileCount { get; }
+
+    /// <summary>Whether others can connect to us, and the state of the port on the router.</summary>
+    Network.SoulseekReachability Reachability { get; }
+
     Task ConnectAsync(string? password = null, CancellationToken ct = default);
     Task<bool> ApplyRuntimeNetworkConfigurationAsync(CancellationToken ct = default);
     Task DisconnectAsync();

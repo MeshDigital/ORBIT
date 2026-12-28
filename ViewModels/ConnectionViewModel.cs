@@ -81,6 +81,11 @@ public class ConnectionViewModel : INotifyPropertyChanged, IDisposable
         ? "Spotify: connected."
         : "Spotify: not connected. Set it up in Settings, Connection.";
 
+    /// <summary>"Others can reach you", or empty while that isn't known.</summary>
+    public string ReachText => _soulseek.Reachability?.ShortText ?? "";
+
+    private void OnReachabilityChanged() => Dispatcher.UIThread.Post(() => OnPropertyChanged(nameof(ReachText)));
+
     private string _statusText = "Disconnected";
     public string StatusText
     {
@@ -199,6 +204,8 @@ public class ConnectionViewModel : INotifyPropertyChanged, IDisposable
         {
              Dispatcher.UIThread.Post(async () => await LoadUsernameOnly());
         }
+
+        if (_soulseek.Reachability is { } reachability) reachability.Changed += OnReachabilityChanged;
 
         // Subscribe to Spotify auth changes
         _spotifyAuthHandler = (s, isAuthenticated) => 
@@ -466,6 +473,7 @@ public class ConnectionViewModel : INotifyPropertyChanged, IDisposable
     public void Dispose()
     {
         _lifecycleChangedSubscription?.Dispose();
+        if (_soulseek.Reachability is { } reachability) reachability.Changed -= OnReachabilityChanged;
         if (_spotifyAuthHandler != null)
         {
             _spotifyAuthService.AuthenticationChanged -= _spotifyAuthHandler;

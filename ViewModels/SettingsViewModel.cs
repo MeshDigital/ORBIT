@@ -307,7 +307,7 @@ public partial class SettingsViewModel : INotifyPropertyChanged, IDisposable
                      nameof(DownloadPath), nameof(SharedFolderPath), nameof(EnableLibrarySharing),
                      nameof(AudioOutputMode), nameof(AudioOutputDeviceName), nameof(AnalyzeNewDownloads),
                      nameof(EditLabOutputDirectory), nameof(EditLabOutputDirectoryDisplay), nameof(HasCustomEditLabOutputDirectory),
-                     nameof(SoulseekUsername), nameof(SoulseekAutoConnectEnabled), nameof(SoulseekRememberPassword),
+                     nameof(SoulseekUsername), nameof(SoulseekAutoConnectEnabled), nameof(SoulseekOpensRouterPort), nameof(SoulseekListenPort), nameof(SoulseekRememberPassword),
                  })
             OnPropertyChanged(name);
         RefreshAvailableAudioOutputDevices();
@@ -1676,6 +1676,51 @@ public partial class SettingsViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
+    /// <summary>Ask the router to open the Soulseek port (UPnP).</summary>
+    public bool SoulseekOpensRouterPort
+    {
+        get => _config.UseUPnP;
+        set
+        {
+            if (_config.UseUPnP == value) return;
+            _config.UseUPnP = value;
+            OnPropertyChanged();
+            SaveSettings();
+        }
+    }
+
+    public int SoulseekListenPort
+    {
+        get => _config.ListenPort;
+        set
+        {
+            if (_config.ListenPort == value) return;
+            if (!Services.Setup.PortProbe.IsFree(value))
+            {
+                _eventBus.Publish(new ToastRequestedEvent("Port in use",
+                    $"Another program uses port {value}. ORBIT stays on {_config.ListenPort}.", NotificationType.Warning, TimeSpan.FromSeconds(6)));
+                Avalonia.Threading.Dispatcher.UIThread.Post(() => OnPropertyChanged()); // after the field is done writing
+                return;
+            }
+            _config.ListenPort = value;
+            OnPropertyChanged();
+            SaveSettings();
+        }
+    }
+
+    public string SoulseekReachText => _soulseek.Reachability?.Explain(SoulseekIsConnected) ?? "";
+    public string SoulseekRouterText => _soulseek.Reachability?.RouterText ?? "";
+    public bool SoulseekIsReachable => SoulseekIsConnected && _soulseek.Reachability?.Reach == Services.Network.PeerReach.Yes;
+    public bool SoulseekIsUnreachable => SoulseekIsConnected && _soulseek.Reachability?.Reach == Services.Network.PeerReach.No;
+
+    private void OnReachabilityChanged() => Avalonia.Threading.Dispatcher.UIThread.Post(RaiseReachability);
+
+    private void RaiseReachability()
+    {
+        foreach (var name in new[] { nameof(SoulseekReachText), nameof(SoulseekRouterText), nameof(SoulseekIsReachable), nameof(SoulseekIsUnreachable) })
+            OnPropertyChanged(name);
+    }
+
     public bool SoulseekRememberPassword
     {
         get => _config.RememberPassword;
@@ -2050,6 +2095,7 @@ public partial class SettingsViewModel : INotifyPropertyChanged, IDisposable
         _shareHealthSubscription?.Dispose();
         _shareHealthSubscription = null;
 
+        if (_soulseek.Reachability is { } reachability) reachability.Changed -= OnReachabilityChanged;
         _soulseekLifecycleSubscription?.Dispose();
         _soulseekLifecycleSubscription = null;
 
