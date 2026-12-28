@@ -17,6 +17,54 @@ full specs; this file records the direction, what has landed, and what we measur
   decision path as live playback (`PlaybackTransitionDecider` → `TransitionPlanner` /
   `TransitionPresetLibrary`). A label must never name a transition that playback won't play.
 
+## Merging Auto-Mix into Cue Forge (2026-12-28, proposed)
+
+What the owner asked for: edit cues one track at a time, then see both tracks together, set the out and in
+points, optionally adjust bass and treble, pre-listen easily, try other cues and loops, and choose how long a
+loop runs before the next track takes over.
+
+**What the code does today**
+
+| Wanted | Today |
+|---|---|
+| Cues, one track at a time | Done: Cue Forge. |
+| Both tracks together | A 560 px panel over the page (HC2). Its two large waveforms are folded away. The roomy two-deck editor is only on the Auto-Mix page. |
+| Out and in points, pre-listen | Done in both editors, with the same view model (`MixTransitionViewModel`). |
+| Bass / mid / treble levels | Only which bands swap, under "Custom blend settings". `EqLowGain`, `EqMidGain` and `EqHighGain` are saved per transition, but nothing sets or plays them. |
+| Loop before the change | **Preview only.** `DoubleDropProvider` renders it; live playback (`AutoMixBusSampleProvider`) can't loop a deck, which is why the Loop technique is hidden (#917). Saved loop cues can't be picked for a transition. |
+| Set tools (order, bridge track, combine) | Only on the Auto-Mix page. |
+
+**The Mix screen (the owner's layout, 2026-12-28)**
+
+- **Top: one overlay of both waveforms** on a shared time line. It shows where each track starts and stops, the
+  cues, the loop, and where the bass changes hands.
+- **Below: each track on its own**, with its cues to drag, add and edit. A change there redraws the overlay at once.
+- **A loop shows its start, its repeats and where it ends.** The repeats push the end of track 1 further into
+  track 2, and both the overlay and the track's own row show that later end.
+- **Track 3 takes it into account.** Today each mix is planned from its two tracks alone
+  (`PlaybackTransitionDecider.DecideAsync`), without knowing when the mix before it ends. The end of mix 1, in
+  track 2's own time, becomes the earliest point where mix 2 may start. When a longer loop runs past the start of
+  mix 2, the screen says so and offers the next fitting cue. It never moves a saved point by itself.
+
+**Steps, each its own pull request**
+
+1. **CM1: a Mix view in Cue Forge.** A `Cues | Mix` switch at the top. Cues is today's page. Mix shows the
+   layout above at full width, with out and in points, technique, length and one Preview button (Space). Clicking the link between two tracks opens it. Previous and Next step
+   through the playlist's transitions. It replaces the 560 px panel, with the same view model underneath.
+2. **CM2: bass, mid and treble per track.** Three levels for each track during the mix, and where the bass
+   changes hands. Preview and live playback read the same values.
+3. **CM3: loops that really play.** The outgoing track loops in live playback: a saved loop cue, or 1, 2, 4, 8
+   or 16 bars at the mix-out. "Loop for" sets how many bars pass before the next track takes over, and whether
+   that track comes in during the loop or after it. Preview and playback must be measured to match. The
+   later end is passed on to the next mix, in planning and in live playback, tested with three tracks in a row.
+4. **CM4: try alternatives quickly.** Step through other out and in cues and loops and hear each one, without
+   saving; compare with the saved version; keep or go back.
+5. **CM5: retire the Auto-Mix page.** Suggest order, bridge tracks, combining and reordering move to Cue Forge's
+   track list. Links, the menu entry, Ctrl+K and the tour then point to Cue Forge. The page goes only when
+   nothing is missing.
+
+CM2 and CM3 change what people hear, so the owner listens before they are merged.
+
 ## Status
 
 | Phase | What | Status |
@@ -105,4 +153,4 @@ tempo is the user-side fix.
    82 unfitted raw grids whose stored BPM is wrong. Pairs with such a grid now echo out. Still open:
    refit or re-analyse those tracks.
 5. HC4/HC5, HC6, then DD3–DD5.
-6. Retire the Mix page once Cue Forge covers choosing, previewing and saving a transition for every pair.
+6. Retire the Mix page: CM5 above.
