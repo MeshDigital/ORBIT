@@ -36,6 +36,14 @@ Effort: **S** hours, **M** about a day, **L** several days.
   "Mix now" still starts without looking at the beat.
 - **AC7, fixed.** Kick offset on the clear pairs of 25 library mixes went from 64 to 24 ms. What is left includes
   offsets of about 167 ms, close to half a beat at 174 BPM: that fits AC3.
+- **AC3, built.** Which side is right depends on the tempo. Of the grids half a beat from Rekordbox's, the drums are clearly on
+  **Rekordbox's** beat for 248 of 308 at 115-155 BPM (21 on ORBIT's), but on **ORBIT's** for 112 of 131 at drum & bass tempo
+  (6 on Rekordbox's). Where the bass comes back after a break says the same. So taking over Rekordbox's grid everywhere
+  would have damaged drum & bass. Now the audio decides; when it doesn't say, the grid stays and goes to review.
+  Without a Rekordbox grid, a grid moves only at 115-155 BPM and on a clearer result: that found 227 of the 308, against 14
+  wrong moves on 411 grids both programs agree on (3 %). A one-time repair does the same for stored grids. On an eighth of
+  a library copy it listened to 135 tracks in a minute and corrected 42. Measure again: `CueBenchmark --half-beat`.
+  "Right" here means kick, snare and bass; nobody has checked these tracks by ear.
 
 Avoid regenerating cues in bulk until the AC1 repair has run on the library.
 
