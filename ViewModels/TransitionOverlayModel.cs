@@ -8,6 +8,9 @@ namespace SLSKDONET.ViewModels;
 /// <summary>A labelled point on the overlay timeline (EQ swap, bass swap).</summary>
 public readonly record struct OverlayMarker(double Seconds, string Label);
 
+/// <summary>One track's cue on the overlay timeline; <paramref name="EndSeconds"/> is set for a loop.</summary>
+public readonly record struct OverlayCue(double Seconds, string Label, string Color, double? EndSeconds = null);
+
 /// <summary>A point of the cue-timed fader shape the DJ can drag on the overlay.</summary>
 public enum OverlayFaderPoint
 {
@@ -53,6 +56,9 @@ public sealed record TransitionOverlayModel
     public IReadOnlyList<float> OutgoingGain { get; init; } = Array.Empty<float>();
     public IReadOnlyList<float> IncomingGain { get; init; } = Array.Empty<float>();
     public IReadOnlyList<OverlayMarker> Markers { get; init; } = Array.Empty<OverlayMarker>();
+    /// <summary>A's / B's cues that fall where that track is heard; empty outside the editor.</summary>
+    public IReadOnlyList<OverlayCue> OutgoingCues { get; init; } = Array.Empty<OverlayCue>();
+    public IReadOnlyList<OverlayCue> IncomingCues { get; init; } = Array.Empty<OverlayCue>();
     /// <summary>The cue-timed fader shape currently drawn, whose points are the drag handles; null for
     /// techniques that use the engine's own curves (crossfade, echo-out, …).</summary>
     public DjFaderShape? FaderShape { get; init; }
@@ -97,6 +103,25 @@ public sealed record TransitionOverlayModel
 
     public double OutgoingGainAt(double t) => t < 0 ? 1 : t > WindowSeconds ? 0 : Sample(OutgoingGain, t / Math.Max(1e-9, WindowSeconds), 1.0 - t / Math.Max(1e-9, WindowSeconds));
     public double IncomingGainAt(double t) => t < 0 ? 0 : t > WindowSeconds ? 1 : Sample(IncomingGain, t / Math.Max(1e-9, WindowSeconds), t / Math.Max(1e-9, WindowSeconds));
+
+    /// <summary>One track's cues on the shared timeline, in time order: only those inside the part of the
+    /// track that is heard here (a loop is cut off at its edges).</summary>
+    public IReadOnlyList<OverlayCue> PlaceCues(IEnumerable<SLSKDONET.Models.OrbitCue> cues, bool outgoing)
+    {
+        double trigger = outgoing ? SourceTrigger : TargetTrigger, rate = outgoing ? OutgoingRate : IncomingRate;
+        double first = outgoing ? StartTime : 0, last = outgoing ? WindowSeconds : EndTime;
+        var placed = new List<OverlayCue>();
+        if (rate <= 0) return placed;
+        foreach (var cue in cues)
+        {
+            double at = (cue.Timestamp - trigger) / rate;
+            double? end = cue.IsLoop && cue.LoopEndSeconds > cue.Timestamp ? (cue.LoopEndSeconds - trigger) / rate : null;
+            if ((end ?? at) < first - 1e-6 || at > last + 1e-6) continue;
+            placed.Add(new OverlayCue(Math.Max(at, first), cue.Name, cue.Color, end is { } e ? Math.Min(e, last) : null));
+        }
+        placed.Sort((x, y) => x.Seconds.CompareTo(y.Seconds));
+        return placed;
+    }
 
     private static double Sample(IReadOnlyList<float> curve, double fraction, double fallback)
     {

@@ -170,11 +170,11 @@ public sealed class CueEditorSession : ReactiveObject, IDisposable
 
     /// <summary>Play the track from a cue right after adding, dragging or dropping it (Flow Builder:
     /// you place cues by ear). Nudges always replay from the cue.</summary>
-    public bool AuditionAfterEdits { get; init; }
+    public bool AuditionAfterEdits { get; set; }
 
     /// <summary>Snap a dragged cue on release. Off when the host's waveform already snaps live
     /// (Cue Forge's does, and lets Shift place freely).</summary>
-    public bool SnapOnDragRelease { get; init; }
+    public bool SnapOnDragRelease { get; set; }
 
     /// <summary>Asked before Revert throws away unsaved edits; null = no confirmation.</summary>
     public Func<Task<bool>>? ConfirmRevert { get; set; }
@@ -1840,7 +1840,10 @@ public sealed class CueEditorSession : ReactiveObject, IDisposable
         Changed("Redone.");
     }
 
-    private void UpdateUndoRedoState() { CanUndo = _undoStack.Count > 0; CanRedo = _redoStack.Count > 0; }
+    private void UpdateUndoRedoState() { CanUndo = _undoStack.Count > 0; CanRedo = _redoStack.Count > 0; UndoDepthChanged?.Invoke(_undoStack.Count); }
+
+    /// <summary>The number of undo steps changed, for a host that keeps its own steps in order with these.</summary>
+    internal event Action<int>? UndoDepthChanged;
 
     // ── Persistence ────────────────────────────────────────────────────────
 

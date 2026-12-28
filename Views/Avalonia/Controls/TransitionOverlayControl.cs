@@ -244,6 +244,11 @@ public sealed class TransitionOverlayControl : Control, global::Avalonia.Renderi
             ctx.DrawLine(_edgePen, new Point(ox1, top), new Point(ox1, h));
         }
 
+        // Cues: A's hang from the ruler, B's stand on the bottom edge (they move with B while dragging it).
+        DrawCues(ctx, model.OutgoingCues, model, w, h, outgoing: true, 0);
+        DrawCues(ctx, model.IncomingCues, model, w, h, outgoing: false, shiftPx);
+        double markerLift = model.IncomingCues.Count > 0 ? CueLabelHeight : 0;
+
         // EQ swap points.
         if (_markerPen != null)
         {
@@ -252,7 +257,7 @@ public sealed class TransitionOverlayControl : Control, global::Avalonia.Renderi
                 double mx = TimeToX(m.Seconds, model, w);
                 ctx.DrawLine(_markerPen, new Point(mx, top), new Point(mx, h));
                 var label = Label(m.Label);
-                if (label != null) ctx.DrawText(label, new Point(Math.Min(mx + 4, w - label.Width - 2), h - label.Height - 2));
+                if (label != null) ctx.DrawText(label, new Point(Math.Min(mx + 4, w - label.Width - 2), h - label.Height - 2 - markerLift));
             }
         }
 
@@ -283,6 +288,43 @@ public sealed class TransitionOverlayControl : Control, global::Avalonia.Renderi
             double px = TimeToX(p, model, w);
             ctx.DrawLine(_playheadPen, new Point(px, 0), new Point(px, h));
         }
+    }
+
+    private const double CueLabelHeight = 13, CueTick = 18;
+
+    /// <summary>One track's cues: a coloured tick with its name, and a shaded band for a loop. A name that
+    /// would run into the one before it is left out; its tick stays.</summary>
+    private void DrawCues(DrawingContext ctx, IReadOnlyList<OverlayCue> cues, TransitionOverlayModel model, double w, double h, bool outgoing, double shiftPx)
+    {
+        double free = double.NegativeInfinity;
+        foreach (var cue in cues)
+        {
+            var (pen, fill) = CueBrushes(cue.Color);
+            double x = TimeToX(cue.Seconds, model, w) + shiftPx;
+            double y0 = outgoing ? RulerHeight : h - CueTick, y1 = outgoing ? RulerHeight + CueTick : h;
+            if (cue.EndSeconds is { } end)
+            {
+                double x1 = TimeToX(end, model, w) + shiftPx;
+                double half = (RulerHeight + h) / 2;
+                ctx.FillRectangle(fill, new Rect(x, outgoing ? RulerHeight : half, Math.Max(1, x1 - x), h - half));
+                ctx.DrawLine(pen, new Point(x1, y0), new Point(x1, y1));
+            }
+            ctx.DrawLine(pen, new Point(x, y0), new Point(x, y1));
+            if (x + 3 < free || Label(cue.Label) is not { } name || x + 3 + name.Width > w) continue;
+            ctx.DrawText(name, new Point(x + 3, outgoing ? RulerHeight + 1 : h - CueLabelHeight));
+            free = x + 3 + name.Width + 4;
+        }
+    }
+
+    private readonly Dictionary<string, (IPen Line, IBrush Fill)> _cueBrushes = new();
+
+    private (IPen Line, IBrush Fill) CueBrushes(string color)
+    {
+        if (_cueBrushes.TryGetValue(color, out var brushes)) return brushes;
+        // The colour is the cue's own data; an unreadable one is drawn like a label.
+        var c = Color.TryParse(color, out var parsed) ? parsed : (LabelBrush as ISolidColorBrush)?.Color ?? Colors.Gray;
+        if (_cueBrushes.Count > 64) _cueBrushes.Clear();
+        return _cueBrushes[color] = (new Pen(new SolidColorBrush(c).ToImmutable(), 2).ToImmutable(), new SolidColorBrush(c, 0.22).ToImmutable());
     }
 
     /// <summary>From the full height (<paramref name="split"/> 0) to the upper or lower half (1), keeping a small gap.</summary>

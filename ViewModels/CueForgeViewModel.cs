@@ -699,6 +699,8 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
         {
             if (_suppressBrowserSelection) return;
             if (value == null || string.Equals(value.GlobalId, TrackHash, StringComparison.OrdinalIgnoreCase)) return;
+            // In the Mix view a row opens the transition out of that track (OnMixPairOpened follows).
+            if (Transitions is { IsMixView: true } mix && value.PlaylistTrackId != null) { _ = OpenMixAtAsync(mix, value.GlobalId); return; }
             _ = LoadTrackAsync(value.GlobalId, value.Title, value.Artist);
         }
     }
@@ -1654,8 +1656,39 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
                 (outgoing, incoming, ct) => decider.DecideAsync(outgoing, incoming, ct),
                 decider.BeginPlanningScope,
                 serviceProvider == null ? null : () => (MixTransitionViewModel)serviceProvider.GetService(typeof(MixTransitionViewModel))!,
-                logger, _ui);
+                logger, _ui)
+            {
+                OpenTrackHash = () => TrackHash,
+                BeforeOpen = SaveCuesBeforeMixViewAsync,
+                AskToSave = pair => dialogService.ConfirmAsync("Save this transition?",
+                    $"You changed the transition {pair} and haven't saved it.", "Save", "Don't save"),
+                PairOpened = OnMixPairOpened,
+            };
         }
+    }
+
+    /// <summary>The Mix view reads the stored cues, so edits made here are saved first. A failed save
+    /// stays on the Cues view, where its message is.</summary>
+    private async Task<bool> SaveCuesBeforeMixViewAsync()
+    {
+        IsAuditioningLoop = false;
+        HandBackPlayer(resumePlayback: true);
+        return !Session.IsDirty || await Session.SaveAsync();
+    }
+
+    private async Task OpenMixAtAsync(CueForgeTransitionsViewModel mix, string trackHash)
+    {
+        await mix.OpenAroundAsync(trackHash);
+        this.RaisePropertyChanged(nameof(CurrentBrowserItem)); // the click may not have moved the open track
+    }
+
+    /// <summary>The Cues view and the highlighted row follow the transition, so switching back shows one of its tracks.</summary>
+    private void OnMixPairOpened(CueBrowserItem outgoing, CueBrowserItem incoming)
+    {
+        if (!string.Equals(TrackHash, outgoing.GlobalId, StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(TrackHash, incoming.GlobalId, StringComparison.OrdinalIgnoreCase))
+            _ = LoadTrackAsync(outgoing.GlobalId, outgoing.Title, outgoing.Artist);
+        this.RaisePropertyChanged(nameof(CurrentBrowserItem));
     }
 
     /// <summary>Transition connectors between the playlist's tracks and the overlay they open
@@ -2640,8 +2673,12 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
 
     /// <summary>Marks the track currently loaded as deliberately chosen, so the next page open keeps
     /// it instead of following the player.</summary>
-    public void KeepLoadedTrackForThisVisit() =>
+    public void KeepLoadedTrackForThisVisit()
+    {
         _keepExplicitTrackUntilUtc = DateTime.UtcNow.AddSeconds(15);
+        // "Open this track" is about its cues, also when the page was left on the Mix view.
+        if (Transitions is { IsMixView: true } mix) mix.IsCuesView = true;
+    }
 
     /// <summary>
     /// The page was opened. Cue Forge shows what you can hear: when the shared player is on a
@@ -2699,6 +2736,7 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
         ReturnPoint = null;
         IsAuditioningLoop = false;
         HandBackPlayer(resumePlayback: true);
+        _ = Transitions?.LeaveAsync();
         // Leaving with unsaved edits: they are kept (the view model outlives the page), but say so,
         // so the user comes back and saves instead of assuming they were saved.
         if (Session.IsDirty && Session.TrackHash != null)

@@ -108,7 +108,7 @@ public sealed class MatchingPagesHeadlessTests
             vm.MixTransitionVm.IsCueEditMode = false; // editing cues adds a row of tools per deck
             s.PumpUi(10);
             var panel = view.GetVisualDescendants().OfType<FlowTransitionEditorPanel>().First();
-            var decks = panel.FindControl<ScrollViewer>("Decks")!;
+            var decks = panel.FindControl<TransitionDesigner>("Designer")!.FindControl<ScrollViewer>("Decks")!;
             var waveforms = decks.GetVisualDescendants().OfType<WaveformControl>().Where(w => w.IsEffectivelyVisible).ToList();
             Assert.Equal(2, waveforms.Count);
             foreach (var w in waveforms)
