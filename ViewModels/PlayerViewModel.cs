@@ -720,7 +720,7 @@ namespace SLSKDONET.ViewModels
             set
             {
                 if (SetProperty(ref _currentVisualizerPreset, value))
-                    OnPropertyChanged(nameof(CurrentVisualizerPresetName));
+                    RaiseShownVisual();
             }
         }
 
@@ -740,11 +740,7 @@ namespace SLSKDONET.ViewModels
             set
             {
                 if (SetProperty(ref _isAmbientMode, value))
-                {
-                    VisualizerEngineMode = value
-                        ? VisualizerEngineMode.Ambient
-                        : VisualizerEngineMode.Standard;
-                }
+                    UpdateVisualizerEngineMode();
             }
         }
 
@@ -905,12 +901,12 @@ namespace SLSKDONET.ViewModels
             get => _isMetadataDrivenVisuals;
             set
             {
-                if (SetProperty(ref _isMetadataDrivenVisuals, value) && !_isAmbientMode)
-                {
-                    VisualizerEngineMode = value
-                        ? VisualizerEngineMode.MetadataDriven
-                        : VisualizerEngineMode.Standard;
-                }
+                if (value == _isMetadataDrivenVisuals) return;
+                // On: Auto's first pick for this track. Off: the visual on screen stays.
+                var pick = value ? FittingVisuals[0] : IsAmbientMode ? CurrentVisualizerPreset : ShownVisualizerPreset;
+                SetProperty(ref _isMetadataDrivenVisuals, value);
+                CurrentVisualizerPreset = pick;
+                UpdateVisualizerEngineMode();
             }
         }
 
@@ -1245,7 +1241,7 @@ namespace SLSKDONET.ViewModels
 
         /// <summary>"Spectrum Bars", "Circular Wave"… for the fullscreen player's preset label.</summary>
         public string CurrentVisualizerPresetName =>
-            System.Text.RegularExpressions.Regex.Replace(CurrentVisualizerPreset.ToString(), "(?<=[a-z])(?=[A-Z])", " ");
+            System.Text.RegularExpressions.Regex.Replace(ShownVisualizerPreset.ToString(), "(?<=[a-z])(?=[A-Z])", " ");
 
         // Phase 5C: UI Throttling
         private DateTime _lastTimeUpdate = DateTime.MinValue;
@@ -1783,18 +1779,8 @@ namespace SLSKDONET.ViewModels
                     IsExpandedPlayerOpen = false;
                 }
             });
-            CycleVisualizerPresetCommand = ReactiveCommand.Create(() =>
-            {
-                var values = Enum.GetValues<VisualizerPreset>();
-                int next = ((int)CurrentVisualizerPreset + 1) % values.Length;
-                CurrentVisualizerPreset = (VisualizerPreset)next;
-            });
-            PreviousVisualizerPresetCommand = ReactiveCommand.Create(() =>
-            {
-                var values = Enum.GetValues<VisualizerPreset>();
-                int prev = ((int)CurrentVisualizerPreset - 1 + values.Length) % values.Length;
-                CurrentVisualizerPreset = (VisualizerPreset)prev;
-            });
+            CycleVisualizerPresetCommand = ReactiveCommand.Create(() => StepVisualByHand(1));
+            PreviousVisualizerPresetCommand = ReactiveCommand.Create(() => StepVisualByHand(-1));
             ToggleExpandedQueueCommand = new RelayCommand(() => IsExpandedQueueVisible = !IsExpandedQueueVisible);
 
             

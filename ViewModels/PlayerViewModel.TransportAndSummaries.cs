@@ -374,6 +374,7 @@ namespace SLSKDONET.ViewModels
         private void OnCurrentTrackPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
         {
             RaiseCurrentTrackSummaryProperties();
+            if (IsMetadataDrivenVisuals) RaiseShownVisual(); // its energy or mood may have come in
         }
 
         private void RaiseCurrentTrackSummaryProperties()
