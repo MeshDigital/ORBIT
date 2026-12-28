@@ -49,8 +49,8 @@ loop runs before the next track takes over.
 **Steps, each its own pull request**
 
 1. **CM1: a Mix view in Cue Forge.** A `Cues | Mix` switch at the top. Cues is today's page. Mix shows the
-   layout above at full width, with out and in points, technique, length and one Preview button (Space). Clicking the link between two tracks opens it. Previous and Next step
-   through the playlist's transitions. It replaces the 560 px panel, with the same view model underneath.
+   layout above at full width, with out and in points, technique, length and one Preview button (Space).
+   Clicking the link between two tracks opens it. Previous and Next step through the playlist's transitions. It replaces the 560 px panel, with the same view model underneath.
 2. **CM2: bass, mid and treble per track.** Three levels for each track during the mix, and where the bass
    changes hands. Preview and live playback read the same values.
 3. **CM3: loops that really play.** The outgoing track loops in live playback: a saved loop cue, or 1, 2, 4, 8
@@ -63,7 +63,17 @@ loop runs before the next track takes over.
    track list. Links, the menu entry, Ctrl+K and the tour then point to Cue Forge. The page goes only when
    nothing is missing.
 
-CM2 and CM3 change what people hear, so the owner listens before they are merged.
+6. **CM6: a Sync button in the player.** It can be built before or after the others.
+   - *Today:* in MIX mode the incoming track takes the outgoing tempo when the two are within 6 %
+     (`AudioPlayerService.TempoSyncRatio`), and pairs that can't be synced echo out. "Play the mix at one tempo"
+     exists as an option. The player has no Sync control and doesn't show whether a track is in sync.
+   - *New:* Sync on or off in the player, with the tempo it holds. On: each next track is matched in tempo and
+     lined up on beats and bars. The button shows what really happens: in sync, tempo only, or not possible, and why.
+   - *Wrong grid or BPM:* a track with a low `GridConfidence` or no fitted grid is not beat-synced. It says
+     "check the beat grid" and opens it in Cue Forge. Syncing to a wrong grid sounds worse than no sync.
+   - *Pitch:* matching tempo also shifts the pitch today. Key lock stays a separate decision (HC5, licences).
+
+CM2, CM3 and CM6 change what people hear, so the owner listens before they are merged.
 
 ## Status
 
