@@ -172,8 +172,10 @@
                 <!-- Waveform -->
                 <Grid Grid.Row="2" ColumnDefinitions="56,*,56" RowDefinitions="Auto,Auto,Auto" Margin="0,16,0,8"
                       IsVisible="{Binding CurrentTrack, Converter={x:Static ObjectConverters.IsNotNull}}">
-                    <TextBlock Grid.Column="0" Classes="mono muted" Text="{Binding CurrentTimeStr}" VerticalAlignment="Center"/>
-                    <controls:WaveformControl Grid.Column="1"
+                    <!-- One waveform: the track, or during a mix both tracks over each other. -->
+                    <controls:MixTimeline Grid.ColumnSpan="3"/>
+                    <TextBlock Grid.Row="1" Grid.Column="0" Classes="mono muted" Text="{Binding CurrentTimeStr}" VerticalAlignment="Center"/>
+                    <controls:WaveformControl Grid.Row="1" Grid.Column="1" IsVisible="{Binding !IsDeckMixOpen}"
                                               AutomationProperties.Name="Playback waveform"
                                               WaveformData="{Binding CurrentTrack.WaveformData}"
                                               LowBand="{Binding CurrentTrack.LowData}"
@@ -190,31 +192,21 @@
                                               ShowVocalGhost="{Binding WaveformShowVocalGhost}"
                                               ShowPhraseSections="{Binding WaveformShowPhraseSections}"
                                               Height="72"/>
-                    <TextBlock Grid.Column="2" Classes="mono muted" Text="{Binding TotalTimeStr}" VerticalAlignment="Center" HorizontalAlignment="Right"/>
-                    <controls:MixTimeline Grid.Row="2" Grid.ColumnSpan="3"/>
-                    <!-- Without a timeline (a mix the engine has no plan for): just the track mixing in. -->
-                    <StackPanel Grid.Row="1" Grid.Column="1" Spacing="4" Margin="0,8,0,0">
-                        <StackPanel.IsVisible>
+                    <TextBlock Grid.Row="1" Grid.Column="2" Classes="mono muted" Text="{Binding TotalTimeStr}" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+                    <!-- During a mix the timeline is the waveform; this keeps seeking possible. -->
+                    <controls:SeekLine Grid.Row="1" Grid.Column="1" Height="16" IsVisible="{Binding IsDeckMixOpen}" AutomationProperties.Name="Playback position"
+                                       Progress="{Binding Position}" SeekCommand="{Binding SeekCommand}"
+                                       Track="{StaticResource BrushBg4}" Fill="{StaticResource BrushAccent}"/>
+                    <!-- A mix the engine has no plan for: just its name. -->
+                    <TextBlock Grid.Row="2" Grid.Column="1" Classes="caption accent" Margin="0,8,0,0"
+                               Text="{Binding IncomingTrackCaption}" TextTrimming="CharacterEllipsis">
+                        <TextBlock.IsVisible>
                             <MultiBinding Converter="{x:Static BoolConverters.And}">
                                 <Binding Path="IsIncomingTrackVisible"/>
                                 <Binding Path="!IsDeckMixOpen"/>
                             </MultiBinding>
-                        </StackPanel.IsVisible>
-                        <TextBlock Classes="caption accent" Text="{Binding IncomingTrackCaption}" TextTrimming="CharacterEllipsis"/>
-                        <controls:WaveformControl AutomationProperties.Name="Incoming track waveform"
-                                                  WaveformData="{Binding IncomingTrack.WaveformData}"
-                                                  LowBand="{Binding IncomingTrack.LowData}"
-                                                  MidBand="{Binding IncomingTrack.MidData}"
-                                                  HighBand="{Binding IncomingTrack.HighData}"
-                                                  PhraseSegments="{Binding IncomingTrack.PhraseSegments}"
-                                                  Progress="{Binding IncomingPosition}"
-                                                  Background="Transparent"
-                                                  PlayheadBrush="{StaticResource BrushAccent}"
-                                                  UseNeonPalette="{Binding WaveformUseNeonPalette}"
-                                                  Gain="{Binding WaveformGain}"
-                                                  ShowPhraseSections="{Binding WaveformShowPhraseSections}"
-                                                  Height="40"/>
-                    </StackPanel>
+                        </TextBlock.IsVisible>
+                    </TextBlock>
                 </Grid>
 
                 <!-- Transport -->

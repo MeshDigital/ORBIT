@@ -89,8 +89,9 @@
                 </Grid>
 
                 <!-- The whole track -->
-                <Panel Height="32" IsVisible="{Binding IsTrackOpen}">
+                <Panel IsVisible="{Binding IsTrackOpen}">
                     <controls:WaveformControl WaveformData="{Binding CurrentTrack.WaveformData}"
+                                              Height="32" IsVisible="{Binding !IsDeckMixOpen}"
                                               AutomationProperties.Name="Playback waveform"
                                               LowBand="{Binding CurrentTrack.LowData}"
                                               MidBand="{Binding CurrentTrack.MidData}"
@@ -104,6 +105,10 @@
                                               VerticalAlignment="Stretch"/>
                     <controls:MixGhost Model="{Binding LiveMix}" Waveform="{Binding DeckNextTrack.WaveformData}"
                                        Fill="{StaticResource BrushOverlayIncoming}" IsVisible="{Binding !IsDeckMixOpen}"/>
+                    <!-- During a mix the timeline is the waveform; this keeps seeking possible. -->
+                    <controls:SeekLine Height="16" IsVisible="{Binding IsDeckMixOpen}" AutomationProperties.Name="Playback position"
+                                       Progress="{Binding Position}" SeekCommand="{Binding SeekCommand}"
+                                       Track="{StaticResource BrushBg4}" Fill="{StaticResource BrushAccent}"/>
                 </Panel>
 
                 <Grid ColumnDefinitions="*,Auto,*">
