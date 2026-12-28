@@ -49,6 +49,7 @@
     <AvaloniaXaml Remove="Tools\**" />
     <AvaloniaResource Remove="Tools\**" />
     <None Remove="Companions\**" />
+    <EmbeddedResource Include="Services\Data\NewDatabase.sql" LogicalName="NewDatabase.sql" />
     <EmbeddedResource Remove="Companions\**" />
     <Compile Remove="artifacts\**" />
     <EmbeddedResource Remove="External\**" />
