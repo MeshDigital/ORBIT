@@ -395,17 +395,7 @@ public sealed class AudioAnalysisService : IAudioAnalysisService
                                 features.MoodAggressive = Math.Clamp(aggressive, 0f, 1f);
                             }
 
-                            if (_clapScorer is { HasLinearGenreHead: true } or { HasGenrePrototypes: true })
-                            {
-                                var genres = _clapScorer.ScoreGenres(clapEmb, features.Bpm);
-                                if (genres.Count > 0)
-                                {
-                                    var top = genres.MaxBy(kv => kv.Value);
-                                    features.DetectedSubGenre = top.Key;
-                                    features.SubGenreConfidence = Math.Clamp(top.Value, 0f, 1f);
-                                    features.GenreDistributionJson = System.Text.Json.JsonSerializer.Serialize(genres);
-                                }
-                            }
+                            // The genre waits for step 5b: it needs this run's BPM and the drums.
                         }
                     }
 
@@ -832,7 +822,7 @@ public sealed class AudioAnalysisService : IAudioAnalysisService
             : null;
 
         // Fusion + metadata-first resolution, written the same way the genre refresh (GA10 #255) writes it.
-        var written = GenreFeatureWriter.Apply(features, jamendo, discogs, rhythm, genreContext, _personalGenre?.ActiveModel);
+        var written = GenreFeatureWriter.Apply(features, jamendo, discogs, rhythm, genreContext, _personalGenre?.ActiveModel, _clapScorer);
         if (written.Fused is null) return;
         var resolved = written.Resolved;
 
