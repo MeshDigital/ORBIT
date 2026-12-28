@@ -137,6 +137,12 @@ public class DownloadContext
     public DateTime? StallStartTime { get; set; }
     public bool IsStalled { get; set; }
 
+    /// <summary>A worker is searching or downloading this track right now, so crash recovery must leave it alone.</summary>
+    public bool IsInProgress { get => Volatile.Read(ref _runs) > 0; }
+    private int _runs;
+    internal void EnterRun() => Interlocked.Increment(ref _runs);
+    internal void LeaveRun() => Interlocked.Decrement(ref _runs);
+
     // Phase 3A: Finalization Guard (prevents heartbeat race conditions)
     // 0 = false, 1 = true
     private int _isFinalizing;

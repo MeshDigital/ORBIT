@@ -1925,11 +1925,15 @@ namespace SLSKDONET.ViewModels
                 IsQueueOpen = false;
                 _rightPanelService.IsPanelOpen = false;
                 _navigationService.NavigateTo("Player");
+                var opened = _navigationService.CurrentPage;
 
-                await Task.Delay(PlayerNavigationSettleDelay).ConfigureAwait(false);
+                // Stays on the UI thread: NavigateTo changes pages and collections.
+                await Task.Delay(PlayerNavigationSettleDelay);
 
-                var currentPageName = _navigationService.CurrentPage?.GetType().Name;
-                if (!string.Equals(currentPageName, "NowPlayingPage", StringComparison.Ordinal))
+                // Home only when the player page didn't open, not when the user already went on to another page.
+                var current = _navigationService.CurrentPage;
+                if (ReferenceEquals(current, opened)
+                    && !string.Equals(current?.GetType().Name, "NowPlayingPage", StringComparison.Ordinal))
                 {
                     _navigationService.NavigateTo("Home");
                 }
