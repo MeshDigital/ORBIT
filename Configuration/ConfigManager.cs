@@ -213,6 +213,9 @@ public class ConfigManager
                 PlaybackCrossfadeEnabled = bool.TryParse(config["Playback:CrossfadeEnabled"], out var pce) && pce,
                 PlaybackCrossfadeSeconds = double.TryParse(config["Playback:CrossfadeSeconds"], out var pcs) ? pcs : 3.0,
                 AutoMixAllowDoubleDrop = bool.TryParse(config["Playback:AutoMixAllowDoubleDrop"], out var amdd) && amdd,
+                MixStartOrder = Enum.TryParse<MixStartOrder>(config["Playback:MixStartOrder"], ignoreCase: true, out var mixStart) && Enum.IsDefined(mixStart)
+                    ? mixStart
+                    : MixStartOrder.Ask,
                 MixTargetTempoEnabled = bool.TryParse(config["Playback:MixTargetTempoEnabled"], out var mtte) && mtte,
                 MixTargetBpm = double.TryParse(config["Playback:MixTargetBpm"], NumberStyles.Float, CultureInfo.InvariantCulture, out var mtb) && mtb is >= 60 and <= 200 ? mtb : 174.0,
                 PlaybackPitch = double.TryParse(config["Playback:Pitch"], out var pp) ? pp : 1.0,
@@ -500,6 +503,7 @@ public class ConfigManager
         iniContent.AppendLine($"CrossfadeEnabled = {config.PlaybackCrossfadeEnabled}");
         iniContent.AppendLine($"CrossfadeSeconds = {config.PlaybackCrossfadeSeconds}");
         iniContent.AppendLine($"AutoMixAllowDoubleDrop = {config.AutoMixAllowDoubleDrop}");
+        iniContent.AppendLine($"MixStartOrder = {config.MixStartOrder}");
         iniContent.AppendLine($"MixTargetTempoEnabled = {config.MixTargetTempoEnabled}");
         iniContent.AppendLine(FormattableString.Invariant($"MixTargetBpm = {config.MixTargetBpm}"));
         iniContent.AppendLine($"Pitch = {config.PlaybackPitch}");

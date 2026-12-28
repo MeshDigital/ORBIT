@@ -1351,6 +1351,23 @@
                                     <Border Classes="divider"/>
                                     <Grid Classes="row" ColumnDefinitions="*,Auto">
                                         <StackPanel Classes="label">
+                                            <TextBlock Classes="body" Text="When a mix has big tempo jumps"/>
+                                            <TextBlock Classes="caption" Text="Mix checks how far apart the tempos of the list are before it starts. A smoother order is only used for that mix; your playlist keeps its own."/>
+                                        </StackPanel>
+                                        <ComboBox Grid.Column="1" Classes="field" Width="220"
+                                                  ItemsSource="{x:Static vm:SettingsViewModel.MixStartOrderOptions}"
+                                                  SelectedItem="{Binding SelectedMixStartOrder, Mode=TwoWay}"
+                                                  AutomationProperties.Name="When a mix has big tempo jumps">
+                                            <ComboBox.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:MixStartOrderOption">
+                                                    <TextBlock Text="{Binding Name}" ToolTip.Tip="{Binding Description}"/>
+                                                </DataTemplate>
+                                            </ComboBox.ItemTemplate>
+                                        </ComboBox>
+                                    </Grid>
+                                    <Border Classes="divider"/>
+                                    <Grid Classes="row" ColumnDefinitions="*,Auto">
+                                        <StackPanel Classes="label">
                                             <TextBlock Classes="body" Text="Play the mix at one tempo"/>
                                             <TextBlock Classes="caption" Text="Tracks within 6% of the target play at it (half and double time count), so 174s run at 175. Like a turntable, the key moves with the speed. Tracks further away keep their own tempo."/>
                                         </StackPanel>

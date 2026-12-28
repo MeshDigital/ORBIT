@@ -1074,10 +1074,10 @@ public sealed class PlaylistIntelligenceViewModel : INotifyPropertyChanged, IDis
         var hashes = eligible.Select(t => t.GlobalId).Where(h => !string.IsNullOrEmpty(h)).ToList();
         var opts = new PlaylistOptimizerOptions
         {
-            HarmonicWeight = c.HarmonicWeight,
+            HarmonicWeight = c.MatchKey ? c.HarmonicWeight : 0,
             TempoWeight = c.TempoWeight,
             EnergyWeight = c.EnergyWeight,
-            MaxBpmJump = Math.Max(1, (int)(c.MaxBpm - c.MinBpm)),
+            MaxEnergyJump = c.MaxEnergyJump,
             EnergyCurve = c.EnergyCurve switch
             {
                 "Rising" => EnergyCurvePattern.Rising,
@@ -1089,6 +1089,13 @@ public sealed class PlaylistIntelligenceViewModel : INotifyPropertyChanged, IDis
 
         try
         {
+            // More staged than wanted: keep the start of the smoothest order, then give that its curve.
+            if (hashes.Distinct().Count() > c.MaxTracks)
+            {
+                var flow = await _playlistOptimizer.OptimizeAsync(hashes, opts with { EnergyCurve = EnergyCurvePattern.None });
+                hashes = flow.OrderedHashes.Take(c.MaxTracks).ToList();
+            }
+
             var result = await _playlistOptimizer.OptimizeAsync(hashes, opts);
             if (result.OrderedHashes.Count < 2)
             {
@@ -1118,8 +1125,8 @@ public sealed class PlaylistIntelligenceViewModel : INotifyPropertyChanged, IDis
                 StagedAutomixTracks[i].SortOrder = i + 1;
             }
 
-            var minBpm = ordered.First().BPM;
-            var maxBpm = ordered.Last().BPM;
+            var minBpm = ordered.Min(t => t.BPM);
+            var maxBpm = ordered.Max(t => t.BPM);
             AutomixStatusMessage = $"Automix ready: {ordered.Count} tracks, {minBpm:F0}–{maxBpm:F0} BPM. Click 'Apply' to save order.";
         }
         catch (Exception ex)

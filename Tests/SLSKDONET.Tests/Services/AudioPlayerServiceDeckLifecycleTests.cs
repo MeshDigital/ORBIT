@@ -285,6 +285,37 @@ public class AudioPlayerServiceDeckLifecycleTests : IDisposable
     }
 
     [Fact]
+    public void AfterAMix_TheNewTrackGlidesToItsOwnTempo_AlsoWhenTheNextTrackLoads()
+    {
+        using var sut = NewService(stopRaisesEventSynchronously: true);
+        var trackB = NewWav(seconds: 40);
+        var transition = new SLSKDONET.Models.Timeline.TransitionModel { DurationBeats = 1 };
+        sut.Play(NewWav(seconds: 6), fileBpm: 174);
+        sut.PreloadNext(trackB);
+        sut.SetPendingTransitionForNext(trackB, transition, 170, sourceTriggerSeconds: 0.25, outgoingBpm: 174);
+
+        var source = _outputs[0].Source!;
+        var buf = new float[8192];
+        for (int i = 0; i < 40 && sut.LoadedFilePath != trackB; i++) source.Read(buf, 0, buf.Length);
+        Assert.Equal(trackB, sut.LoadedFilePath);
+        double matched = sut.CurrentPlaybackSpeed;
+        Assert.InRange(matched, 1.02, 174.0 / 170.0 + 1e-9);
+
+        sut.PreloadNext(NewWav()); // what the player does as soon as a track has taken over
+
+        double before = matched;
+        int seconds = 0;
+        for (; seconds < 25 && sut.CurrentPlaybackSpeed != 1.0; seconds++)
+        {
+            for (int frames = 0; frames < 44100; frames += buf.Length / 2) source.Read(buf, 0, buf.Length);
+            Assert.True(before - sut.CurrentPlaybackSpeed < 0.003, $"a step of {before - sut.CurrentPlaybackSpeed:P2} in one second");
+            before = sut.CurrentPlaybackSpeed;
+        }
+        Assert.Equal(1.0, sut.CurrentPlaybackSpeed, 9);
+        Assert.InRange(seconds, 16, 21);
+    }
+
+    [Fact]
     public void OutputDelay_None_ShownPlayheadIsTheDecoder()
     {
         using var sut = NewService(stopRaisesEventSynchronously: true);

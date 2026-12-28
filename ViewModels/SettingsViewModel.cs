@@ -854,6 +854,26 @@ public partial class SettingsViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
+    public static IReadOnlyList<MixStartOrderOption> MixStartOrderOptions { get; } = new[]
+    {
+        new MixStartOrderOption(SLSKDONET.Configuration.MixStartOrder.Ask, "Ask me", "Says how many jumps a better order would save, and asks."),
+        new MixStartOrderOption(SLSKDONET.Configuration.MixStartOrder.BestFlow, "Use the smoothest order", "Mixes in the smoother order right away."),
+        new MixStartOrderOption(SLSKDONET.Configuration.MixStartOrder.KeepOrder, "Keep my order", "Always mixes the list as it is."),
+    };
+
+    /// <summary>What Mix does when another order has fewer big tempo jumps.</summary>
+    public MixStartOrderOption SelectedMixStartOrder
+    {
+        get => System.Linq.Enumerable.FirstOrDefault(MixStartOrderOptions, o => o.Value == _config.MixStartOrder) ?? MixStartOrderOptions[0];
+        set
+        {
+            if (value is null || _config.MixStartOrder == value.Value) return;
+            _config.MixStartOrder = value.Value;
+            OnPropertyChanged();
+            SaveSettings();
+        }
+    }
+
     /// <summary>Settings → Playback: play tracks near the target at one tempo (see AppConfig.MixTargetTempoEnabled).</summary>
     public bool MixTargetTempoEnabled
     {
