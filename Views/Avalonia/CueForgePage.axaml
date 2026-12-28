@@ -247,12 +247,20 @@
         </Border>
 
         <!-- ═══ Header: track identity + facts + save state ═══ -->
-        <Border Grid.Column="1" x:Name="HeaderBorder" Grid.Row="0" Padding="16,4" BorderBrush="{StaticResource BrushBorder0}" BorderThickness="0,0,0,1">
+        <Border Grid.Column="1" x:Name="HeaderBorder" Grid.Row="0" IsVisible="{Binding !Transitions.IsMixView, FallbackValue=True}" Padding="16,4" BorderBrush="{StaticResource BrushBorder0}" BorderThickness="0,0,0,1">
             <!-- Columns: navigation | track + facts | save. Only the middle column gives way when the
                  page is narrow (side panels open): the facts wrap under the title, and Save is never
                  pushed off screen. -->
             <Grid ColumnDefinitions="Auto,*,Auto">
                 <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" Margin="0,0,16,0">
+                    <Border Classes="segmented" VerticalAlignment="Center" Margin="0,0,8,0" IsVisible="{Binding Transitions, Converter={x:Static ObjectConverters.IsNotNull}}">
+                        <StackPanel Orientation="Horizontal" Spacing="2">
+                            <RadioButton Classes="chip" GroupName="cf-view" Content="Cues" IsChecked="{Binding Transitions.IsCuesView, Mode=TwoWay, FallbackValue=True}"
+                                         ToolTip.Tip="One track at a time: its cues, loops and grid"/>
+                            <RadioButton Classes="chip" GroupName="cf-view" Content="Mix" IsChecked="{Binding Transitions.IsMixView, Mode=TwoWay, FallbackValue=False}"
+                                         ToolTip.Tip="Two tracks together: where one goes out and the next comes in"/>
+                        </StackPanel>
+                    </Border>
                     <Button Classes="icon small" Command="{Binding PreviousTrackCommand}" ToolTip.Tip="Previous track in the playlist">
                         <PathIcon Data="{StaticResource icon_chevron_up}" Width="14" Height="14"/>
                     </Button>
@@ -364,7 +372,7 @@
         </Border>
 
         <!-- ═══ Toolbar: the one action row ═══ -->
-        <Border x:Name="ToolbarBorder" Grid.Column="1" Grid.Row="1" Classes="toolbar" IsEnabled="{Binding HasTrackLoaded}">
+        <Border x:Name="ToolbarBorder" Grid.Column="1" Grid.Row="1" IsVisible="{Binding !Transitions.IsMixView, FallbackValue=True}" Classes="toolbar" IsEnabled="{Binding HasTrackLoaded}">
             <!-- Keep controls reachable: groups wrap onto a second row instead of scrolling out of sight. -->
             <WrapPanel Orientation="Horizontal">
                 <!-- Transport -->
@@ -511,7 +519,7 @@
         </Border>
 
         <!-- ═══ Workspace ═══ -->
-        <Grid x:Name="WorkspaceGrid" Grid.Column="1" Grid.Row="2" IsVisible="{Binding HasTrackLoaded}">
+        <Grid x:Name="WorkspaceGrid" Grid.Column="1" Grid.Row="2" IsEnabled="{Binding !Transitions.IsMixView, FallbackValue=True}" IsVisible="{Binding HasTrackLoaded}">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="36"/>
@@ -1291,7 +1299,7 @@
         </StackPanel>
 
         <!-- ═══ Status line + optional AI models hint ═══ -->
-        <StackPanel Grid.Column="1" Grid.Row="3">
+        <StackPanel Grid.Column="1" Grid.Row="3" IsVisible="{Binding !Transitions.IsMixView, FallbackValue=True}">
             <Border Padding="16,0" BorderBrush="{StaticResource BrushBorder0}" BorderThickness="0,1,0,0" MinHeight="28">
                 <Grid ColumnDefinitions="*,Auto,Auto,Auto">
                     <TextBlock Classes="caption" Classes.error="{Binding Session.IsStatusError}" Text="{Binding Session.StatusText}"
@@ -1347,14 +1355,64 @@
             </Border>
         </StackPanel>
 
-        <!-- ═══ Transition overlay (#911 HC2): opened from a connector in the track list, next to it,
-             so the waveform and cues stay in view. The same panel as the Library side panel. ═══ -->
-        <Border Grid.Column="1" Grid.Row="0" Grid.RowSpan="4" ZIndex="10"
-                Width="560" Margin="8" HorizontalAlignment="Left" VerticalAlignment="Stretch"
-                Background="{StaticResource BrushBg1}" BorderBrush="{StaticResource BrushBorder1}" BorderThickness="1"
-                CornerRadius="{StaticResource RadiusLg}" BoxShadow="{StaticResource ShadowLg}" ClipToBounds="True"
-                IsVisible="{Binding Transitions.IsInspectorOpen, FallbackValue=False}">
-            <views:MixTransitionPanel DataContext="{Binding Transitions.Inspector}"/>
+        <!-- ═══ Mix view (#911 CM1): two tracks together, from the Cues | Mix switch or the link between two
+             tracks. The editor below the header is the one Auto-Mix uses. ═══ -->
+        <Border x:Name="MixView" Grid.Column="1" Grid.Row="0" Grid.RowSpan="4" ZIndex="10" Background="{StaticResource BrushBg1}"
+                IsVisible="{Binding Transitions.IsMixView, FallbackValue=False}">
+            <Grid RowDefinitions="Auto,*">
+                <Border Padding="16,4" BorderBrush="{StaticResource BrushBorder0}" BorderThickness="0,0,0,1">
+                    <Grid ColumnDefinitions="Auto,*,Auto" MinHeight="40">
+                        <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" Margin="0,0,16,0">
+                            <Border Classes="segmented" VerticalAlignment="Center" Margin="0,0,8,0" IsVisible="{Binding Transitions, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                <StackPanel Orientation="Horizontal" Spacing="2">
+                                    <RadioButton Classes="chip" GroupName="cf-mix-view" Content="Cues" IsChecked="{Binding Transitions.IsCuesView, Mode=TwoWay, FallbackValue=True}"
+                                                 ToolTip.Tip="One track at a time: its cues, loops and grid"/>
+                                    <RadioButton Classes="chip" GroupName="cf-mix-view" Content="Mix" IsChecked="{Binding Transitions.IsMixView, Mode=TwoWay, FallbackValue=False}"
+                                                 ToolTip.Tip="Two tracks together: where one goes out and the next comes in"/>
+                                </StackPanel>
+                            </Border>
+                            <Button Classes="icon small" Command="{Binding Transitions.PreviousTransitionCommand}" ToolTip.Tip="Previous transition (Page Up)">
+                                <PathIcon Data="{StaticResource icon_chevron_up}" Width="14" Height="14"/>
+                            </Button>
+                            <Button Classes="icon small" Command="{Binding Transitions.NextTransitionCommand}" ToolTip.Tip="Next transition (Page Down)">
+                                <PathIcon Data="{StaticResource icon_chevron_down}" Width="14" Height="14"/>
+                            </Button>
+                            <ToggleButton Classes="chip" IsChecked="{Binding IsBrowserOpen}" IsVisible="{Binding !IsBrowserOpen}" ToolTip.Tip="Show the track list (playlist and its tracks)">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <PathIcon Data="{StaticResource icon_music}" Width="14" Height="14"/>
+                                    <TextBlock Text="Tracks"/>
+                                </StackPanel>
+                            </ToggleButton>
+                        </StackPanel>
+                        <DockPanel Grid.Column="1" VerticalAlignment="Center">
+                            <TextBlock DockPanel.Dock="Right" Classes="caption" Text="{Binding Transitions.PairPosition}" VerticalAlignment="Center" Margin="12,0"/>
+                            <TextBlock Classes="h2" Text="{Binding Transitions.PairTitle}" ToolTip.Tip="{Binding Transitions.PairTitle}"
+                                       TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                        </DockPanel>
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" IsVisible="{Binding Transitions.HasPair}">
+                            <ToggleButton Classes="chip" Content="Edit cues" IsChecked="{Binding Transitions.Inspector.IsCueEditMode, Mode=TwoWay}"
+                                          ToolTip.Tip="Name, type, pad, colour and loop of the cue you click, for both tracks. A click then no longer moves the mix point."/>
+                            <Button Classes="icon" ToolTip.Tip="More transition actions">
+                                <PathIcon Data="{StaticResource icon_more}" Width="16" Height="16"/>
+                                <Button.Flyout>
+                                    <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                        <MenuItem Header="Forget saved transition (use the Auto plan)" Command="{Binding Transitions.Inspector.ForgetSavedTransitionCommand}"/>
+                                        <MenuItem Header="Open this playlist in Auto-Mix" Command="{Binding Transitions.Inspector.OpenInFlowBuilderCommand}"/>
+                                    </MenuFlyout>
+                                </Button.Flyout>
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+                <Panel Grid.Row="1" IsVisible="{Binding Transitions.HasPair, FallbackValue=False}">
+                    <ctrl:TransitionDesigner x:Name="Designer" OverlayHeight="120" DataContext="{Binding Transitions.Inspector}"/>
+                </Panel>
+                <StackPanel Grid.Row="1" Classes="empty-state" IsVisible="{Binding Transitions.HasNoPair, FallbackValue=False}">
+                    <PathIcon Data="{StaticResource icon_mix}"/>
+                    <TextBlock Classes="h3" Text="No transition to show"/>
+                    <TextBlock Classes="caption" TextWrapping="Wrap" MaxWidth="420" TextAlignment="Center" Text="{Binding Transitions.EmptyText}"/>
+                </StackPanel>
+            </Grid>
         </Border>
     </Grid>
 </UserControl>

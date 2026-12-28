@@ -213,6 +213,12 @@ public partial class CueForgePage : UserControl
         if (e.Handled || _vm is not { } vm) return;
         // Typing in a text field (cue name, filter) must never trigger editing shortcuts.
         if (e.Source is TextBox || IsTextInputFocused()) return;
+        if (vm.Transitions is { IsMixView: true } mix)
+        {
+            // The Cues view underneath must not react to its own shortcuts.
+            OnMixViewKeyDown(mix, e);
+            return;
+        }
         if (!vm.HasTrackLoaded) return;
 
         var mods = e.KeyModifiers;
@@ -355,9 +361,31 @@ public partial class CueForgePage : UserControl
         if (handled) e.Handled = true;
     }
 
+    /// <summary>Mix view: Page Up / Down (or Alt+Left / Right) step through the transitions, Escape goes
+    /// back to the cues, and the rest are the transition editor's own keys.</summary>
+    private static void OnMixViewKeyDown(CueForgeTransitionsViewModel mix, KeyEventArgs e)
+    {
+        // The editor first: Escape lets go of a selected cue before it leaves the view.
+        if (mix.HasPair) Controls.TransitionDesigner.HandleKey(mix.Inspector, e);
+        if (e.Handled) return;
+        bool none = e.KeyModifiers == KeyModifiers.None, alt = e.KeyModifiers == KeyModifiers.Alt;
+        if ((e.Key == Key.PageUp && none) || (e.Key == Key.Left && alt))
+        {
+            if (mix.CanGoPrevious) mix.PreviousTransitionCommand.Execute().Subscribe();
+        }
+        else if ((e.Key == Key.PageDown && none) || (e.Key == Key.Right && alt))
+        {
+            if (mix.CanGoNext) mix.NextTransitionCommand.Execute().Subscribe();
+        }
+        else if (e.Key == Key.Escape && none) mix.IsCuesView = true;
+        else if (mix.HasPair || e.Key != Key.Space || !none) return; // Space with nothing open must not start music
+        e.Handled = true;
+    }
+
     protected override void OnKeyUp(KeyEventArgs e)
     {
         base.OnKeyUp(e);
+        if (Controls.TransitionDesigner.HandleKeyUp(_vm?.Transitions?.Inspector, e)) { e.Handled = true; return; }
         if (_vm is not { } vm || !vm.IsMomentaryCuePreview) return;
         if (e.Key == Key.C || PadIndex(e.Key) >= 0)
         {
@@ -415,7 +443,7 @@ public partial class CueForgePage : UserControl
         {
             menu.Items.Add(Item("Play from here", () => vm.Session.TriggerPadCommand.Execute(pad).Subscribe()));
             menu.Items.Add(Item("Rename…", () => vm.Session.RequestRename(cue)));
-            menu.Items.Add(ColourMenu(vm, cue));
+            menu.Items.Add(ColourMenu(vm.Session, cue));
             menu.Items.Add(new Separator());
             menu.Items.Add(Item("Clear pad (keep as memory cue)", () => vm.Session.ClearPadCommand.Execute(pad).Subscribe()));
             menu.Items.Add(Item("Delete cue", () => vm.Session.DeleteCueCommand.Execute(cue).Subscribe()));
@@ -436,14 +464,8 @@ public partial class CueForgePage : UserControl
         menu.Items.Add(Item("Audition", () => vm.AuditionCueCommand.Execute(cue).Subscribe()));
         menu.Items.Add(Item("Move playhead here", () => vm.SeekPlayheadCommand.Execute(cue.Timestamp).Subscribe()));
         menu.Items.Add(Item("Rename…", () => vm.Session.RequestRename(cue)));
-        menu.Items.Add(ColourMenu(vm, cue));
-        var slots = new MenuItem { Header = cue.IsLoop ? "Hot loop pad" : "Pad" };
-        foreach (var option in CueEditorSession.CueSlotOptions)
-        {
-            var o = option;
-            slots.Items.Add(Item(o.Label, () => { vm.Session.SelectedCue = cue; vm.Session.SetSelectedCueSlotCommand.Execute(o.Value).Subscribe(); }));
-        }
-        menu.Items.Add(slots);
+        menu.Items.Add(ColourMenu(vm.Session, cue));
+        menu.Items.Add(PadMenu(vm.Session, cue));
         menu.Items.Add(new Separator());
         menu.Items.Add(Item("Delete", () => vm.Session.DeleteCueCommand.Execute(cue).Subscribe()));
         menu.Open(target);
@@ -528,7 +550,7 @@ public partial class CueForgePage : UserControl
         menu.Open(Waveform);
     }
 
-    private static MenuItem ColourMenu(CueForgeViewModel vm, OrbitCue cue)
+    internal static MenuItem ColourMenu(CueEditorSession session, OrbitCue cue)
     {
         var colours = new MenuItem { Header = "Colour" };
         foreach (var hex in CueEditorSession.CueColorSwatches)
@@ -546,14 +568,25 @@ public partial class CueForgePage : UserControl
                 Icon = swatch,
                 Command = ReactiveCommand.Create(() =>
                 {
-                    vm.Session.SelectedCue = cue;
-                    vm.Session.SetSelectedCueColorCommand.Execute(h).Subscribe();
+                    session.SelectedCue = cue;
+                    session.SetSelectedCueColorCommand.Execute(h).Subscribe();
                 }),
             });
         }
         return colours;
     }
 
-    private static MenuItem Item(string header, Action action) =>
+    internal static MenuItem PadMenu(CueEditorSession session, OrbitCue cue)
+    {
+        var slots = new MenuItem { Header = cue.IsLoop ? "Hot loop pad" : "Pad" };
+        foreach (var option in CueEditorSession.CueSlotOptions)
+        {
+            var o = option;
+            slots.Items.Add(Item(o.Label, () => { session.SelectedCue = cue; session.SetSelectedCueSlotCommand.Execute(o.Value).Subscribe(); }));
+        }
+        return slots;
+    }
+
+    internal static MenuItem Item(string header, Action action) =>
         new() { Header = header, Command = ReactiveCommand.Create(action) };
 }
