@@ -247,14 +247,15 @@ namespace SLSKDONET.Services.Audio
 
                 string outputPath = Path.Combine(_surgicalWorkDir, $"TransitionPreset_{Guid.NewGuid():N}.wav");
 
-                using var readerA = new NAudio.Wave.AudioFileReader(trackAPath);
-                using var readerB = new NAudio.Wave.AudioFileReader(trackBPath);
+                // PlayableAudio: some FLAC/Opus/Ogg files play from a decoded copy, as in the player.
+                using var readerA = PlayableAudio.Open(trackAPath, out var playableA);
+                using var readerB = PlayableAudio.Open(trackBPath, out var playableB);
 
                 // ExactSeek, not CurrentTime: Media Foundation (FLAC/M4A) drops a seek made before
                 // the first read, which started the preview at 0:00 instead of the mix point.
                 var leadStart = Math.Max(0, trackATailStartSeconds - Math.Max(0, leadInSeconds));
-                ExactSeek.Seek(readerA, trackAPath, leadStart);
-                ExactSeek.Seek(readerB, trackBPath, Math.Max(0, trackBStartSeconds));
+                ExactSeek.Seek(readerA, playableA, leadStart);
+                ExactSeek.Seek(readerB, playableB, Math.Max(0, trackBStartSeconds));
 
                 // TransitionDsp requires both providers to share one WaveFormat — real files
                 // routinely differ in sample rate/channel count, so normalize B onto A's format.

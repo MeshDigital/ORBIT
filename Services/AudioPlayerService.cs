@@ -22,7 +22,7 @@ namespace SLSKDONET.Services
         /// </summary>
         public string? LoadedFilePath
         {
-            get { lock (_deckLock) return _current is { IsDisposed: false } d && !string.IsNullOrEmpty(d.FilePath) ? d.FilePath : null; }
+            get { lock (_deckLock) return _current is { IsDisposed: false } d && !string.IsNullOrEmpty(d.SourcePath) ? d.SourcePath : null; }
         }
 
         private class Deck : IDisposable
@@ -84,6 +84,8 @@ namespace SLSKDONET.Services
 
             /// <summary>File this deck plays (for <see cref="SLSKDONET.Services.Audio.ExactSeek"/>).</summary>
             public string FilePath = string.Empty;
+            /// <summary>The file that was asked for. <see cref="FilePath"/> is its decoded copy when Windows can't read it.</summary>
+            public string SourcePath = string.Empty;
 
             /// <summary>Background exact seek in flight (Media Foundation formats decode forward to
             /// the target, ~70–300 ms). The deck must not start playing until it finishes.</summary>
@@ -1626,6 +1628,7 @@ namespace SLSKDONET.Services
             var deck = new Deck
             {
                 FilePath = playablePath,
+                SourcePath = filePath,
                 AudioFile = reader,
                 LoudnessGain = ComputeLoudnessGain(effectiveLufs),
                 SeekAction = SeekActionOverride,

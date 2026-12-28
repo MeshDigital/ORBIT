@@ -113,7 +113,7 @@ namespace SLSKDONET.ViewModels
                     // regardless of whether audio was playing, competing with the real-time audio
                     // thread for CPU and causing exactly the "performance drops while playing and
                     // analysing" symptom. Now follows playback state directly.
-                    _analysisQueueService?.SetStealthMode(value);
+                    _analysisQueueService?.SetStealthMode(value || AuditionIsPlaying);
                     RefreshTransportCanExecute();
                 }
             }
@@ -1509,7 +1509,8 @@ namespace SLSKDONET.ViewModels
             Observable.FromEventPattern(h => _playerService.PausableChanged += h, h => _playerService.PausableChanged -= h)
                 .Subscribe(_ => Dispatcher.UIThread.Post(() =>
                 {
-                    IsPlaying = _playerService.IsPlaying;
+                    if (IsAuditioning) AuditionIsPlaying = _playerService.IsPlaying;
+                    else IsPlaying = _playerService.IsPlaying;
                     _ambientModeService?.NotifyPlaybackState(_playerService.IsPlaying);
                 }))
                 .DisposeWith(_disposables);
@@ -1581,6 +1582,7 @@ namespace SLSKDONET.ViewModels
                 .ObserveOn(RxApp.MainThreadScheduler)
                 .Subscribe(e =>
                 {
+                    if (IsAuditioning) { AuditionPosition = e.EventArgs; return; }
                     Position = e.EventArgs;
                     UpdateLiveMixPosition();
                 })
@@ -1591,6 +1593,7 @@ namespace SLSKDONET.ViewModels
                 .ObserveOn(RxApp.MainThreadScheduler)
                 .Subscribe(e =>
                 {
+                    if (IsAuditioning) return;
                     CurrentTimeStr = SLSKDONET.Utils.NumFormat.DurationMs(e.EventArgs);
                     OnPlaybackTimeForAutoVisual(e.EventArgs);
                     OnPlaybackTimeForPlayCount(e.EventArgs);
@@ -1605,6 +1608,7 @@ namespace SLSKDONET.ViewModels
                 .ObserveOn(RxApp.MainThreadScheduler)
                 .Subscribe(e =>
                 {
+                    if (IsAuditioning) return;
                     _elapsedSecondsSinceStart = e.EventArgs / 1000.0;
                     Lyrics?.SetPosition(_elapsedSecondsSinceStart);
                     if (_beatGridSeconds is { Length: > 0 } beats)
@@ -1615,6 +1619,7 @@ namespace SLSKDONET.ViewModels
             Observable.FromEventPattern<long>(h => _playerService.LengthChanged += h, h => _playerService.LengthChanged -= h)
                 .Subscribe(e => Dispatcher.UIThread.Post(() => 
                 {
+                    if (IsAuditioning) { AuditionLengthMs = e.EventArgs; return; }
                     LengthMs = e.EventArgs;
                     TotalTimeStr = SLSKDONET.Utils.NumFormat.DurationMs(e.EventArgs);
                 }))
@@ -1627,6 +1632,7 @@ namespace SLSKDONET.ViewModels
                 .ObserveOn(RxApp.MainThreadScheduler)
                 .Subscribe(e =>
                 {
+                    if (IsAuditioning) return;
                     VuLeft = e.EventArgs.Left;
                     VuRight = e.EventArgs.Right;
 

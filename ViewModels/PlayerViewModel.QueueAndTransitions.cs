@@ -171,6 +171,8 @@ namespace SLSKDONET.ViewModels
         {
             Dispatcher.UIThread.Post(() =>
             {
+                // Cue Forge's own track ended; the playlist stays paused.
+                if (IsAuditioning) { PauseAudition(); return; }
                 IsPlaying = false;
                 
                 // Auto-play next track if available
@@ -491,6 +493,7 @@ namespace SLSKDONET.ViewModels
         
         private void PlayTrackAtIndex(int index)
         {
+            EndAudition();
             if (!_resuming)
             {
                 ClearResumePoint(); // the user chose other playback: the old return point is stale
@@ -772,7 +775,7 @@ namespace SLSKDONET.ViewModels
             _playerService.CancelPreload();
             // The engine's Pause() is a toggle. Calling it on a paused player started playback on every click.
             if (_playerService.IsPlaying) _playerService.Pause();
-            IsPlaying = false;
+            IsPlaying = AuditionIsPlaying = false;
             _preloadedQueueIndex = null;
             UpcomingTransitionPresetName = null;
             RefreshTransportCanExecute();

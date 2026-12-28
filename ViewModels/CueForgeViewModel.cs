@@ -1672,7 +1672,7 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
     private async Task<bool> SaveCuesBeforeMixViewAsync()
     {
         IsAuditioningLoop = false;
-        HandBackPlayer(resumePlayback: true);
+        LeavePlayer();
         return !Session.IsDirty || await Session.SaveAsync();
     }
 
@@ -2091,7 +2091,7 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
         // opening the next track. Otherwise the player keeps playing the auditioned file while the
         // page shows a different track, and the next cue click seeks/plays the wrong audio.
         if (!string.Equals(Session.TrackHash, trackHash, StringComparison.OrdinalIgnoreCase))
-            HandBackPlayer(resumePlayback: true);
+            LeavePlayer();
 
         // Never silently drop unsaved edits for the track being left.
         string? autoSaved = null;
@@ -2735,7 +2735,7 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
         _returnPointArmedUntilUtc = default;
         ReturnPoint = null;
         IsAuditioningLoop = false;
-        HandBackPlayer(resumePlayback: true);
+        LeavePlayer();
         _ = Transitions?.LeaveAsync();
         // Leaving with unsaved edits: they are kept (the view model outlives the page), but say so,
         // so the user comes back and saves instead of assuming they were saved.
@@ -2745,6 +2745,15 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
                 $"Your cue edits for \"{TrackTitle}\" are not saved yet. They are kept; open Cue Forge and press Save (Ctrl+S).",
                 SLSKDONET.Views.NotificationType.Warning) { OpenPage = "CueForge" });
         }
+    }
+
+    /// <summary>This track or page is left: hand the player back, and never leave the audition of the
+    /// playlist's own track sounding. The player shows that one as paused, and its play button goes on.</summary>
+    private void LeavePlayer()
+    {
+        bool ownTrack = _borrow == null;
+        HandBackPlayer(resumePlayback: true);
+        if (ownTrack && _transport.IsInterrupted) _transport.Pause();
     }
 
     /// <summary>

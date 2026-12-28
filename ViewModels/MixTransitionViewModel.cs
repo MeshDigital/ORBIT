@@ -154,6 +154,7 @@ public partial class MixTransitionViewModel : ReactiveObject, IDisposable
 
         // D / 1 / 2 (MixPreviewComponent key bindings): a drop where you are listening on the last
         // auditioned deck — D numbers it by position, 1 / 2 make it Drop 1 / Drop 2.
+        SetMissingDropCommand = ReactiveCommand.Create<string>(SetMissingDrop);
         DropKeyCommand = ReactiveCommand.Create<string>(key =>
         {
             if (!IsCueEditMode || ActiveEditor is not { } editor) return;
@@ -2188,8 +2189,52 @@ public partial class MixTransitionViewModel : ReactiveObject, IDisposable
     public bool OutgoingNeedsAttention => HasLoadedPair && OutgoingTrack != null && (OutgoingTrack.NeedsAnalysis || OutgoingHasNoCues);
     public bool IncomingNeedsAttention => HasLoadedPair && IncomingTrack != null && (IncomingTrack.NeedsAnalysis || IncomingHasNoCues);
 
+    private string _missingDropsMessage = string.Empty;
+    /// <summary>Says when the outgoing track has no second drop or the incoming one no first: the drops a
+    /// drop mix lines up. Empty when both are there, or a track has no cues at all (that has its own message).</summary>
+    public string MissingDropsMessage { get => _missingDropsMessage; private set => this.RaiseAndSetIfChanged(ref _missingDropsMessage, value); }
+
+    /// <summary>"Set Drop 2 on outgoing", or null when it has two drops.</summary>
+    public string? SetOutgoingDropText { get; private set; }
+    /// <summary>"Set Drop 1 on incoming", or null when it has one.</summary>
+    public string? SetIncomingDropText { get; private set; }
+    public bool CanSetOutgoingDrop => SetOutgoingDropText != null;
+    public bool CanSetIncomingDrop => SetIncomingDropText != null;
+
+    /// <summary>Puts the missing drop at the deck's playhead and opens its cue tools, where it is saved.</summary>
+    public ReactiveCommand<string, Unit> SetMissingDropCommand { get; }
+
+    private void SetMissingDrop(string side)
+    {
+        var deck = side == "out" ? OutgoingDeck : IncomingDeck;
+        double at = deck.PlayPosition;
+        IsCueEditMode = true;
+        (side == "out" ? deck.Session.SetDrop2AtCommand : deck.Session.SetDrop1AtCommand).Execute(at).Subscribe();
+    }
+
+    /// <summary>The drop's own number counts ("[DROP 2]" alone is a second drop, not a first), else its place.</summary>
+    private static bool HasDrop(CueEditorSession session, int number) =>
+        session.Cues.Where(c => !c.IsLoop && c.Role == CueRole.Drop).OrderBy(c => c.Timestamp)
+            .Select((c, i) => SLSKDONET.Engine.Cueing.DropCountdownCues.DropNumber(c.Name) ?? i + 1).Contains(number);
+
+    private void RefreshMissingDrops()
+    {
+        bool outgoing = HasLoadedPair && !OutgoingHasNoCues && !HasDrop(OutgoingEditor.Session, 2);
+        bool incoming = HasLoadedPair && !IncomingHasNoCues && !HasDrop(IncomingEditor.Session, 1);
+        var parts = new List<string>();
+        if (outgoing) parts.Add($"Outgoing \"{OutgoingTrack?.Title}\" has no second drop.");
+        if (incoming) parts.Add($"Incoming \"{IncomingTrack?.Title}\" has no first drop.");
+        if (parts.Count > 0) parts.Add("Move the playhead to it, then set it, so the mix can line up on the right drop.");
+        SetOutgoingDropText = outgoing ? "Set Drop 2 on outgoing" : null;
+        SetIncomingDropText = incoming ? "Set Drop 1 on incoming" : null;
+        MissingDropsMessage = string.Join(" ", parts);
+        foreach (var name in new[] { nameof(SetOutgoingDropText), nameof(SetIncomingDropText), nameof(CanSetOutgoingDrop), nameof(CanSetIncomingDrop) })
+            this.RaisePropertyChanged(name);
+    }
+
     private void RefreshMissingCues()
     {
+        RefreshMissingDrops();
         this.RaisePropertyChanged(nameof(OutgoingHasNoCues));
         this.RaisePropertyChanged(nameof(IncomingHasNoCues));
         var missing = new List<string>();
