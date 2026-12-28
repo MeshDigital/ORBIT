@@ -62,6 +62,12 @@ public sealed class GitHubUpdateService
 {
     private const string ReleasesUrl = "https://api.github.com/repos/MeshDigital/Orbit-pure/releases";
 
+    /// <summary>
+    /// ORBIT's version numbers restarted at 0.2.0 on this day, after 0.10.0-alpha. A release from before it can have
+    /// a higher number than today's version (v0.7.0-beta, August 2026) and is still older.
+    /// </summary>
+    internal static readonly DateTimeOffset VersionNumbersRestarted = new(2026, 10, 28, 0, 0, 0, TimeSpan.Zero);
+
     private readonly HttpClient _http;
     private readonly Version _currentVersion;
 
@@ -84,18 +90,21 @@ public sealed class GitHubUpdateService
 
         return releases
             .Where(r => MatchesChannel(r, channel))
-            .Where(r => IsNewer(r.TagName, _currentVersion))
+            .Where(r => r.PublishedAt >= VersionNumbersRestarted && IsNewer(r.TagName, _currentVersion))
             .OrderByDescending(r => r.PublishedAt)
             .FirstOrDefault();
     }
 
     public static bool MatchesChannel(GitHubRelease release, UpdateChannel channel) => channel switch
     {
-        UpdateChannel.Stable => !release.IsPrerelease,
-        UpdateChannel.Beta => release.IsPrerelease,
+        UpdateChannel.Stable => !IsEarly(release),
+        UpdateChannel.Beta => IsEarly(release),
         UpdateChannel.Any => true,
         _ => false,
     };
+
+    /// <summary>Marked as a pre-release on GitHub, or named like one (the mark was forgotten on v0.7.0-beta).</summary>
+    private static bool IsEarly(GitHubRelease release) => release.IsPrerelease || release.TagName.Contains('-');
 
     public static bool IsNewer(string tagName, Version currentVersion)
     {

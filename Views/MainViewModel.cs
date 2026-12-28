@@ -831,7 +831,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
             {
                 _eventBus.Publish(new ToastRequestedEvent(
                     "Labs kept on for your saved sets",
-                    "Sets and Edit Lab now live under Labs (Settings → Labs). We turned Labs on automatically because you have existing saved sets.",
+                    "Sets and Edit Lab now live under Labs (Settings → Advanced → Labs). We turned Labs on automatically because you have existing saved sets.",
                     NotificationType.Information,
                     TimeSpan.FromSeconds(10)));
             }
@@ -852,7 +852,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
 
             bool confirmed = await _dialogService.ConfirmAsync(
                 "Turn on Labs?",
-                $"{friendlyName} lives in Labs (Settings → Labs). Turn on Labs to open it?",
+                $"{friendlyName} lives in Labs (Settings → Advanced → Labs). Turn on Labs to open it?",
                 confirmLabel: "Turn on",
                 cancelLabel: "Cancel");
 

@@ -278,7 +278,7 @@ static void Vault(string output, string temp, int width, int height)
     }, path2: Path.Combine(output, "vault-5-selected-playlists.png"));
 }
 
-/// <summary>Settings → Components with this PC's real catalog (sandbox profile), then a download that fails.</summary>
+/// <summary>Settings → Advanced → Components with this PC's real catalog (sandbox profile), then a download that fails.</summary>
 static void Components(string output, string temp, int width, int height)
 {
     Environment.SetEnvironmentVariable("ORBIT_PROFILE_DIR", Path.Combine(temp, "profile-components"));

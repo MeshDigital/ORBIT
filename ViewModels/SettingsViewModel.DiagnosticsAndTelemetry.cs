@@ -105,7 +105,7 @@ public partial class SettingsViewModel
     /// <summary>Settings → Connection → Metadata sources (null in design/test construction).</summary>
     public MetadataSourcesSettingsViewModel? MetadataSources { get; }
 
-    /// <summary>Settings → Components: every dependency, downloadable on request.</summary>
+    /// <summary>Settings → Advanced → Components: every dependency, downloadable on request.</summary>
     public Components.ComponentsViewModel? Components { get; }
     public bool HasComponents => Components != null;
     public bool HasMetadataSources => MetadataSources != null;

@@ -5,7 +5,7 @@
              x:DataType="comp:ComponentsViewModel"
              x:CompileBindings="True">
     <!-- Every dependency ORBIT uses: downloads first (download / cancel / remove), then what ships with ORBIT.
-         Shared by Settings → Components and the setup wizard's Downloads step. -->
+         Shared by Settings → Advanced → Components and the setup wizard's Downloads step. -->
     <UserControl.Resources>
         <DataTemplate x:Key="ComponentRow" x:DataType="comp:ComponentRowViewModel">
             <Grid Classes="row" ColumnDefinitions="*,Auto">

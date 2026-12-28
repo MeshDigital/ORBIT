@@ -924,7 +924,7 @@ public sealed class AudioAnalysisService : IAudioAnalysisService
             "genre_discogs400-discogs-effnet-1.json",
         };
 
-        // Bundled with ORBIT, or downloaded again from Settings → Components.
+        // Bundled with ORBIT, or downloaded again from Settings → Advanced → Components.
         var missing = expected
             .Select(name => SLSKDONET.Services.Components.ModelFiles.Find(name))
             .Where(p => !File.Exists(p))

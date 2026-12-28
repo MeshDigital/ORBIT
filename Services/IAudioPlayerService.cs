@@ -101,7 +101,7 @@ namespace SLSKDONET.Services
         /// <summary>Raised once when the active crossfade finishes.</summary>
         event EventHandler? CrossfadeEnded;
 
-        /// <summary>Raised when a deck's configured output (Settings → Audio Output) could not be
+        /// <summary>Raised when a deck's configured output (Settings → Playback) could not be
         /// opened and the deck plays on a fallback device instead — e.g. the incoming deck of a
         /// mix on an ASIO driver that only allows one stream. Raised from a non-UI thread.</summary>
         event EventHandler<OutputFallbackEventArgs>? OutputFellBack;

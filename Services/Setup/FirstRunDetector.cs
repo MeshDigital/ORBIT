@@ -64,12 +64,13 @@ public static class FirstRunDetector
     // 23 = Components (Settings + the wizard's new Downloads step, offered to upgraders too), downloadable stem
     //      separation models, shuffle Auto-Mix, Transitions fixes, Workstation retired, Backup/Intake additions.
     // 24 = Essentia removed (#700); optional GPU Stems (htdemucs_ext_stft) & LAION CLAP (genre/mood/similarity)
-    //      published in Settings -> Components, so upgraders are prompted clearly to download recommended AI models.
+    //      published in Settings -> Advanced -> Components, so upgraders are prompted clearly to download recommended AI models.
     // 25 = v0.5.4: drops on the beat (#907), Auto-Mix Drop Handover default + double-drop opt-in (#906),
     //      Mix / Mix now (#902), Search ranks the original first (#881), downloads no longer dropped as stalled
     //      (#878), minor keys repaired (#872), Cue Forge and Analysis tabs (#899, #901).
-    // 26 = the release after v0.5.4: the UI uplift (8-entry menu, player deck, title-bar search, mini player, light theme),
-    //      plus what master gained since: one-tempo mixes, waiting in peers' queues, upload limits, Library freezes fixed.
+    // 26 = v0.6.0: the UI uplift (8-entry menu, player deck, title-bar search, mini player, light theme),
+    //      plus what master gained since: one-tempo mixes, waiting in peers' queues, upload limits, Library freezes fixed,
+    //      the Soulseek connection check.
     public const int CurrentSetupVersion = 26;
 
     /// <param name="fallbackDownloadDirectory">

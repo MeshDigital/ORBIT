@@ -288,7 +288,7 @@ public partial class App
         services.AddSingleton<IDialogService, DialogService>();
         services.AddSingleton<Services.Diagnostics.FeedbackReportService>(); // top-bar "Send feedback" zip
         services.AddSingleton<Services.Platform.FfmpegInstallerService>();
-        // Settings → Components / the wizard's Downloads step: every dependency, downloaded on request (checksum-pinned).
+        // Settings → Advanced → Components / the wizard's Downloads step: every dependency, downloaded on request (checksum-pinned).
         services.AddSingleton(sp => new SLSKDONET.Services.Components.ComponentManager(
             SLSKDONET.Services.Components.ComponentCatalog.Build(
                 sp.GetRequiredService<SLSKDONET.Services.Platform.IToolLocator>(),
@@ -726,7 +726,7 @@ public partial class App
         services.AddSingleton(_ => Engine.Analysis.ClapMoodGenreScorer.LoadWhenInstalled(
             () => (SLSKDONET.Services.Components.ModelFiles.Find("clap_text_prototypes.json"),
                 SLSKDONET.Services.Components.ModelFiles.Find("clap_genre_head.json")),
-            ex => Log.Error(ex, "The CLAP mood/genre labels can't be read; reinstall the component from Settings → Components")));
+            ex => Log.Error(ex, "The CLAP mood/genre labels can't be read; reinstall the component from Settings → Advanced → Components")));
         services.AddSingleton<Services.Similarity.EffnetClassifierHeadService>();
         services.AddSingleton<Services.Similarity.IJamendoGenreHead>(sp => sp.GetRequiredService<Services.Similarity.EffnetClassifierHeadService>());
         services.AddSingleton<Services.Similarity.DiscogsStyleLabels>();
