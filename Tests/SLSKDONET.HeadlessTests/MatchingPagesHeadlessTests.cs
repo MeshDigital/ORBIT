@@ -155,6 +155,9 @@ public sealed class MatchingPagesHeadlessTests
                 AvaloniaHeadlessPlatform.ForceRenderTimerTick();
                 return s.Window.InputHitTest(from) is Visual hit && hit.GetSelfAndVisualAncestors().Contains(row);
             });
+            var seen = new System.Collections.Generic.List<string>(); // failed once on CI without saying where the drag stopped
+            deck.AddHandler(DragDrop.DragOverEvent, (_, _) => seen.Add("over"), Avalonia.Interactivity.RoutingStrategies.Bubble, handledEventsToo: true);
+            deck.AddHandler(DragDrop.DropEvent, (_, _) => seen.Add("drop"), Avalonia.Interactivity.RoutingStrategies.Bubble, handledEventsToo: true);
             s.Window.MouseMove(from);
             s.Window.MouseDown(from, MouseButton.Left);
             s.Window.MouseMove(from + new Point(12, 12), RawInputModifiers.LeftMouseButton);
@@ -163,7 +166,9 @@ public sealed class MatchingPagesHeadlessTests
             s.PumpUi(3);
             s.Window.MouseUp(to, MouseButton.Left);
             s.PumpUi(5);
-            Assert.Contains(player.Queue, t => t.Title == "dropped");
+            Assert.True(player.Queue.Any(t => t.Title == "dropped"),
+                $"Not queued. Player saw: [{string.Join(", ", seen)}], page: {s.MainVm.CurrentPageType}, row still there: {row.IsAttachedToVisualTree()}, "
+                + $"under the drop point: {s.Window.InputHitTest(to)?.GetType().Name ?? "nothing"}");
         }
         finally
         {

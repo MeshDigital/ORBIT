@@ -76,12 +76,26 @@ public sealed class FakeSoulseekNetwork : IAsyncDisposable
     /// <summary>A port nothing listens on, for the client's own listener.</summary>
     public static int FreePort()
     {
-        var listener = new TcpListener(IPAddress.Loopback, 0);
-        listener.Start();
-        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
-        listener.Stop();
-        return port;
+        // Below the range the system hands out by itself (from 32768 on Linux, 49152 elsewhere). A port from that
+        // range was sometimes given to another connection before the client got to listen on it.
+        while (true)
+        {
+            var port = FirstPort + (int)((uint)Interlocked.Increment(ref _nextPort) % PortCount);
+            try
+            {
+                using var listener = new TcpListener(IPAddress.Any, port);
+                listener.Start();
+                return port;
+            }
+            catch (SocketException)
+            {
+                // intentional: in use or reserved, so the next one is tried.
+            }
+        }
     }
+
+    private const int FirstPort = 20000, PortCount = 12000;
+    private static int _nextPort = Random.Shared.Next(PortCount); // test runs beside each other start apart
 
     private async Task ServeAsync()
     {

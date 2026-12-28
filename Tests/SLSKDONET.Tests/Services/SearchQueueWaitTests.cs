@@ -16,6 +16,8 @@ using Xunit;
 namespace SLSKDONET.Tests.Services;
 
 /// <summary>Searches that wait for their turn must still be sent, and must not block the ones behind them.</summary>
+/// <remarks>On its own: these measure real waits, and other tests holding the thread pool made 2 s last over a minute.</remarks>
+[Collection(NonParallelCollection.Name)]
 public class SearchQueueWaitTests
 {
     [Fact]
