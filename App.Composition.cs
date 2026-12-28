@@ -279,6 +279,7 @@ public partial class App
         services.AddSingleton<Services.AudioAnalysis.IBeatGridEditService, Services.AudioAnalysis.BeatGridEditService>();
         services.AddSingleton<Services.AudioAnalysis.CueLayoutRepairService>();
         services.AddSingleton<Services.AudioAnalysis.PhraseBarMigrationService>();
+        services.AddSingleton<Services.AudioAnalysis.PhraseSourceRepairService>();
         services.AddSingleton<Services.AudioAnalysis.MusicStartBackfillService>();
         services.AddSingleton<Services.AudioAnalysis.GridConfidenceBackfillService>();
         services.AddSingleton<Services.AudioAnalysis.BpmSplitRepairService>();

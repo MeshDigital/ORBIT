@@ -203,8 +203,8 @@ foreach (var refTrack in reference)
     if (f is null) { Skip("no analysis features / BPM"); continue; }
     if (refTimes[^1] > f.TrackDuration + 5) { Skip("reference cue past track end (different file version)"); continue; }
     // Rekordbox-analysis reference: tracks whose ORBIT cues are themselves built from Rekordbox's
-    // phrases would be scored against their own input.
-    if (!hideRekordbox && refTrack.Drops is not null && f.PhraseSegmentsSource == "RekordboxPSSI") { Skip("ORBIT already uses Rekordbox phrases as input (circular)"); continue; }
+    // phrases would be scored against their own input. Drops you placed yourself are not that input.
+    if (!hideRekordbox && !opts.UserDrops && refTrack.Drops is not null && f.PhraseSegmentsSource == "RekordboxPSSI") { Skip("ORBIT already uses Rekordbox phrases as input (circular)"); continue; }
 
     // --refit: apply BeatGridFitter to the stored ticks in memory (nothing is written), to measure a
     // grid change before re-analysing or recomputing the real library.
