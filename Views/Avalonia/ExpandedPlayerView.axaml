@@ -128,14 +128,11 @@
                                         VuLeft="{Binding VuLeft}"
                                         VuRight="{Binding VuRight}"
                                         Energy="{Binding CurrentTrack.Energy, FallbackValue=0.5}"
-                                        Bpm="{Binding CurrentTrack.BPM, FallbackValue=120}"
                                         BeatPulse="{Binding BeatPulse}"
-                                        MoodTag="{Binding CurrentTrack.MoodTag}"
                                         IsPlaying="{Binding IsPlaying}"
-                                        Preset="{Binding CurrentVisualizerPreset}"
+                                        Preset="{Binding ShownVisualizerPreset}"
                                         EngineMode="{Binding VisualizerEngineMode}"
                                         AlbumHue="{Binding AlbumArtHue}"
-                                        RotateWithinFitting="{Binding IsVisualAutoChangeOn}"
                                         IsHitTestVisible="False"/>
 
         <!-- Soft vignette so text stays readable over busy presets -->
