@@ -74,7 +74,8 @@ public sealed class PlayerDeckHeadlessTests
                 s.PumpUi(10);
                 Assert.True(stage.Bounds.Height > 100);
                 Assert.Equal(deck.Bounds.Height - deckBefore, before - page.Bounds.Height, 1);
-                Assert.True(deck.GetVisualDescendants().OfType<WaveformControl>().Single().Bounds.Height > 0); // seeking stays possible
+                Assert.False(deck.GetVisualDescendants().OfType<WaveformControl>().Single().IsEffectivelyVisible); // the timeline is the waveform now
+                Assert.True(deck.GetVisualDescendants().OfType<SeekLine>().Single().IsEffectivelyVisible); // seeking stays possible
 
                 // Top bar hidden (F11): the deck has the transport, so no floating button on top of it.
                 s.MainVm.IsTopCommandBarVisible = false;

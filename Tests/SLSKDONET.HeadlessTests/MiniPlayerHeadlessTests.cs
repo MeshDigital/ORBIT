@@ -56,7 +56,7 @@ public sealed class MiniPlayerHeadlessTests
 
         typeof(PlayerViewModel).GetProperty(nameof(PlayerViewModel.IsDeckMixOpen))!.SetValue(player, true);
         Settle(s, mini);
-        Assert.True(mini.Bounds.Height > compact + 72, $"{compact} -> {mini.Bounds.Height}");
+        Assert.True(mini.Bounds.Height > compact + 56, $"{compact} -> {mini.Bounds.Height}"); // the timeline, minus the waveform it replaces
         typeof(PlayerViewModel).GetProperty(nameof(PlayerViewModel.IsDeckMixOpen))!.SetValue(player, false);
 
         mini.IsShade = true;

@@ -48,7 +48,7 @@ public class UiActionParityGuardTests
         "ToggleMuteCommand", "Volume", "IsListeningEqEnabled", "ToggleExpandedPlayerCommand",
         "OpenPlayerViewCommand", "ToggleTheaterModeCommand", "CycleVisualStyleCommand",
         "ToggleCrossfadeCommand", "MixNowCommand", "UpcomingTransitionPresetName", "ActiveCrossfadePresetName",
-        "IsIncomingTrackVisible", "IncomingTrack.WaveformData", "IncomingPosition",
+        "LiveMix", "LiveMixPositionSeconds", "DeckNextTrack.WaveformData",
     };
 
     [Fact]
@@ -92,7 +92,7 @@ public class UiActionParityGuardTests
 
     private static readonly string[] ReplacedByTheDeckTimeline =
     {
-        "UpcomingTransitionPresetName", "ActiveCrossfadePresetName", "IsIncomingTrackVisible", "IncomingTrack.WaveformData", "IncomingPosition",
+        "UpcomingTransitionPresetName", "ActiveCrossfadePresetName",
     };
 
     [Fact]

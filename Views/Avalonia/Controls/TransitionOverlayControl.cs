@@ -94,6 +94,9 @@ public sealed class TransitionOverlayControl : Control, global::Avalonia.Renderi
     public IBrush? PlayheadBrush { get => GetValue(PlayheadBrushProperty); set => SetValue(PlayheadBrushProperty, value); }
 
     private const double RulerHeight = 14;
+    /// <summary>Below this height no bar numbers or names are drawn.</summary>
+    private const double SmallHeight = 40;
+    private bool _small;
     private const double ColumnStep = 2; // px per envelope sample
     /// <summary>Where the fixed playhead stands in the playback view (share of the width).</summary>
     public const double FollowPlayheadShare = 0.36;
@@ -196,6 +199,21 @@ public sealed class TransitionOverlayControl : Control, global::Avalonia.Renderi
         if (model == null || size.Width < 2 || size.Height < RulerHeight + 8) return;
 
         if (_pensDirty) BuildPens();
+        // In a small bar the bar numbers and names would take half the room: only the waveforms, over the
+        // full height, by drawing the ruler above the top edge.
+        _small = size.Height < SmallHeight;
+        if (_small)
+        {
+            using (ctx.PushClip(new Rect(size)))
+            using (ctx.PushTransform(Matrix.CreateTranslation(0, -RulerHeight)))
+                DrawAll(ctx, model, size.WithHeight(size.Height + RulerHeight));
+            return;
+        }
+        DrawAll(ctx, model, size);
+    }
+
+    private void DrawAll(DrawingContext ctx, TransitionOverlayModel model, Size size)
+    {
         if (FollowBars > 0)
         {
             // The same drawing on a wider timeline, slid so that "now" stays under the playhead.
@@ -477,7 +495,7 @@ public sealed class TransitionOverlayControl : Control, global::Avalonia.Renderi
 
     private FormattedText? BarLabel(int bar)
     {
-        if (LabelBrush == null) return null;
+        if (LabelBrush == null || _small) return null;
         if (!_barLabels.TryGetValue(bar, out var ft))
         {
             if (_barLabels.Count > 512) _barLabels.Clear();
@@ -489,7 +507,7 @@ public sealed class TransitionOverlayControl : Control, global::Avalonia.Renderi
 
     private FormattedText? Label(string text)
     {
-        if (LabelBrush == null) return null;
+        if (LabelBrush == null || _small) return null;
         if (!_textLabels.TryGetValue(text, out var ft))
         {
             if (_textLabels.Count > 256) _textLabels.Clear();

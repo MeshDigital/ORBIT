@@ -286,8 +286,9 @@
                             <controls:MixTimeline Grid.Row="0"/>
                             <Grid Grid.Row="1" ColumnDefinitions="48,*,48" Margin="0,0,0,8">
                                 <TextBlock Classes="mono" Text="{Binding CurrentTimeStr}" Foreground="{StaticResource BrushText1}" VerticalAlignment="Center"/>
-                                <Panel Grid.Column="1" Height="48" Margin="8,0">
+                                <Panel Grid.Column="1" Margin="8,0" VerticalAlignment="Center">
                                     <controls:WaveformControl x:Name="SeekWaveform"
+                                                              Height="48" IsVisible="{Binding !IsDeckMixOpen}"
                                                               AutomationProperties.Name="Playback waveform"
                                                               WaveformData="{Binding CurrentTrack.WaveformData}"
                                                               LowBand="{Binding CurrentTrack.LowData}"
@@ -305,6 +306,10 @@
                                                               ShowPhraseSections="{Binding WaveformShowPhraseSections}"/>
                                     <controls:MixGhost Model="{Binding LiveMix}" Waveform="{Binding DeckNextTrack.WaveformData}"
                                                        Fill="{StaticResource BrushOverlayIncoming}" IsVisible="{Binding !IsDeckMixOpen}"/>
+                                    <!-- During a mix the timeline is the waveform; this keeps seeking possible. -->
+                                    <controls:SeekLine Height="16" IsVisible="{Binding IsDeckMixOpen}" AutomationProperties.Name="Playback position"
+                                                       Progress="{Binding Position}" SeekCommand="{Binding SeekCommand}"
+                                                       Track="{StaticResource BrushBg4}" Fill="{StaticResource BrushAccent}"/>
                                 </Panel>
                                 <TextBlock Grid.Column="2" Classes="mono" Text="{Binding TotalTimeStr}" Foreground="{StaticResource BrushText1}"
                                            VerticalAlignment="Center" TextAlignment="Right"/>

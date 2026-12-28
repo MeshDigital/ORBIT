@@ -452,6 +452,7 @@ static partial class AppSnapshots
         yield return ("mini", () => _mini!.IsShade = false);
         _mini?.Close();
         _mini = null;
+        yield return ("classic-mixing", () => { At(16); events.Publish(new PlayerDeckChangedEvent(false, false)); });
         yield return ("lanes", () => { At(16);  events.Publish(new PlayerDeckChangedEvent(true, true)); });
         var width = window.Width;
         yield return ("narrow", () => window.Width = 900);

@@ -348,7 +348,7 @@
                     </Grid>
                 </Border>
 
-                <!-- The whole track: there once a track is opened, so seeking keeps working during a mix.
+                <!-- The whole track: there once a track is opened. During a mix the timeline above takes its place.
                      Before that there is nothing to seek, and the deck is one row. -->
                 <Grid x:Name="SeekRow" Margin="0,4,0,0" ColumnDefinitions="Auto,48,*,48" IsVisible="{Binding IsTrackOpen}">
                     <Border x:Name="Spectrum" Width="48" Height="24" Margin="0,0,12,0" ClipToBounds="True"
@@ -364,8 +364,9 @@
                     </Border>
                     <TextBlock Grid.Column="1" Classes="caption mono" Text="{Binding CurrentTimeStr}"
                                HorizontalAlignment="Left" VerticalAlignment="Center"/>
-                    <Panel Grid.Column="2" Height="24" Margin="8,0">
+                    <Panel Grid.Column="2" Margin="8,0">
                         <controls:WaveformControl WaveformData="{Binding CurrentTrack.WaveformData}"
+                                                  Height="24" IsVisible="{Binding !IsDeckMixOpen}"
                                                   AutomationProperties.Name="Playback waveform"
                                                   LowBand="{Binding CurrentTrack.LowData}"
                                                   MidBand="{Binding CurrentTrack.MidData}"
@@ -384,6 +385,10 @@
                         <controls:MixGhost Model="{Binding LiveMix}" Waveform="{Binding DeckNextTrack.WaveformData}"
                                            Fill="{StaticResource BrushOverlayIncoming}"
                                            IsVisible="{Binding !IsDeckMixOpen}"/>
+                        <!-- During a mix the timeline is the waveform; this keeps seeking possible. -->
+                        <controls:SeekLine Height="16" IsVisible="{Binding IsDeckMixOpen}" AutomationProperties.Name="Playback position"
+                                           Progress="{Binding Position}" SeekCommand="{Binding SeekCommand}"
+                                           Track="{StaticResource BrushBg4}" Fill="{StaticResource BrushAccent}"/>
                     </Panel>
                     <TextBlock Grid.Column="3" Classes="caption mono" Text="{Binding TotalTimeStr}"
                                HorizontalAlignment="Right" VerticalAlignment="Center"/>

@@ -118,10 +118,10 @@
             <Grid ColumnDefinitions="48,*,48" VerticalAlignment="Center">
                 <TextBlock Grid.Column="0" Classes="caption mono" Text="{Binding CurrentTimeStr}"
                            HorizontalAlignment="Left" VerticalAlignment="Center"/>
-                <!-- While a track mixes in, the lower row shows it with its own playhead; the engine
-                     keeps the outgoing track as the current one until the mix ends. -->
-                <Grid Grid.Column="1" Height="28" Margin="8,0" RowDefinitions="*,Auto">
+                <!-- One waveform: the track, or during a mix both tracks over each other. -->
+                <Panel Grid.Column="1" Margin="8,0">
                     <controls:WaveformControl WaveformData="{Binding CurrentTrack.WaveformData}"
+                                              Height="28" IsVisible="{Binding !IsDeckMixOpen}"
                                               AutomationProperties.Name="Playback waveform"
                                               LowBand="{Binding CurrentTrack.LowData}"
                                               MidBand="{Binding CurrentTrack.MidData}"
@@ -137,21 +137,28 @@
                                               ShowVocalGhost="{Binding WaveformShowVocalGhost}"
                                               ShowPhraseSections="{Binding WaveformShowPhraseSections}"
                                               VerticalAlignment="Stretch"/>
-                    <controls:WaveformControl Grid.Row="1" Height="12"
-                                              IsVisible="{Binding IsIncomingTrackVisible}"
-                                              AutomationProperties.Name="Incoming track waveform"
-                                              ToolTip.Tip="{Binding IncomingTrackCaption}"
-                                              WaveformData="{Binding IncomingTrack.WaveformData}"
-                                              LowBand="{Binding IncomingTrack.LowData}"
-                                              MidBand="{Binding IncomingTrack.MidData}"
-                                              HighBand="{Binding IncomingTrack.HighData}"
-                                              Progress="{Binding IncomingPosition}"
-                                              Background="Transparent"
-                                              PlayheadBrush="{StaticResource BrushAccent}"
-                                              UseNeonPalette="{Binding WaveformUseNeonPalette}"
-                                              Gain="{Binding WaveformGain}"
-                                              VerticalAlignment="Stretch"/>
-                </Grid>
+                    <StackPanel IsVisible="{Binding IsDeckMixOpen}">
+                        <controls:TransitionOverlayControl Classes="splits-on-hover" Height="28" AutomationProperties.Name="Mix timeline"
+                                                           ToolTip.Tip="{Binding DeckMixTitle}"
+                                                           Model="{Binding LiveMix}" FollowBars="{Binding DeckTimelineBars}" Lanes="{Binding DeckLanes}"
+                                                           OutgoingWaveform="{Binding CurrentTrack.WaveformData}"
+                                                           IncomingWaveform="{Binding DeckNextTrack.WaveformData}"
+                                                           PlayheadSeconds="{Binding LiveMixPositionSeconds}"
+                                                           OutgoingFill="{StaticResource BrushOverlayOutgoing}"
+                                                           IncomingFill="{StaticResource BrushOverlayIncoming}"
+                                                           OutgoingCurveBrush="{StaticResource BrushAccent}"
+                                                           IncomingCurveBrush="{StaticResource BrushInfo}"
+                                                           OverlapFill="{StaticResource BrushOverlayOverlap}"
+                                                           GridBrush="{StaticResource BrushBorder0}"
+                                                           LabelBrush="{StaticResource BrushText2}"
+                                                           MarkerBrush="{StaticResource BrushText1}"
+                                                           PlayheadBrush="{StaticResource BrushText0}"/>
+                        <!-- During a mix the timeline is the waveform; this keeps seeking possible. -->
+                        <controls:SeekLine Height="16" AutomationProperties.Name="Playback position"
+                                           Progress="{Binding Position}" SeekCommand="{Binding SeekCommand}"
+                                           Track="{StaticResource BrushBg4}" Fill="{StaticResource BrushAccent}"/>
+                    </StackPanel>
+                </Panel>
                 <TextBlock Grid.Column="2" Classes="caption mono" Text="{Binding TotalTimeStr}"
                            HorizontalAlignment="Right" VerticalAlignment="Center"/>
             </Grid>
