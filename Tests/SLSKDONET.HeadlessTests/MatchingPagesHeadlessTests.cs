@@ -20,6 +20,39 @@ namespace SLSKDONET.HeadlessTests;
 public sealed class MatchingPagesHeadlessTests
 {
     [Fact]
+    public void Settings_ThePortArrows_AreSaved_WhenYouMoveOn() => InWindow(1440, 900, s =>
+    {
+        s.Navigation.NavigateTo("Settings");
+        s.PumpUi(10);
+        var page = s.Window.GetVisualDescendants().OfType<SettingsPage>().Single(p => p.IsEffectivelyVisible);
+        page.FindControl<TabControl>("Tabs")!.SelectedIndex = 0;
+        s.PumpUi(5);
+        var settings = (SettingsViewModel)page.DataContext!;
+        var port = settings.SoulseekListenPort;
+        try
+        {
+            var box = page.GetVisualDescendants().OfType<NumericUpDown>().Single(n => n.IsEffectivelyVisible && n.Value == port);
+            var up = box.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.TemplatedControl>().Single(b => b.Name == "PART_IncreaseButton");
+            Click(up);
+            Assert.Equal(port + 1, box.Value);
+            Click(page.GetVisualDescendants().OfType<TextBox>().First(t => t.IsEffectivelyVisible && t.FindAncestorOfType<NumericUpDown>() is null));
+            Assert.Equal(port + 1, settings.SoulseekListenPort);
+        }
+        finally
+        {
+            settings.SoulseekListenPort = port;
+        }
+
+        void Click(Control control)
+        {
+            var at = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), s.Window)!.Value;
+            s.Window.MouseDown(at, Avalonia.Input.MouseButton.Left);
+            s.Window.MouseUp(at, Avalonia.Input.MouseButton.Left);
+            s.PumpUi(5);
+        }
+    });
+
+    [Fact]
     public void Settings_EveryCategoryHasTheSameWidth_AndTheSearchCoversThemAll() => InWindow(1440, 900, s =>
     {
         s.Navigation.NavigateTo("Settings");

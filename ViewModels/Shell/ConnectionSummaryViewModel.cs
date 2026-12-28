@@ -42,7 +42,8 @@ public sealed class ConnectionSummaryViewModel : INotifyPropertyChanged, IDispos
     /// <summary>Beside the dot: what the app is doing, or the connection when it is doing nothing.</summary>
     public string Label => string.IsNullOrWhiteSpace(_appStatus) || _appStatus == IdleStatus ? State : _appStatus;
 
-    public string SoulseekText => Connection.StatusText;
+    public string SoulseekText => Connection.IsConnected && Connection.ReachText.Length > 0
+        ? $"{Connection.StatusText}. {Connection.ReachText}" : Connection.StatusText;
     public string SpotifyText => Connection.IsSpotifyConnected ? "Connected" : "Not connected (optional)";
     public string SharingText => Sharing.ShareHealthTooltip;
 
@@ -62,7 +63,7 @@ public sealed class ConnectionSummaryViewModel : INotifyPropertyChanged, IDispos
     private void OnSourceChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is not (null or "" or nameof(ConnectionViewModel.IsConnected) or nameof(ConnectionViewModel.IsSpotifyConnected)
-            or nameof(ConnectionViewModel.StatusText) or nameof(StatusBarViewModel.ReputationLevel) or nameof(StatusBarViewModel.ShareHealthTooltip)
+            or nameof(ConnectionViewModel.StatusText) or nameof(ConnectionViewModel.ReachText) or nameof(StatusBarViewModel.ReputationLevel) or nameof(StatusBarViewModel.ShareHealthTooltip)
             or nameof(StatusBarViewModel.SharedFileCount)))
             return;
 

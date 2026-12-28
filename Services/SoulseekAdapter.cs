@@ -14,7 +14,6 @@ using System.Collections.ObjectModel;
 using System.Net;
 using System.Net.Sockets;
 using System.Reflection;
-using Open.Nat;
 
 namespace SLSKDONET.Services;
 
@@ -93,10 +92,13 @@ public partial class SoulseekAdapter : ISoulseekAdapter, IDisposable
     private readonly SemaphoreSlim _messageRateLimitLock = new(1, 1);
     private DateTime _messageBucketLastRefillUtc = DateTime.UtcNow;
     private double _messageBucketTokens = 1d;
-    private readonly SemaphoreSlim _upnpLock = new(1, 1);
-    private bool _upnpPortMapped;
-    private DateTime _lastUpnpAttemptUtc = DateTime.MinValue;
-    private static readonly TimeSpan UpnpAttemptCooldown = TimeSpan.FromMinutes(5);
+
+    /// <summary>Whether others can connect to us, and the state of the port on the router.</summary>
+    public Network.SoulseekReachability Reachability { get; } = new();
+
+    /// <summary>Keeps our port open on the router; replaced in tests.</summary>
+    internal Network.RouterPortKeeper RouterPort { get; set; }
+    private int? _appliedRouterPort;
 
     private readonly Network.ProtocolHardeningService _hardeningService;
     private readonly ConcurrentDictionary<string, byte> _excludedPhrases = new();
@@ -130,6 +132,7 @@ public partial class SoulseekAdapter : ISoulseekAdapter, IDisposable
         _shareIndex.CountsChanged += OnShareCountsChanged;
         _chatAttachments = chatAttachments;
         _frequentSourceService = frequentSourceService;
+        RouterPort = new Network.RouterPortKeeper(new Network.UpnpRouter(), Reachability, logger);
         _gate = new Sharing.DownloadGate(() => _config.DownloadGateEnabled, _config.IsUserTrusted, () => GateClock());
         _uploads = new Sharing.UploadQueue(
             () => new Sharing.UploadLimits(_config.UploadSlots, _config.UploadFilesPerPerson),
@@ -289,52 +292,13 @@ public partial class SoulseekAdapter : ISoulseekAdapter, IDisposable
         }
     }
 
-    private async Task EnsureUpnpPortMappingAsync(CancellationToken ct)
+    /// <summary>Opens, moves or closes the port on the router, to match the settings.</summary>
+    private void ApplyRouterPort(int listenPort)
     {
-        if (!_config.UseUPnP || _upnpPortMapped)
-            return;
-
-        if (DateTime.UtcNow - _lastUpnpAttemptUtc < UpnpAttemptCooldown)
-            return;
-
-        await _upnpLock.WaitAsync(ct);
-        try
-        {
-            if (!_config.UseUPnP || _upnpPortMapped)
-                return;
-
-            if (DateTime.UtcNow - _lastUpnpAttemptUtc < UpnpAttemptCooldown)
-                return;
-
-            _lastUpnpAttemptUtc = DateTime.UtcNow;
-            var listenPort = GetEffectiveListenPort(_config.ListenPort);
-
-            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            timeoutCts.CancelAfter(TimeSpan.FromSeconds(8));
-
-            try
-            {
-                var discoverer = new NatDiscoverer();
-                var natDevice = await discoverer.DiscoverDeviceAsync(PortMapper.Upnp, timeoutCts);
-                var mapping = new Mapping(Open.Nat.Protocol.Tcp, listenPort, listenPort, 3600, "ORBIT Soulseek listener");
-                await natDevice.CreatePortMapAsync(mapping);
-
-                _upnpPortMapped = true;
-                _logger.LogInformation("UPnP port mapping established for Soulseek listener on TCP {Port}", listenPort);
-            }
-            catch (OperationCanceledException) when (!ct.IsCancellationRequested)
-            {
-                _logger.LogInformation("UPnP discovery timed out for Soulseek listener mapping (TCP {Port})", listenPort);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogInformation(ex, "UPnP mapping skipped or failed non-fatally for TCP {Port}", listenPort);
-            }
-        }
-        finally
-        {
-            _upnpLock.Release();
-        }
+        var wanted = _config.UseUPnP ? listenPort : (int?)null;
+        if (wanted is { } port) RouterPort.Start(port);
+        else if (_appliedRouterPort is not null) _ = RouterPort.StopAsync();
+        _appliedRouterPort = wanted;
     }
 
     private static int[] BuildStagedSharePublishPlan(int totalFileCount)
@@ -505,6 +469,7 @@ public partial class SoulseekAdapter : ISoulseekAdapter, IDisposable
             listenPort: runtime.ListenPort,
             serverConnectionOptions: serverConnectionOptions,
             messageTimeout: messageTimeout,
+            minimumDiagnosticLevel: Soulseek.Diagnostics.DiagnosticLevel.Debug, // Reachability reads who connects
             // NOTE: Keep Soulseek search concurrency at 1 for correctness.
             // Under concurrent searches, callback payloads can be interleaved across active queries,
             // causing false "no results" decisions in discovery despite valid candidates existing.
@@ -845,6 +810,7 @@ public partial class SoulseekAdapter : ISoulseekAdapter, IDisposable
             var client = new SoulseekClient(minorVersion: AppConfig.SoulseekMinorVersion, options: clientOptions);
             _client = client;
             _lastAppliedRuntimeNetworkConfig = runtime;
+            Reachability.Reset(runtime.ListenPort);
 
             _logger.LogInformation(
                 "Soulseek client configured: minorVersion={MinorVersion}, messageTimeout={MessageTimeout}ms, listenPort={ListenPort}, maxSearches={MaxSearches}, maxDownloads={MaxDownloads}",
@@ -910,7 +876,11 @@ public partial class SoulseekAdapter : ISoulseekAdapter, IDisposable
 
             client.DiagnosticGenerated += (sender, args) =>
             {
-                if (!ReferenceEquals(sender, _client))
+                // The library's inner parts send most of these under their own name, so compare the client itself.
+                if (ReferenceEquals(client, _client)) Reachability.Observe(args.Message);
+
+                // The rest is about the client only; the last message worth keeping explains a dropped connection.
+                if (!ReferenceEquals(sender, _client) || args.Level > Soulseek.Diagnostics.DiagnosticLevel.Info)
                 {
                     return;
                 }
@@ -1061,8 +1031,8 @@ public partial class SoulseekAdapter : ISoulseekAdapter, IDisposable
                 password,
                 ct));
 
-            await EnsureUpnpPortMappingAsync(ct);
-            
+            ApplyRouterPort(runtime.ListenPort);
+
             _logger.LogInformation("Successfully connected to Soulseek as {Username}", _config.Username);
             _eventBus.Publish(new SoulseekConnectionStatusEvent("connected", _config.Username ?? "Unknown"));
 
@@ -1121,6 +1091,10 @@ public partial class SoulseekAdapter : ISoulseekAdapter, IDisposable
         }
 
         var runtime = CreateRuntimeNetworkConfigSnapshot();
+        if (IsLoggedIn && _appliedRouterPort != (_config.UseUPnP ? runtime.ListenPort : null))
+            ApplyRouterPort(runtime.ListenPort);
+
+        var portChanged = _lastAppliedRuntimeNetworkConfig?.ListenPort != runtime.ListenPort;
         if (_lastAppliedRuntimeNetworkConfig == runtime)
         {
             _logger.LogDebug(
@@ -1148,6 +1122,7 @@ public partial class SoulseekAdapter : ISoulseekAdapter, IDisposable
         var patch = CreateRuntimeNetworkOptionsPatch(runtime);
         var changed = await client.ReconfigureOptionsAsync(patch, ct);
         _lastAppliedRuntimeNetworkConfig = runtime;
+        if (portChanged) Reachability.Reset(runtime.ListenPort);
 
         _logger.LogInformation(
             "Applied Soulseek runtime network reconfigure: changed={Changed}, connectTimeout={ConnectTimeout}ms, listenPort={ListenPort}",
@@ -1287,12 +1262,21 @@ public partial class SoulseekAdapter : ISoulseekAdapter, IDisposable
     public async Task DisconnectAsync()
     {
         TryDisconnectClient("manual async disconnect");
-        await Task.CompletedTask;
+        // Quitting waits for this, so a router that doesn't answer gets two seconds; the lease ends by itself.
+        await Task.WhenAny(CloseRouterPortAsync(), Task.Delay(TimeSpan.FromSeconds(2)));
     }
 
     public void Disconnect()
     {
         TryDisconnectClient("manual disconnect");
+        _ = CloseRouterPortAsync();
+    }
+
+    private Task CloseRouterPortAsync()
+    {
+        if (_appliedRouterPort is null) return Task.CompletedTask;
+        _appliedRouterPort = null;
+        return RouterPort.StopAsync();
     }
 
     private bool TryDisconnectClient(string reason)
@@ -1374,6 +1358,7 @@ public partial class SoulseekAdapter : ISoulseekAdapter, IDisposable
             SafeDisposeClient(client, "adapter dispose");
         }
 
+        RouterPort.Dispose();
         _connectLock.Dispose();
         _rateLimitLock.Dispose();
     }
