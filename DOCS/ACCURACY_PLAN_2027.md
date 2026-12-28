@@ -25,7 +25,19 @@ Effort: **S** hours, **M** about a day, **L** several days.
 | AC6 | **Preview and live differ for Relaxed.** Live multiplies a linear fade by a linear band swap: about -9 dB in the bass halfway, against -3 dB in the preview. *Checked by calculation, not rendered.* | Render the preview through the live bus, then correct the curve. **Changes the sound: owner listens first.** | M | Preview/live difference, loudness dip |
 | AC7 | **The mix benchmark's audio mode renders the wrong speed.** `AudioMixEvaluator.cs:62` swaps the two BPMs, and overlaps are capped at 32 s. *Checked.* | Swap them back, lift the cap. | S | 172 to 174 BPM click pair gives about 0 ms |
 
-Until AC1 is done, avoid regenerating cues in bulk: it can make those tracks worse.
+### Results (2026-12-28)
+
+- **AC1, built.** Tried on a library copy: 2,296 tracks got their own label back, Rekordbox's phrases were read again for
+  2,591, and nothing outside `TrackPhrases` changed. **The gain in cue placement is small:** on the 70 tracks with
+  hand-placed drops, Drop 1 within a bar went from 34 % to 36 % and Drop 2 stayed at 32 %. Those are tracks that needed correcting, so
+  they are harder than average. Rekordbox's "Chorus" also often starts 8 or 16 bars before the drop. Better cues need
+  AC8 and the later cue steps, not this repair.
+- **AC2, reproduced and fixed.** The mix started 571-766 ms off after a pitch change and 95 ms off after a glide back; now within 5 ms.
+  "Mix now" still starts without looking at the beat.
+- **AC7, fixed.** Kick offset on the clear pairs of 25 library mixes went from 64 to 24 ms. What is left includes
+  offsets of about 167 ms, close to half a beat at 174 BPM: that fits AC3.
+
+Avoid regenerating cues in bulk until the AC1 repair has run on the library.
 
 ## Wave 2: a truth set
 
