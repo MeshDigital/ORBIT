@@ -42,6 +42,24 @@ public class CueForgeWaveformControl : Control
         AvaloniaProperty.Register<CueForgeWaveformControl, ObservableCollection<PhraseSegment>?>(nameof(PhraseSegments));
     public ObservableCollection<PhraseSegment>? PhraseSegments { get => GetValue(PhraseSegmentsProperty); set => SetValue(PhraseSegmentsProperty, value); }
 
+    public static readonly StyledProperty<double?> PlayerPositionProperty =
+        AvaloniaProperty.Register<CueForgeWaveformControl, double?>(nameof(PlayerPosition));
+    /// <summary>Where the app's player is in this track (seconds), or null when it is on another one. Its own
+    /// line, beside the playhead you place and listen from here.</summary>
+    public double? PlayerPosition { get => GetValue(PlayerPositionProperty); set => SetValue(PlayerPositionProperty, value); }
+
+    public static readonly StyledProperty<bool> IsPlayerPlayingProperty =
+        AvaloniaProperty.Register<CueForgeWaveformControl, bool>(nameof(IsPlayerPlaying));
+    /// <summary>False: the player is paused there, and its line is drawn faint.</summary>
+    public bool IsPlayerPlaying { get => GetValue(IsPlayerPlayingProperty); set => SetValue(IsPlayerPlayingProperty, value); }
+
+    public static readonly StyledProperty<IBrush?> PlayerBrushProperty =
+        AvaloniaProperty.Register<CueForgeWaveformControl, IBrush?>(nameof(PlayerBrush));
+    public IBrush? PlayerBrush { get => GetValue(PlayerBrushProperty); set => SetValue(PlayerBrushProperty, value); }
+
+    /// <summary>Opacity of the player's line while the player is paused.</summary>
+    internal const double PausedPlayerOpacity = 0.5;
+
     public static readonly StyledProperty<double> CurrentPlayPositionProperty =
         AvaloniaProperty.Register<CueForgeWaveformControl, double>(nameof(CurrentPlayPosition));
     public double CurrentPlayPosition { get => GetValue(CurrentPlayPositionProperty); set => SetValue(CurrentPlayPositionProperty, value); }
@@ -463,23 +481,39 @@ public class CueForgeWaveformControl : Control
     private void DrawPlayhead(DrawingContext ctx, Size size)
     {
         if (TrackDuration <= 0) return;
+        DrawLine(ctx, size, CurrentPlayPosition, PlayheadBrush, PlayheadPen);
+        // On top: when both are at the same place, it is the player you hear.
+        if (PlayerPosition is not { } player || _playerPen.For(PlayerBrush) is not { } pen) return;
+        using (ctx.PushOpacity(IsPlayerPlaying ? 1 : PausedPlayerOpacity))
+        {
+            double x = TimeToX(player, size.Width);
+            if (x >= 0 && x <= size.Width) ctx.DrawLine(PlayerPen.Edge, new Point(x, RulerHeight), new Point(x, size.Height - PhraseMapHeight));
+            DrawLine(ctx, size, player, PlayerBrush!, pen);
+        }
+    }
+
+    private readonly PlayerPen _playerPen = new();
+
+    /// <summary>A play line with its head, or an arrow at the edge it is beyond.</summary>
+    private void DrawLine(DrawingContext ctx, Size size, double seconds, IBrush brush, IPen pen)
+    {
         double bottom = size.Height - PhraseMapHeight;
-        double x = TimeToX(CurrentPlayPosition, size.Width);
+        double x = TimeToX(seconds, size.Width);
         if (x < 0)
         {
             using (ctx.PushTransform(Matrix.CreateTranslation(2, RulerHeight / 2)))
-                ctx.DrawGeometry(PlayheadBrush, null, EdgeArrowLeft);
+                ctx.DrawGeometry(brush, null, EdgeArrowLeft);
             return;
         }
         if (x > size.Width)
         {
             using (ctx.PushTransform(Matrix.CreateTranslation(size.Width - 2, RulerHeight / 2)))
-                ctx.DrawGeometry(PlayheadBrush, null, EdgeArrowRight);
+                ctx.DrawGeometry(brush, null, EdgeArrowRight);
             return;
         }
-        ctx.DrawLine(PlayheadPen, new Point(x, 0), new Point(x, bottom));
+        ctx.DrawLine(pen, new Point(x, 0), new Point(x, bottom));
         using (ctx.PushTransform(Matrix.CreateTranslation(x, 0)))
-            ctx.DrawGeometry(PlayheadBrush, null, PlayheadHead);
+            ctx.DrawGeometry(brush, null, PlayheadHead);
     }
 
     private void EnsureStaticBitmap(Size size)
@@ -1421,7 +1455,8 @@ public class CueForgeWaveformControl : Control
             if (change.NewValue is ObservableCollection<PhraseSegment> fresh) fresh.CollectionChanged += OnPhrasesCollectionChanged;
         }
 
-        if (change.Property == CurrentPlayPositionProperty)
+        if (change.Property == CurrentPlayPositionProperty || change.Property == PlayerPositionProperty ||
+            change.Property == IsPlayerPlayingProperty || change.Property == PlayerBrushProperty)
         {
             InvalidateVisual(); // playhead only — never rebuilds the cache
             return;

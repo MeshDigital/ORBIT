@@ -35,6 +35,24 @@ public sealed class TransitionOverlayControl : Control, global::Avalonia.Renderi
         AvaloniaProperty.Register<TransitionOverlayControl, WaveformAnalysisData?>(nameof(OutgoingWaveform));
     public static readonly StyledProperty<WaveformAnalysisData?> IncomingWaveformProperty =
         AvaloniaProperty.Register<TransitionOverlayControl, WaveformAnalysisData?>(nameof(IncomingWaveform));
+    public static readonly StyledProperty<double?> PlayerPositionProperty =
+        AvaloniaProperty.Register<TransitionOverlayControl, double?>(nameof(PlayerPosition));
+    /// <summary>Where the app's player is on this timeline (0 = mix-out), or null when it plays neither track.
+    /// Its own line, beside <see cref="PlayheadSeconds"/>, for the editors; the player's own views don't set it.</summary>
+    public double? PlayerPosition { get => GetValue(PlayerPositionProperty); set => SetValue(PlayerPositionProperty, value); }
+
+    public static readonly StyledProperty<bool> IsPlayerPlayingProperty =
+        AvaloniaProperty.Register<TransitionOverlayControl, bool>(nameof(IsPlayerPlaying));
+    /// <summary>False: the player is paused there, and its line is drawn faint.</summary>
+    public bool IsPlayerPlaying { get => GetValue(IsPlayerPlayingProperty); set => SetValue(IsPlayerPlayingProperty, value); }
+
+    public static readonly StyledProperty<IBrush?> PlayerBrushProperty =
+        AvaloniaProperty.Register<TransitionOverlayControl, IBrush?>(nameof(PlayerBrush));
+    public IBrush? PlayerBrush { get => GetValue(PlayerBrushProperty); set => SetValue(PlayerBrushProperty, value); }
+
+    /// <summary>Opacity of the player's line while the player is paused.</summary>
+    internal const double PausedPlayerOpacity = 0.5;
+
     public static readonly StyledProperty<double?> PlayheadSecondsProperty =
         AvaloniaProperty.Register<TransitionOverlayControl, double?>(nameof(PlayheadSeconds));
     public static readonly StyledProperty<System.Windows.Input.ICommand?> ShiftIncomingCommandProperty =
@@ -142,7 +160,7 @@ public sealed class TransitionOverlayControl : Control, global::Avalonia.Renderi
 
     static TransitionOverlayControl()
     {
-        AffectsRender<TransitionOverlayControl>(PlayheadSecondsProperty, SetFaderPointCommandProperty, SplitProperty);
+        AffectsRender<TransitionOverlayControl>(PlayheadSecondsProperty, PlayerPositionProperty, IsPlayerPlayingProperty, SetFaderPointCommandProperty, SplitProperty);
         FocusableProperty.OverrideDefaultValue<TransitionOverlayControl>(false);
     }
 
@@ -164,7 +182,7 @@ public sealed class TransitionOverlayControl : Control, global::Avalonia.Renderi
         }
         else if (change.Property == OutgoingCurveBrushProperty || change.Property == IncomingCurveBrushProperty ||
                  change.Property == GridBrushProperty || change.Property == LabelBrushProperty ||
-                 change.Property == MarkerBrushProperty || change.Property == PlayheadBrushProperty ||
+                 change.Property == MarkerBrushProperty || change.Property == PlayheadBrushProperty || change.Property == PlayerBrushProperty ||
                  change.Property == OutgoingFillProperty || change.Property == IncomingFillProperty ||
                  change.Property == OverlapFillProperty)
         {
@@ -306,7 +324,28 @@ public sealed class TransitionOverlayControl : Control, global::Avalonia.Renderi
             double px = TimeToX(p, model, w);
             ctx.DrawLine(_playheadPen, new Point(px, 0), new Point(px, h));
         }
+        if (PlayerPosition is { } player && _playerPen.For(PlayerBrush) is { } pen)
+        {
+            using var _ = ctx.PushOpacity(IsPlayerPlaying ? 1 : PausedPlayerOpacity);
+            double x = TimeToX(player, model, w);
+            // Before or after the part shown: an arrow says which way it is.
+            if (x < 0 || x > w)
+                using (ctx.PushTransform(Matrix.CreateTranslation(x < 0 ? 2 : w - 2, h / 2)))
+                    ctx.DrawGeometry(PlayerBrush, null, x < 0 ? PlayerBefore : PlayerAfter);
+            else
+            {
+                ctx.DrawLine(PlayerPen.Edge, new Point(x, RulerHeight), new Point(x, h));
+                ctx.DrawLine(pen, new Point(x, 0), new Point(x, h));
+            }
+        }
     }
+
+    private readonly PlayerPen _playerPen = new();
+    // Made on first use: loading the class must not need a graphics platform.
+    private static Geometry? _playerBefore;
+    private static Geometry PlayerBefore => _playerBefore ??= Geometry.Parse("M 0 0 L 7 -5 L 7 5 Z");
+    private static Geometry? _playerAfter;
+    private static Geometry PlayerAfter => _playerAfter ??= Geometry.Parse("M 0 0 L -7 -5 L -7 5 Z");
 
     private const double CueLabelHeight = 13, CueTick = 18;
 

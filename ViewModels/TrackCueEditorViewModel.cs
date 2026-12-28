@@ -176,6 +176,9 @@ public sealed class TrackCueEditorViewModel : ReactiveObject, ICueAudition, IDis
     public Action? ResumeMainPlayback { get; set; }
     private bool _holdingMainPlayback;
 
+    /// <summary>You started the player yourself: ending the audition leaves it as it then is.</summary>
+    internal void ReleaseMainPlayback() => _holdingMainPlayback = false;
+
     /// <summary>Plays this deck from <paramref name="seconds"/> through the preview player, pausing
     /// the main player first if it's playing (resumed on save or <see cref="EndAudition"/>).</summary>
     public void Audition(double seconds)

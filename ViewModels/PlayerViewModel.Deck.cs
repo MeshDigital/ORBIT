@@ -30,6 +30,7 @@ namespace SLSKDONET.ViewModels
                 OnPropertyChanged(nameof(DeckNextLabel));
                 OnPropertyChanged(nameof(CanEditDeckMix));
                 OnPropertyChanged(nameof(ShowDeckNext));
+                _ = LoadWaveformAsync(value);
             }
         }
 

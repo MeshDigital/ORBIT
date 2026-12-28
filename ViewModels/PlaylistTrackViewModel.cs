@@ -1139,6 +1139,19 @@ public partial class PlaylistTrackViewModel : INotifyPropertyChanged, Library.IL
         }
     }
 
+    /// <summary>A track of the saved queue comes back without its waveform; the player fills it in for the
+    /// tracks it shows. Nothing happens when the track has one, or was never analysed.</summary>
+    internal void FillWaveform(SLSKDONET.Data.Entities.AudioFeaturesEntity? features)
+    {
+        if (Model is null || HasWaveformData || features?.WaveformBlob is not { Length: > 0 } blob) return;
+        (Model.WaveformData, Model.RmsData, Model.LowData, Model.MidData, Model.HighData) =
+            SLSKDONET.Services.LibraryService.ResolveWaveformBands(null, null, null, null, null, blob, features.WaveformBlobSampleCount);
+        if (Model.CanonicalDuration is not > 0 && features.TrackDuration > 0) Model.CanonicalDuration = (int)(features.TrackDuration * 1000);
+        _cachedWaveformData = null;
+        OnPropertyChanged(nameof(WaveformData));
+        OnPropertyChanged(nameof(HasWaveformData));
+    }
+
     // Band extraction for legacy WaveformControl bindings
     public byte[] LowData => WaveformData.LowData;
     public byte[] MidData => WaveformData.MidData;

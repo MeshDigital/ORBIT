@@ -28,6 +28,20 @@ public sealed class CueBrowserItem : ReactiveObject
     public double? Energy { get; init; }
     public double? Bpm { get; init; }
 
+    private bool _isPlaying;
+    /// <summary>The player is playing this track, or mixing it in.</summary>
+    public bool IsPlaying { get => _isPlaying; private set => this.RaiseAndSetIfChanged(ref _isPlaying, value); }
+
+    private double _playingPercent;
+    public double PlayingPercent { get => _playingPercent; private set => this.RaiseAndSetIfChanged(ref _playingPercent, value); }
+
+    /// <summary>How far the player is in this track (0–1), or null when it isn't playing it.</summary>
+    internal void ShowPlaying(double? fraction)
+    {
+        IsPlaying = fraction != null;
+        PlayingPercent = Math.Round((fraction ?? 0) * 100, 1); // the bar is short: no need to redraw it 30 times a second
+    }
+
     private CueTransitionConnector? _nextTransition;
     /// <summary>How playback goes from this track to the next one in the playlist; null until
     /// planned, and for the last track.</summary>
