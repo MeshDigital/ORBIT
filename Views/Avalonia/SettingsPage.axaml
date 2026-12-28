@@ -129,7 +129,7 @@
                     <controls:FormColumn Classes="tab-body">
 
                         <StackPanel Classes="settings-section"
-                                    IsVisible="{Binding SettingsSearchText, Converter={StaticResource Match}, ConverterParameter='Soulseek Connection username auto-connect startup remember password connect disconnect reconnect'}">
+                                    IsVisible="{Binding SettingsSearchText, Converter={StaticResource Match}, ConverterParameter='Soulseek Connection username auto-connect startup remember password connect disconnect reconnect port router upnp firewall reach'}">
                             <TextBlock Classes="section" Text="SOULSEEK"/>
                             <Border Classes="card">
                                 <StackPanel>
@@ -177,6 +177,34 @@
                                             <TextBlock Classes="body" Text="Remember password"/>
                                         </StackPanel>
                                         <ToggleSwitch Grid.Column="1" IsChecked="{Binding SoulseekRememberPassword, Mode=TwoWay}"/>
+                                    </Grid>
+                                    <Border Classes="divider"/>
+                                    <Grid Classes="row" ColumnDefinitions="*,Auto">
+                                        <StackPanel Classes="label">
+                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                <Ellipse Classes="status-dot" VerticalAlignment="Center"
+                                                         Classes.success="{Binding SoulseekIsReachable}" Classes.warning="{Binding SoulseekIsUnreachable}"/>
+                                                <TextBlock Classes="body" Text="Can others reach you?"/>
+                                            </StackPanel>
+                                            <TextBlock Classes="caption" Text="{Binding SoulseekReachText}"/>
+                                        </StackPanel>
+                                    </Grid>
+                                    <Border Classes="divider"/>
+                                    <Grid Classes="row" ColumnDefinitions="*,Auto">
+                                        <StackPanel Classes="label">
+                                            <TextBlock Classes="body" Text="Open the port on my router"/>
+                                            <TextBlock Classes="caption" Text="{Binding SoulseekRouterText}"/>
+                                        </StackPanel>
+                                        <ToggleSwitch Grid.Column="1" IsChecked="{Binding SoulseekOpensRouterPort, Mode=TwoWay}"/>
+                                    </Grid>
+                                    <Border Classes="divider"/>
+                                    <Grid Classes="row" ColumnDefinitions="*,Auto">
+                                        <StackPanel Classes="label">
+                                            <TextBlock Classes="body" Text="Port"/>
+                                            <TextBlock Classes="caption" Text="TCP. Forwarding it by hand? Use this number."/>
+                                        </StackPanel>
+                                        <NumericUpDown Grid.Column="1" Value="{Binding SoulseekListenPort, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                                       Minimum="1024" Maximum="65535" Increment="1" FormatString="0"/>
                                     </Grid>
                                 </StackPanel>
                             </Border>

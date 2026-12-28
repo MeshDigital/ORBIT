@@ -339,7 +339,10 @@ public partial class SettingsViewModel
         private set
         {
             if (SetProperty(ref _soulseekIsConnected, value))
+            {
                 OnPropertyChanged(nameof(SoulseekIsDisconnected));
+                RaiseReachability();
+            }
         }
     }
     public bool SoulseekIsDisconnected => !_soulseekIsConnected;
@@ -526,6 +529,7 @@ public partial class SettingsViewModel
 
         // Initialize connected state and subscribe to lifecycle events
         SoulseekIsConnected = _soulseek.IsConnected;
+        if (_soulseek.Reachability is { } reachability) reachability.Changed += OnReachabilityChanged;
         _soulseekLifecycleSubscription = _eventBus
             .GetEvent<ConnectionLifecycleStateChangedEvent>()
             .Subscribe(OnSoulseekLifecycleChanged);
