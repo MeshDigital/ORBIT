@@ -211,6 +211,90 @@ public partial class MixTransitionViewModel
         }
     }
 
+    // ── Cue Forge's Mix view: two waveforms that work like the Cues view's (#911 CM1) ─────
+
+    public MixDeckViewModel OutgoingDeck { get; private set; } = null!;
+    public MixDeckViewModel IncomingDeck { get; private set; } = null!;
+
+    /// <summary>The track last touched; the shortcuts act on it.</summary>
+    public MixDeckViewModel ActiveDeck => ReferenceEquals(ActiveEditor, IncomingEditor) ? IncomingDeck : OutgoingDeck;
+
+    internal void ActivateDeck(MixDeckViewModel deck) => ActiveEditor = deck.Editor;
+
+    public string ZoomInTip => IsInCueForge ? "Zoom in (this deck), or use the mouse wheel over the waveform"
+        : "Zoom in (this deck). Ctrl+wheel over the waveform zooms too.";
+
+    /// <summary>A mix point that moves within the view leaves the view alone in Cue Forge, so nothing jumps
+    /// under the mouse; elsewhere, or out of view, the deck centers on it (null).</summary>
+    private double? KeptView(double view, double zoom, double mixPoint, double duration)
+    {
+        if (!IsInCueForge || duration <= 0) return null;
+        double at = mixPoint / duration;
+        return at >= view && at <= view + 1 / zoom ? view : null;
+    }
+
+    private void ShowDecksAtMixPoints()
+    {
+        if (!IsInCueForge) return;
+        _outgoingManualOffset = _incomingManualOffset = null;
+        ActiveEditor = OutgoingEditor;
+        OutgoingDeck.OnPairLoaded();
+        IncomingDeck.OnPairLoaded();
+    }
+
+    /// <summary>The mix-point handle's drop: the waveform already snapped it.</summary>
+    internal void MoveMixPointExactly(bool isOutgoing, double seconds)
+    {
+        if (!HasLoadedPair) return;
+        seconds = Math.Clamp(seconds, 0, isOutgoing ? OutgoingDurationSeconds : IncomingDurationSeconds);
+        if (Math.Abs(seconds - (isOutgoing ? EffectiveSourceTriggerSeconds : TargetTriggerSeconds)) < 1e-6) return;
+        RecordMixPointUndo();
+        MoveMixPoint(isOutgoing, seconds);
+        StatusMessage = $"{(isOutgoing ? "Mix-out" : "Mix-in")} at {FormatTimestamp(seconds)} · Ctrl+Z to undo";
+    }
+
+    // Undo steps of the mix point (null) and of both cue sessions, oldest first.
+    private readonly List<TrackCueEditorViewModel?> _undoOrder = new();
+
+    private void TrackUndoOrder(TrackCueEditorViewModel editor)
+    {
+        // What a cue edit did (it may also have cleared the automatic cues) is told where it happened:
+        // under the decks, or in the cue strip when that is open.
+        editor.Session.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(CueEditorSession.StatusText) && IsInCueForge && !IsCueEditMode && editor.Session.StatusText is { Length: > 0 } text)
+                StatusMessage = text;
+        };
+        int depth = 0;
+        editor.Session.UndoDepthChanged += now =>
+        {
+            for (; depth < now; depth++) _undoOrder.Add(editor);
+            for (; depth > now; depth--)
+                if (_undoOrder.LastIndexOf(editor) is var i and >= 0) _undoOrder.RemoveAt(i);
+        };
+    }
+
+    /// <summary>Undoes whatever was done last: a cue edit on either track, or a mix-point change.</summary>
+    public void UndoLastEdit()
+    {
+        while (_undoOrder.Count > 0)
+        {
+            var last = _undoOrder[^1];
+            int count = _undoOrder.Count;
+            if (last == null)
+            {
+                _undoOrder.RemoveAt(count - 1);
+                if (!CanUndoMixPoint) continue; // dropped from the bounded history
+                UndoMixPoint();
+                return;
+            }
+            ActiveEditor = last;
+            if (last.Session.CanUndo) { last.Session.UndoCommand.Execute().Subscribe(); return; }
+            _undoOrder.RemoveAt(count - 1);
+        }
+        if (CanUndoMixPoint) UndoMixPoint();
+    }
+
     /// <summary>Rebuilds both rails and pickers from the decks' cue sessions (every cue edit).</summary>
     private void RefreshCueRails()
     {

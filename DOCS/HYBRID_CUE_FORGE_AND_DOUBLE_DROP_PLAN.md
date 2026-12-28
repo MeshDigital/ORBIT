@@ -48,7 +48,7 @@ loop runs before the next track takes over.
 
 **Steps, each its own pull request**
 
-1. **CM1: a Mix view in Cue Forge.** A `Cues | Mix` switch at the top. Cues is today's page. Mix shows the
+1. **CM1: a Mix view in Cue Forge.** *Built 2026-12-28.* Both tracks use the Cues view's own waveform control and shortcuts, plus a draggable Mix out / Mix in handle. Beat-grid tools and phrase editing stay in the Cues view. A `Cues | Mix` switch at the top. Cues is today's page. Mix shows the
    layout above at full width, with out and in points, technique, length and one Preview button (Space).
    Clicking the link between two tracks opens it. Previous and Next step through the playlist's transitions. It replaces the 560 px panel, with the same view model underneath.
 2. **CM2: bass, mid and treble per track.** Three levels for each track during the mix, and where the bass
@@ -73,6 +73,24 @@ loop runs before the next track takes over.
      "check the beat grid" and opens it in Cue Forge. Syncing to a wrong grid sounds worse than no sync.
    - *Pitch:* matching tempo also shifts the pitch today. Key lock stays a separate decision (HC5, licences).
 
+7. **CM7: find the pairs that clash, and fix their cues in a quick-shot round.** Asked for on 2026-12-28. It
+   builds on CM1. Two parts, each its own pull request:
+   - **CM7a: the check.** Each connector in the track list says when a mix probably won't work, and why. A
+     "Needs work" filter collects those tracks. These signals exist today and only have to be brought together:
+     tempos that can't sync, overlapping vocals (`TransitionPlan.VocalClash`), a doubtful beat grid
+     (`GridReviewQuery`), and missing cues.
+   - *Really out of line* is new: compare the beats heard in both tracks across the overlap (onset
+     cross-correlation at the planned tempo) and report the offset in milliseconds. It is measured on a library
+     copy first. It becomes a warning only if it finds the known bad grids without flagging good pairs.
+     It never moves a grid or a cue by itself.
+   - **CM7b: quick shot.** ORBIT deals the tracks that need work one at a time and plays a short part around the
+     likely spot. Press 1 and 2 to set the two cues while it plays, on the beat. Enter keeps them and deals the
+     next track, Backspace tries again, S skips. A counter shows how many are done and how many are left. The
+     keys place cues with the same code as Cue Forge, so countdown cues, pads and undo work as they do there.
+     Protected cue sets are skipped, and a round can be undone per track.
+   - *To confirm with the owner:* whether cue 1 and cue 2 are Drop 1 and Drop 2 (what the keys 1 and 2 place in
+     Cue Forge today) or the mix-in and mix-out points.
+
 CM2, CM3 and CM6 change what people hear, so the owner listens before they are merged.
 
 ## Status
@@ -80,7 +98,7 @@ CM2, CM3 and CM6 change what people hear, so the owner listens before they are m
 | Phase | What | Status |
 |---|---|---|
 | HC1 | Transition connectors in Cue Forge's track list | **Done.** A connector under each playlist track shows what playback will play into the next one ("Auto · Drop Handover · 32 bars", "Yours · …", "Auto · echo-out"). The reason is in the tooltip and a dot marks a saved transition. Hidden while the list is filtered. |
-| HC2 | Transition inspector overlay | **First version.** Clicking a connector opens the Library side panel's transition editor as an overlay beside the list, so the waveform stays in view. It has the Technique list (Auto names its pick; the cue-timed transitions; fixed-length presets; user presets), bar length, the "How it plays" overlay, mix points with cue pickers and nudges, preview and save. Its Cue Forge links open a track in place, and Back reopens the transition. **Still open:** offer only the bar lengths the cues allow, and a "what it does" line generated from the transition model. |
+| HC2 | Transition inspector overlay | **Replaced by CM1**, the full-width Mix view. The first version: Clicking a connector opens the Library side panel's transition editor as an overlay beside the list, so the waveform stays in view. It has the Technique list (Auto names its pick; the cue-timed transitions; fixed-length presets; user presets), bar length, the "How it plays" overlay, mix points with cue pickers and nudges, preview and save. Its Cue Forge links open a track in place, and Back reopens the transition. **Still open:** offer only the bar lengths the cues allow, and a "what it does" line generated from the transition model. |
 | HC3 | Transition markers on Cue Forge's own waveform | Not started. |
 | HC4 | Rules on user presets (minimum run-up, earliest bass point, vocal priority, tempo tolerance) | Not started. |
 | HC5 | Tempo options (configurable tolerance; key lock is a separate licensing decision) | Not started. "Play the mix at one tempo" is the groundwork. |

@@ -92,8 +92,8 @@ public partial class MixTransitionViewModel : ReactiveObject, IDisposable
         // The app's player: when it plays A or B (or mixes B in), the decks and the overlay show where.
         if (serviceProvider.GetService(typeof(NowPlayingClock)) is NowPlayingClock clock)
             _nowPlaying = clock.Samples.ObserveOn(RxApp.MainThreadScheduler).Subscribe(ApplyNowPlaying);
-        OutgoingEditor.Session.WhenAnyValue(s => s.CueRevision).Subscribe(_ => RefreshCueViews());
-        IncomingEditor.Session.WhenAnyValue(s => s.CueRevision).Subscribe(_ => RefreshCueViews());
+        OutgoingEditor.Session.WhenAnyValue(s => s.CueRevision).Subscribe(_ => { FollowUndoneCueMove(isOutgoing: true); RefreshCueViews(); });
+        IncomingEditor.Session.WhenAnyValue(s => s.CueRevision).Subscribe(_ => { FollowUndoneCueMove(isOutgoing: false); RefreshCueViews(); });
         OutgoingEditor.TriggerRequested += (_, t) => { RecordMixPointUndo(); NudgeSeconds = 0; SourceTriggerSeconds = t; };
         IncomingEditor.TriggerRequested += (_, t) => { RecordMixPointUndo(); TargetTriggerSeconds = t; };
         _protectionChangedSubscription = _eventBus.GetEvent<SLSKDONET.Events.CueSetProtectionChangedEvent>()
@@ -106,8 +106,12 @@ public partial class MixTransitionViewModel : ReactiveObject, IDisposable
                     _ = IncomingEditor.RefreshCueSetProtectionAsync();
             });
         // Moving the cue a trigger sits on moves the trigger with it.
-        OutgoingEditor.CueMoved += (_, m) => { if (Math.Abs(SourceTriggerSeconds - m.From) < 0.01) SourceTriggerSeconds = m.To; };
-        IncomingEditor.CueMoved += (_, m) => { if (Math.Abs(TargetTriggerSeconds - m.From) < 0.01) TargetTriggerSeconds = m.To; };
+        OutgoingEditor.CueMoved += (_, m) => FollowMovedCue(isOutgoing: true, m.From, m.To);
+        IncomingEditor.CueMoved += (_, m) => FollowMovedCue(isOutgoing: false, m.From, m.To);
+        OutgoingDeck = new MixDeckViewModel(this, OutgoingEditor, isOutgoing: true);
+        IncomingDeck = new MixDeckViewModel(this, IncomingEditor, isOutgoing: false);
+        TrackUndoOrder(OutgoingEditor);
+        TrackUndoOrder(IncomingEditor);
 
         // The drop cue template is one app-wide setting held by the CueSessionRegistry, so both
         // decks, Cue Forge and cue generation always agree on it.
@@ -126,6 +130,8 @@ public partial class MixTransitionViewModel : ReactiveObject, IDisposable
             // Auditioning a cue holds the main mix (resumed when the cues are saved).
             editor.HoldMainPlayback = () =>
             {
+                // The transition preview already paused it: this deck takes that pause over.
+                if (_previewHoldsMainPlayback) { _previewHoldsMainPlayback = false; return true; }
                 var player = serviceProvider.GetService(typeof(PlayerViewModel)) as PlayerViewModel;
                 if (player is not { IsPlaying: true }) return false;
                 player.TogglePlayPauseCommand.Execute(null);
@@ -269,7 +275,15 @@ public partial class MixTransitionViewModel : ReactiveObject, IDisposable
         _previewPositionPoll = null;
         _previewPositionSeconds = null;
         RaisePreviewPositionChanged();
+        if (!_previewHoldsMainPlayback) return;
+        _previewHoldsMainPlayback = false;
+        if (MainPlayer is { IsPlaying: false } player) player.TogglePlayPauseCommand.Execute(null);
     }
+
+    private PlayerViewModel? MainPlayer => _serviceProvider.GetService(typeof(PlayerViewModel)) as PlayerViewModel;
+
+    /// <summary>The transition preview paused the main player, and starts it again when it ends.</summary>
+    private bool _previewHoldsMainPlayback;
 
     private void OnLibraryPreviewStopped(object? sender, EventArgs e) =>
         Avalonia.Threading.Dispatcher.UIThread.Post(() =>
@@ -287,6 +301,8 @@ public partial class MixTransitionViewModel : ReactiveObject, IDisposable
         _nowPlaying = null;
         _previewPlayer.PreviewStopped -= OnPreviewStopped;
         if (_libraryPreviewPlayer != null) _libraryPreviewPlayer.PreviewStopped -= OnLibraryPreviewStopped;
+        OutgoingDeck.Dispose();
+        IncomingDeck.Dispose();
         OutgoingEditor.Dispose();
         IncomingEditor.Dispose();
     }
@@ -312,7 +328,8 @@ public partial class MixTransitionViewModel : ReactiveObject, IDisposable
         get
         {
             var duration = OutgoingDurationSeconds;
-            var at = _previewPositionSeconds.HasValue
+            // Cue Forge's decks open at the mix point and stay put; each turns its own page (MixDeckViewModel).
+            var at = IsInCueForge ? EffectiveSourceTriggerSeconds : _previewPositionSeconds.HasValue
                 ? PreviewPlayheadOutgoingSeconds ?? EffectiveSourceTriggerSeconds
                 : _liveOutgoingSeconds ?? EffectiveSourceTriggerSeconds;
             return duration > 0 ? (float)Math.Clamp(at / duration, 0.0, 1.0) : 1f;
@@ -324,7 +341,7 @@ public partial class MixTransitionViewModel : ReactiveObject, IDisposable
         get
         {
             var duration = IncomingDurationSeconds;
-            var at = _previewPositionSeconds.HasValue
+            var at = IsInCueForge ? TargetTriggerSeconds : _previewPositionSeconds.HasValue
                 ? PreviewPlayheadIncomingSeconds ?? TargetTriggerSeconds
                 : _liveIncomingSeconds ?? TargetTriggerSeconds;
             return duration > 0 ? (float)Math.Clamp(at / duration, 0.0, 1.0) : 0f;
@@ -547,8 +564,9 @@ public partial class MixTransitionViewModel : ReactiveObject, IDisposable
         get => _nudgeSeconds;
         set
         {
+            double view = OutgoingViewOffset;
             this.RaiseAndSetIfChanged(ref _nudgeSeconds, value);
-            _outgoingManualOffset = null;
+            _outgoingManualOffset = KeptView(view, OutgoingZoomLevel, EffectiveSourceTriggerSeconds, OutgoingDurationSeconds);
             this.RaisePropertyChanged(nameof(EffectiveSourceTriggerSeconds));
             this.RaisePropertyChanged(nameof(SourceTriggerDisplay));
             this.RaisePropertyChanged(nameof(ProgressA));
@@ -567,8 +585,9 @@ public partial class MixTransitionViewModel : ReactiveObject, IDisposable
         get => _sourceTriggerSeconds;
         set
         {
+            double view = OutgoingViewOffset;
             this.RaiseAndSetIfChanged(ref _sourceTriggerSeconds, value);
-            _outgoingManualOffset = null;
+            _outgoingManualOffset = KeptView(view, OutgoingZoomLevel, EffectiveSourceTriggerSeconds, OutgoingDurationSeconds);
             this.RaisePropertyChanged(nameof(EffectiveSourceTriggerSeconds));
             this.RaisePropertyChanged(nameof(SourceTriggerDisplay));
             this.RaisePropertyChanged(nameof(ProgressA));
@@ -589,8 +608,9 @@ public partial class MixTransitionViewModel : ReactiveObject, IDisposable
         get => _targetTriggerSeconds;
         set
         {
+            double view = IncomingViewOffset;
             this.RaiseAndSetIfChanged(ref _targetTriggerSeconds, value);
-            _incomingManualOffset = null;
+            _incomingManualOffset = KeptView(view, IncomingZoomLevel, value, IncomingDurationSeconds);
             this.RaisePropertyChanged(nameof(TargetTriggerDisplay));
             this.RaisePropertyChanged(nameof(ProgressB));
             this.RaisePropertyChanged(nameof(IncomingViewOffset));
@@ -798,6 +818,37 @@ public partial class MixTransitionViewModel : ReactiveObject, IDisposable
         IncomingCues = VisibleCues(IncomingEditor.Session.Cues).ToList();
         RefreshCueRails();
         RefreshMissingCues();
+        RefreshOverlay(); // it draws both tracks' cues
+    }
+
+    // The last cue move that took a mix point along, per track, so undoing the move brings it back.
+    private (double From, double To)? _outgoingCueMove, _incomingCueMove;
+
+    private void MoveMixPoint(bool isOutgoing, double seconds)
+    {
+        if (!isOutgoing) { TargetTriggerSeconds = seconds; return; }
+        _nudgeSeconds = 0;
+        this.RaisePropertyChanged(nameof(NudgeSeconds));
+        SourceTriggerSeconds = seconds;
+    }
+
+    /// <summary>Moving the cue a mix point sits on moves the mix point with it.</summary>
+    private void FollowMovedCue(bool isOutgoing, double from, double to)
+    {
+        if (Math.Abs((isOutgoing ? EffectiveSourceTriggerSeconds : TargetTriggerSeconds) - from) >= 0.01) return;
+        if (isOutgoing) _outgoingCueMove = (from, to); else _incomingCueMove = (from, to);
+        MoveMixPoint(isOutgoing, to);
+    }
+
+    /// <summary>Undo and redo of that move: the mix point goes to whichever end the cue is at now.</summary>
+    private void FollowUndoneCueMove(bool isOutgoing)
+    {
+        if ((isOutgoing ? _outgoingCueMove : _incomingCueMove) is not { } move) return;
+        var deck = isOutgoing ? OutgoingEditor : IncomingEditor;
+        double at = isOutgoing ? EffectiveSourceTriggerSeconds : TargetTriggerSeconds;
+        double other = Math.Abs(at - move.To) < 0.01 ? move.From : Math.Abs(at - move.From) < 0.01 ? move.To : double.NaN;
+        if (double.IsNaN(other) || FindCue(deck, at) != null || FindCue(deck, other) == null) return;
+        MoveMixPoint(isOutgoing, other);
     }
 
     private IEnumerable<OrbitCue> VisibleCues(IEnumerable<OrbitCue> cues) =>
@@ -817,16 +868,58 @@ public partial class MixTransitionViewModel : ReactiveObject, IDisposable
         {
             this.RaiseAndSetIfChanged(ref _isCueEditMode, value);
             this.RaisePropertyChanged(nameof(CueFlagTip));
+            this.RaisePropertyChanged(nameof(CuesAreDraggable));
             RefreshCueViews();
             if (!value) { OutgoingEditor.EndAudition(); IncomingEditor.EndAudition(); }
         }
     }
 
+    private bool _isInCueForge;
+    /// <summary>Shown as Cue Forge's Mix view (#911 CM1): cues can always be dragged there and all of
+    /// them are shown. Auto-Mix and the side panel only pick mix points until "Edit cues" is on.</summary>
+    public bool IsInCueForge
+    {
+        get => _isInCueForge;
+        set
+        {
+            if (_isInCueForge == value) return;
+            this.RaiseAndSetIfChanged(ref _isInCueForge, value);
+            this.RaisePropertyChanged(nameof(CuesAreDraggable));
+            this.RaisePropertyChanged(nameof(CueFlagTip));
+            this.RaisePropertyChanged(nameof(OpenCuesLabel));
+            if (value) MixCuesOnly = false;
+            this.RaisePropertyChanged(nameof(ZoomInTip));
+            foreach (var session in new[] { OutgoingEditor.Session, IncomingEditor.Session })
+            {
+                // As in the Cues view: a drag snaps under the pointer (Shift = free) and doesn't start playing.
+                session.SnapOnDragRelease = !value;
+                session.AuditionAfterEdits = !value;
+                session.SnapResolution = value ? "Beat" : "Bar";
+            }
+        }
+    }
+
+    public bool CuesAreDraggable => IsCueEditMode || IsInCueForge;
+
+    /// <summary>The deck button that opens the track on its own.</summary>
+    public string OpenCuesLabel => IsInCueForge ? "All cue tools" : "Cue Forge";
+
     public ReactiveCommand<Unit, Unit> ShareMixOutCommand { get; }
     public ReactiveCommand<Unit, Unit> ShareMixInCommand { get; }
 
     /// <summary>The deck whose cue was selected last — the one the arrow keys fine-tune.</summary>
-    public TrackCueEditorViewModel? ActiveEditor { get; private set; }
+    public TrackCueEditorViewModel? ActiveEditor
+    {
+        get => _activeEditor;
+        private set
+        {
+            if (ReferenceEquals(_activeEditor, value)) return;
+            _activeEditor = value;
+            OutgoingDeck?.RaiseIsActive();
+            IncomingDeck?.RaiseIsActive();
+        }
+    }
+    private TrackCueEditorViewModel? _activeEditor;
 
     /// <summary>"-beat"/"+beat" (←/→), "-bar"/"+bar" (Shift), "-fine"/"+fine" (Ctrl, 10 ms).</summary>
     public ReactiveCommand<string, Unit> NudgeActiveCueCommand { get; }
@@ -838,6 +931,7 @@ public partial class MixTransitionViewModel : ReactiveObject, IDisposable
     /// <summary>Tooltip of the deck waveforms' cue flags.</summary>
     public string CueFlagTip => IsCueEditMode
         ? "Click to play from here · drag to move"
+        : CuesAreDraggable ? "Click to play from here and mix there · drag to move the cue"
         : "Click to play from here and mix there";
 
     private static OrbitCue? FindCue(TrackCueEditorViewModel deck, double seconds) =>
@@ -937,6 +1031,7 @@ public partial class MixTransitionViewModel : ReactiveObject, IDisposable
             SourceTriggerSeconds, NudgeSeconds, TargetTriggerSeconds,
             _djFaderIncomingStartGain, _djFaderRiseStart, _djFaderRiseEnd, _djFaderBassSwap, _djFaderOutgoingFadeStart));
         CanUndoMixPoint = true;
+        _undoOrder.Add(null);
     }
 
     private void UndoMixPoint()
@@ -961,6 +1056,7 @@ public partial class MixTransitionViewModel : ReactiveObject, IDisposable
     {
         _mixPointUndo.Clear();
         CanUndoMixPoint = false;
+        _undoOrder.RemoveAll(e => e == null);
     }
 
     // ── Overlay view (A out + B in on one timeline) ──────────────────────────────────────
@@ -1002,6 +1098,8 @@ public partial class MixTransitionViewModel : ReactiveObject, IDisposable
     private void ApplyNowPlaying(NowPlayingSample sample, bool force)
     {
         _lastNowPlaying = sample;
+        // In Cue Forge a track that is only loaded in the player doesn't hold the playhead.
+        if (IsInCueForge && !sample.IsPlaying) sample = NowPlayingSample.Nothing;
         double? outgoing = sample.SecondsOf(OutgoingTrack?.GlobalId, OutgoingDurationSeconds);
         double? incoming = sample.SecondsOf(IncomingTrack?.GlobalId, IncomingDurationSeconds);
         if (!force && outgoing == _liveOutgoingSeconds && incoming == _liveIncomingSeconds) return;
@@ -1017,7 +1115,7 @@ public partial class MixTransitionViewModel : ReactiveObject, IDisposable
     /// <summary>"16 bars · 30.0 s · B +1.6 %" under the overlay header.</summary>
     public string OverlaySummary => Overlay is not { } o ? string.Empty
         : $"{DescribeWindow(o.WindowBars)} blend · " +
-          $"A out {FormatTimestamp(o.SourceTrigger)} · B in {FormatTimestamp(o.TargetTrigger)}" +
+          $"A out {FormatTimestamp(o.SourceTrigger)}–{FormatTimestamp(o.OutgoingTrackTime(o.WindowSeconds))} · B in {FormatTimestamp(o.TargetTrigger)}" +
           (OutgoingBpm > 0 && IncomingBpm > 0 ? $" · B at {o.IncomingRate.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture)}×" : string.Empty);
 
     private string DescribeWindow(int bars)
@@ -1044,6 +1142,8 @@ public partial class MixTransitionViewModel : ReactiveObject, IDisposable
         // Cue snap targets need the overlay's own tempo ratio, so they're added once it exists.
         Overlay = overlay with
         {
+            OutgoingCues = overlay.PlaceCues(VisibleCues(OutgoingEditor.Session.Cues), outgoing: true),
+            IncomingCues = overlay.PlaceCues(VisibleCues(IncomingEditor.Session.Cues), outgoing: false),
             IncomingSnapCandidates = SLSKDONET.Engine.Transitions.TransitionSnap.BuildCandidates(
                 VisibleCues(IncomingEditor.Session.Cues).Select(c => (c.Timestamp, c.Name)),
                 VisibleCues(OutgoingEditor.Session.Cues).Select(c => (c.Timestamp, c.Name)),
@@ -1171,6 +1271,7 @@ public partial class MixTransitionViewModel : ReactiveObject, IDisposable
         }
 
         await LoadPairCoreAsync(playlistId, outgoing, incoming, _transitionRepository, isSet: false, claimedGeneration: generation);
+        if (generation == _loadGeneration) ShowDecksAtMixPoints();
     }
 
     /// <summary>
@@ -1366,6 +1467,7 @@ public partial class MixTransitionViewModel : ReactiveObject, IDisposable
         _store = store;
         IsSetContext = isSet;
         ClearMixPointUndo();
+        _outgoingCueMove = _incomingCueMove = null;
         // Leaving the previous pair keeps its cue edits; a running preview belongs to the old pair.
         if (IsPlaying) _previewPlayer.StopPreview();
         StopPreviewSeek();
@@ -1806,6 +1908,13 @@ public partial class MixTransitionViewModel : ReactiveObject, IDisposable
         // Only one audio source at a time — a waveform click-preview must not keep playing
         // underneath the real crossfade preview.
         StopPreviewSeek();
+
+        // Two mixes at once can't be judged: the music waits while the preview plays.
+        if (MainPlayer is { IsPlaying: true } player)
+        {
+            player.TogglePlayPauseCommand.Execute(null);
+            _previewHoldsMainPlayback = true;
+        }
 
         IsPlaying = true;
         StatusMessage = $"Rendering {SelectedPreset} preview…";
