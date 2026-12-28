@@ -829,6 +829,7 @@ public partial class App
 
         // ── Issue 2.3 + 2.4: Playlist Optimizer (AI Automix) ─────────────
         services.AddSingleton<Services.Playlist.PlaylistOptimizer>();
+        services.AddSingleton<Services.Playlist.MixFlowPlanner>();
 
         // ── Issue 7.1: Background Job Queue (Channel<T>) ──────────────────
         services.AddSingleton<Services.Jobs.BackgroundJobQueue>();

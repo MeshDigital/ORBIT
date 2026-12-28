@@ -144,6 +144,8 @@ public class AppConfig
     public double PlaybackCrossfadeSeconds { get; set; } = 3.0;
     /// <summary>When false (default), Auto-Mix exits the outgoing track cleanly on the incoming track's first drop. When true, allows classic DJ double-drop overlap 8–16 bars past the drop.</summary>
     public bool AutoMixAllowDoubleDrop { get; set; } = false;
+    /// <summary>What Mix does when another order has fewer big tempo jumps.</summary>
+    public MixStartOrder MixStartOrder { get; set; } = MixStartOrder.Ask;
     /// <summary>Plays every track within 6% of <see cref="MixTargetBpm"/> at that tempo (half/double
     /// time counts), so a set of 174s runs at 175. Off by default. Varispeed: pitch moves with it.</summary>
     public bool MixTargetTempoEnabled { get; set; } = false;

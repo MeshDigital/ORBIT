@@ -446,7 +446,8 @@ namespace SLSKDONET.Services
             {
                 _pitch = value;
                 _mixBus.TargetPlaybackSpeed = value > 0 ? value : 1.0;
-                if (_current is { VariSpeed: not null } current) current.VariSpeed.Speed = RestSpeed(current);
+                // A glide back to rest speed follows the new rest speed by itself; setting it here would end in a jump.
+                if (_current is { VariSpeed: not null } current && !_mixBus.IsGliding) current.VariSpeed.Speed = RestSpeed(current);
                 if (_next is { VariSpeed: not null } next) next.VariSpeed.Speed = RestSpeed(next);
                 RefreshScheduledBusTransition();
             }
@@ -479,7 +480,7 @@ namespace SLSKDONET.Services
                 crossfading = _isCrossfading;
             }
             if (crossfading) return;
-            if (current?.VariSpeed != null) current.VariSpeed.Speed = RestSpeed(current);
+            if (current?.VariSpeed != null && !_mixBus.IsGliding) current.VariSpeed.Speed = RestSpeed(current);
             if (next?.VariSpeed != null) next.VariSpeed.Speed = RestSpeed(next);
             RefreshScheduledBusTransition();
         }
@@ -782,7 +783,9 @@ namespace SLSKDONET.Services
                 IncomingStartSeconds = next.PendingTargetTriggerSeconds is double t && t > 0 && t < incomingSeconds ? t : 0,
                 DurationSeconds = scheduled.DurationSeconds,
                 OutgoingSpeed = speed,
-                IncomingSpeed = speed * TempoSyncRatio(next.PendingSourceBpm, next.PendingTransitionBpm),
+                IncomingSpeed = TempoSyncRatio(next.PendingSourceBpm, next.PendingTransitionBpm) is var ratio && ratio != 1.0
+                    ? speed * ratio
+                    : RestSpeed(next),
                 OutgoingDuration = current.AudioFile?.TotalTime.TotalSeconds ?? 0,
                 IncomingDuration = incomingSeconds,
                 OutgoingBpm = next.PendingSourceBpm ?? 0,
@@ -881,7 +884,7 @@ namespace SLSKDONET.Services
         }
 
         /// <summary>Largest tempo change applied to match an incoming track (6 % ≈ one semitone).</summary>
-        private const double MaxTempoSyncRatio = 0.06;
+        public const double MaxTempoSyncRatio = 0.06;
 
         /// <summary>
         /// Real-time length of the pending transition. Its bars follow the OUTGOING track's beat as
@@ -900,8 +903,8 @@ namespace SLSKDONET.Services
 
         /// <summary>
         /// Matches the incoming deck's tempo to the outgoing one (the DJ pitch fader) when both file
-        /// BPMs are known and within <see cref="MaxTempoSyncRatio"/>; the incoming track keeps that
-        /// tempo after the mix. Without this, two tracks 2 BPM apart drift a quarter-second out of
+        /// BPMs are known and within <see cref="MaxTempoSyncRatio"/>; after the mix the incoming track
+        /// glides back to its own tempo. Without this, two tracks 2 BPM apart drift a quarter-second out of
         /// time over 16 bars and the kicks flam. Returns incoming/outgoing file-time rate ratio.
         /// Public for tests.
         /// </summary>
@@ -925,7 +928,8 @@ namespace SLSKDONET.Services
             }
             else if (next.VariSpeed != null)
             {
-                next.VariSpeed.Speed = currentSpeed;
+                // Too far apart to match: the new track starts at its own tempo, not at one left from an earlier mix.
+                next.VariSpeed.Speed = RestSpeed(next);
             }
             // Incoming file seconds per outgoing file second.
             return (next.VariSpeed?.Speed ?? 1.0) / Math.Max(0.01, currentSpeed);

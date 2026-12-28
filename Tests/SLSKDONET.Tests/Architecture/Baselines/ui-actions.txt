@@ -996,6 +996,7 @@ SelectedInspectorTab
 SelectedLibraryFolder
 SelectedLibraryStartView
 SelectedMergeTarget
+SelectedMixStartOrder
 SelectedOutBarsPreset
 SelectedPlaylist
 SelectedProject

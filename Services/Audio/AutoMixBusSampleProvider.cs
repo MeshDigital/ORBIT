@@ -104,10 +104,24 @@ internal sealed class AutoMixBusSampleProvider : ISampleProvider
     private double _targetPlaybackSpeed = 1.0;
     private long _speedRampTotalFrames;
     private long _speedRampRemainingFrames;
-    private double _speedRampStartSpeed = 1.0;
+    // Speed as a share of the rest speed when the glide began, so moving the pitch fader works at once during it.
+    private double _speedRampStartRatio = 1.0;
 
-    /// <summary>Duration over which a tempo-matched incoming deck ramps to its rest speed (<see cref="MixBusDeck.GetRestSpeed"/>) after a mix completes.</summary>
-    internal const double SpeedRampBackSeconds = 16.0;
+    /// <summary>Seconds of glide per 1 % of tempo, back to a tempo-matched track's rest speed (<see cref="MixBusDeck.GetRestSpeed"/>)
+    /// after a mix. Speed and pitch move together, so 6 % (a semitone) needs far longer than 1 % to go unnoticed.</summary>
+    internal const double GlideSecondsPerPercent = 8.0;
+    internal const double MinGlideSeconds = 16.0;
+    internal const double MaxGlideSeconds = 48.0;
+
+    /// <summary>How long the glide from <paramref name="startRatio"/> × rest speed back to rest speed takes.</summary>
+    internal static double GlideSeconds(double startRatio) =>
+        Math.Clamp(Math.Abs(startRatio - 1) * 100 * GlideSecondsPerPercent, MinGlideSeconds, MaxGlideSeconds);
+
+    /// <summary>True while the playing track glides back to its own tempo.</summary>
+    public bool IsGliding
+    {
+        get { lock (_gate) return _speedRampRemainingFrames > 0; }
+    }
 
     /// <summary>User's target playback speed (matches <c>AudioPlayerService.Pitch</c>).</summary>
     public double TargetPlaybackSpeed
@@ -266,8 +280,10 @@ internal sealed class AutoMixBusSampleProvider : ISampleProvider
         {
             _scheduled?.Incoming.Fx?.Reset();
             _scheduled = null;
+            // Preloading the next track cancels what was planned before it. That must not stop the glide back:
+            // the track then stayed at the previous one's tempo. A mix cut short did pause its glide.
+            if (_transitionActive && _active != null) StartGlideLocked(_active);
             _transitionActive = false;
-            _speedRampRemainingFrames = 0;
             if (_active == null)
             {
                 _limiter.Reset();
@@ -496,8 +512,19 @@ internal sealed class AutoMixBusSampleProvider : ISampleProvider
         }
 
         double progress = 1.0 - (_speedRampRemainingFrames / (double)_speedRampTotalFrames);
-        double speed = _speedRampStartSpeed + ((rest - _speedRampStartSpeed) * progress);
-        active.SetSpeed(speed);
+        double eased = progress * progress * (3 - (2 * progress)); // starts and ends gently
+        active.SetSpeed(rest * (_speedRampStartRatio + ((1 - _speedRampStartRatio) * eased)));
+    }
+
+    private void StartGlideLocked(MixBusDeck deck)
+    {
+        _speedRampRemainingFrames = 0;
+        if (deck.GetSpeed == null || deck.SetSpeed == null) return;
+        double ratio = deck.GetSpeed() / RestSpeedLocked(deck);
+        if (Math.Abs(ratio - 1) <= 1e-4) return;
+        _speedRampStartRatio = ratio;
+        _speedRampTotalFrames = Math.Max(1L, (long)Math.Round(GlideSeconds(ratio) * WaveFormat.SampleRate));
+        _speedRampRemainingFrames = _speedRampTotalFrames;
     }
 
     private (MixBusDeck Outgoing, MixBusDeck Incoming) FinishTransitionLocked()
@@ -516,24 +543,7 @@ internal sealed class AutoMixBusSampleProvider : ISampleProvider
         incoming.Fx?.Reset();
         incoming.Gain.Volume = _masterVolume * incoming.LoudnessGain;
 
-        if (incoming.GetSpeed != null && incoming.SetSpeed != null)
-        {
-            double currentSpeed = incoming.GetSpeed();
-            if (Math.Abs(currentSpeed - RestSpeedLocked(incoming)) > 1e-4)
-            {
-                _speedRampStartSpeed = currentSpeed;
-                _speedRampTotalFrames = Math.Max(1L, (long)Math.Round(SpeedRampBackSeconds * WaveFormat.SampleRate));
-                _speedRampRemainingFrames = _speedRampTotalFrames;
-            }
-            else
-            {
-                _speedRampRemainingFrames = 0;
-            }
-        }
-        else
-        {
-            _speedRampRemainingFrames = 0;
-        }
+        StartGlideLocked(incoming);
 
         _active = incoming;
         _scheduled = null;

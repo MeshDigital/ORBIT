@@ -28,10 +28,11 @@ public class ConfigManagerPersistenceGapTests
         {
             var manager = new ConfigManager(tempPath);
             var playlist = Guid.NewGuid();
-            manager.Save(new AppConfig { LibraryStartView = LibraryStartView.LastOpened, LibraryLastOpenedPlaylistId = playlist });
+            manager.Save(new AppConfig { LibraryStartView = LibraryStartView.LastOpened, LibraryLastOpenedPlaylistId = playlist, MixStartOrder = MixStartOrder.BestFlow });
             var loaded = manager.Load();
             Assert.Equal(LibraryStartView.LastOpened, loaded.LibraryStartView);
             Assert.Equal(playlist, loaded.LibraryLastOpenedPlaylistId);
+            Assert.Equal(MixStartOrder.BestFlow, loaded.MixStartOrder);
 
             manager.Save(new AppConfig { LibraryStartView = LibraryStartView.NewestPlaylist, LibraryLastOpenedPlaylistId = Guid.Empty });
             loaded = manager.Load();
@@ -41,6 +42,7 @@ public class ConfigManagerPersistenceGapTests
             var fresh = new ConfigManager(Path.Combine(Path.GetTempPath(), $"orbit-config-none-{Guid.NewGuid():N}.ini")).Load();
             Assert.Equal(LibraryStartView.AllTracks, fresh.LibraryStartView);
             Assert.Null(fresh.LibraryLastOpenedPlaylistId);
+            Assert.Equal(MixStartOrder.Ask, fresh.MixStartOrder);
         }
         finally
         {
