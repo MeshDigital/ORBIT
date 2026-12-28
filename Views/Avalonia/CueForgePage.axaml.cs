@@ -112,7 +112,6 @@ public partial class CueForgePage : UserControl
         bool compactToolbar = CueForgeResponsiveLayout.UseCompactToolbar(WorkspaceGrid.Bounds.Width);
         ToolbarBorder.Classes.Set("compact-toolbar", compactToolbar);
         ToolbarBorder.Classes.Set("tight-toolbar", CueForgeResponsiveLayout.UseTightToolbar(WorkspaceGrid.Bounds.Width));
-        LayersButton.IsVisible = !compactToolbar;
         PreparationButton.IsVisible = !compactToolbar;
         DockToggleButton.IsVisible = !compactToolbar;
         ToolbarOverflowButton.IsVisible = compactToolbar;
@@ -183,15 +182,8 @@ public partial class CueForgePage : UserControl
         PreparationTabs.IsVisible = open && _usingTabs;
     }
 
-    private void OnOverflowLayersClick(object? sender, RoutedEventArgs e)
-    {
-        PreparationButton.Flyout?.Hide();
-        LayersButton.Flyout?.ShowAt(ToolbarOverflowButton);
-    }
-
     private void OnOverflowPreparationClick(object? sender, RoutedEventArgs e)
     {
-        LayersButton.Flyout?.Hide();
         PreparationButton.Flyout?.ShowAt(ToolbarOverflowButton);
     }
 

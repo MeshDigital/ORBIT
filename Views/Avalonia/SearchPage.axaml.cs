@@ -41,6 +41,12 @@ namespace SLSKDONET.Views.Avalonia
             AddHandler(DragDrop.DropEvent, OnDrop);
         }
 
+        protected override void OnLoaded(RoutedEventArgs e)
+        {
+            base.OnLoaded(e);
+            if (DataContext is SearchViewModel vm) _ = vm.LoadWantedTracksAsync(); // logs its own failures
+        }
+
         public SearchPage(SearchViewModel viewModel) : this()
         {
             DataContext = viewModel;

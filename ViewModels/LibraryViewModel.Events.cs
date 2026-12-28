@@ -266,7 +266,7 @@ public partial class LibraryViewModel
     /// </summary>
     public async Task LoadProjectsAsync()
     {
-        await Projects.LoadProjectsAsync();
+        await Task.WhenAll(Projects.LoadProjectsAsync(), SmartPlaylists.InitializeSmartPlaylists());
     }
 
     private Task? _initialProjectsLoad;
@@ -318,6 +318,8 @@ public partial class LibraryViewModel
             _ = RefreshGenreHeaderCountsAsync(Tracks.GenreFilter);
         ReactiveUI.MessageBus.Current.SendMessage(new SLSKDONET.Events.PlaylistContextChangedEvent(project?.Id, project?.SourceTitle));
 
+        _smartListRequest++;
+        SmartPlaylists.SelectedSmartPlaylist = null;
         SetSmartPlaylistContextMode(false);
         RaiseLibraryIntelligenceContextStateChanged();
 
@@ -364,73 +366,66 @@ public partial class LibraryViewModel
         }
     }
 
-    /// <summary>
-    /// Handles smart playlist selection event from SmartPlaylistViewModel.
-    /// Coordinates updating track list.
-    /// </summary>
-    private async void OnSmartPlaylistSelected(object? sender, Library.SmartPlaylist? playlist)
+    private int _smartListRequest;
+
+    private async void OnSmartListOpenRequested(object? sender, Library.SmartPlaylist list)
     {
         try
         {
-            await OnSmartPlaylistSelectedCoreAsync(playlist);
+            await ShowSmartListAsync(list);
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Unhandled error in OnSmartPlaylistSelected for playlist {PlaylistId}", playlist?.Id);
+            _logger.LogError(ex, "Failed to open smart list {Name}", list.Name);
+            _notificationService.Show($"Couldn't open {list.Name}", ex.Message, NotificationType.Error);
         }
     }
 
-    private async Task OnSmartPlaylistSelectedCoreAsync(Library.SmartPlaylist? playlist)
-    {
-        if (playlist == null) return;
+    private void OnOpenSmartListDeleted(object? sender, EventArgs e) => ShowAllTracks();
 
-        Tracks.SwitchToSmartPlaylistViewState(playlist.Id);
+    /// <summary>
+    /// Shows the tracks that fit a smart list now: all tracks narrowed to them, so sorting, searching, playing and
+    /// mixing work as in any other view.
+    /// </summary>
+    public async Task ShowSmartListAsync(Library.SmartPlaylist list)
+    {
+        var request = ++_smartListRequest;
+        SmartPlaylists.SelectedSmartPlaylist = list; // the click shows at once
+        var hashes = await SmartPlaylists.FindTracksAsync(list);
+        if (request != _smartListRequest) return; // the user went somewhere else meanwhile
+
+        Projects.LoadAllTracksCommand.Execute(null); // drops the highlight when it leaves a playlist
+        SmartPlaylists.SelectedSmartPlaylist = list;
+        if (Tracks.SelectedTracks.Count > 0) Tracks.ClearSelection();
+        Tracks.ShowSmartList(new Library.SmartListView(list.Id, list.Name, hashes, list.Sort, list.EmptyText));
         SetSmartPlaylistContextMode(true);
-        RaiseLibraryIntelligenceContextStateChanged();
+        RaiseLibraryIntelligenceContextStateChanged(); // also from one smart list to the next
         Intelligence.ResetSmartInsertPairContext();
 
-        try
-        {
-            IsLoading = true;
-            
-            // Phase 23: Smart Crates (DB-backed)
-            if (playlist.Definition != null)
-            {
-                _notificationService.Show("Smart Crate", $"Evaluating rules for '{playlist.Name}'...", NotificationType.Information);
-                
-                // 1. Evaluate rules against database (Global Index)
-                var ids = await _smartCrateService.GetMatchingTrackIdsAsync(playlist.Definition);
-                
-                // 2. Load matching tracks via TrackListViewModel
-                await Tracks.LoadSmartCrateAsync(ids);
-                await RefreshSavedDoublesAsync();
-                
-                _logger.LogInformation("Loaded Smart Crate '{Name}' with {Count} tracks", playlist.Name, ids.Count);
-            }
-            else
-            {
-                // In-memory smart playlist fallback for playlists without DB-backed definitions.
-                _notificationService.Show("Smart Playlist", $"Loading {playlist.Name}", NotificationType.Information);
-                
-                // Execute filter on loaded memory state
-                var tracks = SmartPlaylists.RefreshSmartPlaylist(playlist);
-                
-                await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => 
-                {
-                    Tracks.CurrentProjectTracks = tracks;
-                });
-            }
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Failed to load smart playlist {Name}", playlist.Name);
-            _notificationService.Show("Error", "Failed to load crate.", NotificationType.Error);
-        }
-        finally
-        {
-            IsLoading = false;
-        }
+        _filteredHeaderTotalCount = hashes.Count;
+        _filteredHeaderDownloadedCount = hashes.Count;
+        RaiseHeaderChanged();
+        _ = Intelligence.RefreshOverviewStatsAsync();
+        await RefreshSavedDoublesAsync();
+
+        var downloaded = hashes.Count == 0 ? 0
+            : await _libraryService.GetTrackCountAsync(Guid.Empty, downloadedOnly: true, hashFilter: hashes);
+        if (Tracks.SmartList?.Id != list.Id) return;
+        _filteredHeaderDownloadedCount = downloaded;
+        RaiseHeaderChanged();
     }
 
-
+    /// <summary>Back to all tracks from a smart list; those two share the selected "All tracks" project.</summary>
+    private void LeaveSmartList()
+    {
+        _smartListRequest++;
+        SmartPlaylists.SelectedSmartPlaylist = null;
+        if (Tracks.SmartList == null) return;
+        if (Tracks.SelectedTracks.Count > 0) Tracks.ClearSelection();
+        Tracks.SwitchToProjectViewState(Guid.Empty);
+        Tracks.RefreshFilteredTracks();
+        SetSmartPlaylistContextMode(false);
+        RaiseHeaderChanged();
+        _ = Intelligence.RefreshOverviewStatsAsync();
+    }
 }

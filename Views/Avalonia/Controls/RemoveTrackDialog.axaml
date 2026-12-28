@@ -31,7 +31,7 @@
                     Padding="12,8">
                 <StackPanel Spacing="2">
                     <TextBlock Name="RemoveFromPlaylistTitle" Classes="body" FontWeight="SemiBold" Text="Remove from playlist"/>
-                    <TextBlock Classes="caption" TextWrapping="Wrap"
+                    <TextBlock Classes="help"
                                Text="Keeps the file and its entry in All Tracks. Only removes it from this playlist."/>
                 </StackPanel>
             </Button>
@@ -44,13 +44,13 @@
                     Classes="danger">
                 <StackPanel Spacing="2">
                     <TextBlock Classes="body" FontWeight="SemiBold" Text="Delete from library and disk"/>
-                    <TextBlock Classes="caption" TextWrapping="Wrap"
+                    <TextBlock Classes="help"
                                Text="Permanently deletes the file and removes it from every playlist and your download history."/>
                 </StackPanel>
             </Button>
 
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,4,0,0">
-                <Button Name="CancelButton" Classes="secondary" Content="Cancel" MinWidth="88" HorizontalContentAlignment="Center"/>
+                <Button Name="CancelButton" Classes="ghost" Content="Cancel" MinWidth="88" HorizontalContentAlignment="Center"/>
             </StackPanel>
         </StackPanel>
     </Border>

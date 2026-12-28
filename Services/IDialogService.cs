@@ -14,7 +14,7 @@ public interface IDialogService
     /// Shows the "New Smart Playlist" dialog for building a criteria-based (BPM/Energy/
     /// Valence/Danceability/Rating/Liked) smart playlist. Returns null if cancelled.
     /// </summary>
-    Task<(string Name, SmartPlaylistCriteria Criteria)?> ShowCreateSmartPlaylistAsync();
+    Task<(string Name, SmartPlaylistCriteria Criteria)?> ShowCreateSmartPlaylistAsync(string? name = null, SmartPlaylistCriteria? criteria = null);
 
     /// <summary>
     /// Shows a confirmation dialog with Yes/No options.

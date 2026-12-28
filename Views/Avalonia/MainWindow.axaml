@@ -297,8 +297,8 @@
 
                     <!-- Always-visible transport: the full player lives in the sidepanel/bottom
                          drawer, which are often closed, leaving no way to pause from anywhere. -->
-                    <Rectangle Classes="sep" IsVisible="{Binding !ShowPlayerDeck}"/>
-                    <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center" IsVisible="{Binding !ShowPlayerDeck}">
+                    <Rectangle Classes="sep" IsVisible="{Binding ShowTopTransport}"/>
+                    <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center" IsVisible="{Binding ShowTopTransport}">
                         <Button Classes="icon small" Command="{Binding PlayerViewModel.PreviousTrackCommand}"
                                 ToolTip.Tip="Previous track">
                             <PathIcon Data="{StaticResource icon_skip_previous}"/>
@@ -523,8 +523,8 @@
                     </ScrollViewer>
                     <StackPanel Grid.Row="1" Margin="0,8" Spacing="4">
                         <Button x:Name="NavAnalysis" Classes="nav" Command="{Binding NavigateAnalysisCommand}"
-                                ToolTip.Tip="Analysis: track queue, integrity scan and coverage"
-                                Classes.selected="{Binding IsAnalysisOverlayActive}"
+                                ToolTip.Tip="Analysis: track queue, integrity scan and coverage. Statistics: your library in numbers"
+                                Classes.selected="{Binding IsAnalysisGroupActive}"
                                 IsVisible="{Binding IsSystemVisible}">
                             <StackPanel>
                                 <PathIcon Data="{StaticResource icon_brain}"/>
@@ -696,6 +696,12 @@
                                 <Button x:Name="NavVault" Classes="page-tab" Content="Backup" Command="{Binding NavigateVaultCommand}"
                                         Classes.selected="{Binding IsVaultOverlayActive}" ToolTip.Tip="Back up your music and library to a drive you own"/>
                             </StackPanel>
+                            <StackPanel Orientation="Horizontal" IsVisible="{Binding IsAnalysisGroupActive}">
+                                <Button x:Name="NavAnalysisPage" Classes="page-tab" Content="Analysis" Command="{Binding NavigateAnalysisCommand}"
+                                        Classes.selected="{Binding IsAnalysisOverlayActive}" ToolTip.Tip="Track queue, integrity scan and coverage"/>
+                                <Button x:Name="NavStatistics" Classes="page-tab" Content="Statistics" Command="{Binding NavigateStatisticsCommand}"
+                                        Classes.selected="{Binding IsStatisticsOverlayActive}" ToolTip.Tip="Your music and its database in numbers"/>
+                            </StackPanel>
                             <StackPanel Orientation="Horizontal" IsVisible="{Binding IsLabsGroupActive}">
                                 <Button x:Name="NavSets" Classes="page-tab" Content="Sets" Command="{Binding NavigateSetsCommand}"
                                         Classes.selected="{Binding IsSetsOverlayActive}" ToolTip.Tip="Plan gigs as slots with roles and energy targets"/>
@@ -721,108 +727,6 @@
             </SplitView>
             </Border>
 
-        </Grid>
-
-        <!-- ═══════════════════════════════════════════════════════════════════
-             Tablet Bottom Sheet — Epic 12 #111
-             Collapsed from columns when width < 1024. Slides up from bottom.
-             Shows Inspector + similarity in a tabbed bottom sheet.
-        ═════════════════════════════════════════════════════════════════════ -->
-        <Grid Grid.Row="2"
-              IsVisible="{Binding IsTabletMode}"
-              Background="{StaticResource BrushBg2}"
-              MaxHeight="300"
-              ZIndex="10">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="*"/>
-            </Grid.RowDefinitions>
-
-            <!-- Sheet drag handle + tab bar (44px touch targets) -->
-            <Border Grid.Row="0" Background="{StaticResource BrushBg2}" Padding="12,4"
-                    BorderBrush="{StaticResource BrushBorder0}" BorderThickness="0,1,0,0">
-                <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Center">
-                    <StackPanel.Styles>
-                        <Style Selector="Button.ghost">
-                            <Setter Property="MinHeight" Value="44"/>
-                            <Setter Property="MinWidth" Value="44"/>
-                        </Style>
-                    </StackPanel.Styles>
-                    <Button Classes="ghost small" Content="Now Playing"
-                            Command="{Binding Sidebar.SwitchToPlayerCommand}" ToolTip.Tip="Now Playing"/>
-                    <Button Classes="ghost small" Content="Inspector"
-                            Command="{Binding Sidebar.SwitchToInspectorCommand}" ToolTip.Tip="Inspector"/>
-                    <Button Classes="ghost small" Content="Similar"
-                            Command="{Binding Sidebar.SwitchToSimilarityCommand}" ToolTip.Tip="Similar Tracks"/>
-                    <Button Classes="ghost small"
-                            Command="{Binding Sidebar.OpenNotificationsCommand}" ToolTip.Tip="Notifications">
-                        <PathIcon Data="{StaticResource icon_bell}" Width="14" Height="14"/>
-                    </Button>
-                    <Button Classes="ghost small"
-                            Command="{Binding Sidebar.CloseCommand}" ToolTip.Tip="Close side panel">
-                        <PathIcon Data="{StaticResource icon_close}" Width="12" Height="12"/>
-                    </Button>
-                </StackPanel>
-            </Border>
-
-            <!-- Sheet content mirrors desktop tab behavior -->
-            <Grid Grid.Row="1">
-                <Border Classes="fade" Opacity="{Binding Sidebar.IsPlayerTab, Converter={StaticResource BoolToOpacityConverter}, ConverterParameter='1;0'}"
-                        IsHitTestVisible="{Binding Sidebar.IsPlayerTab}">
-                    <views:PlayerControl DataContext="{Binding Sidebar.PlayerVm}"/>
-                </Border>
-
-                <!-- Own opacity-toggled section rather than a DataTemplate case inside the
-                     Inspector ContentControl below — same bug and same fix as the desktop
-                     TabControl: notifications previously rendered wherever CurrentContent was
-                     pointed instead of having a distinct tab/section, and this bottom sheet had
-                     no button to reach it at all. -->
-                <Border Classes="fade" Opacity="{Binding Sidebar.IsNotificationsTab, Converter={StaticResource BoolToOpacityConverter}, ConverterParameter='1;0'}"
-                        IsHitTestVisible="{Binding Sidebar.IsNotificationsTab}">
-                    <controls:NotificationsPanel DataContext="{Binding Sidebar.NotificationCenter}"/>
-                </Border>
-
-                <ContentControl Classes="fade"
-                    Content="{Binding Sidebar.CurrentContent}"
-                    Opacity="{Binding Sidebar.IsInspectorTab, Converter={StaticResource BoolToOpacityConverter}, ConverterParameter='1;0'}"
-                    IsHitTestVisible="{Binding Sidebar.IsInspectorTab}">
-                    <ContentControl.DataTemplates>
-                        <DataTemplate DataType="vmCore:PlayerViewModel">
-                            <StackPanel Classes="empty-state">
-                                <PathIcon Data="{StaticResource icon_info}"/>
-                                <TextBlock Classes="h3" Text="Nothing to inspect"/>
-                                <TextBlock Classes="caption" Text="Select a track to inspect it here."/>
-                            </StackPanel>
-                        </DataTemplate>
-                        <DataTemplate DataType="vmCore:LibraryDoubleInspectorViewModel">
-                            <controls:DoubleInspectorPanel/>
-                        </DataTemplate>
-                        <DataTemplate DataType="vmCore:LibraryMultiSelectionInspectorViewModel">
-                            <controls:MultiSelectionInspectorPanel/>
-                        </DataTemplate>
-                        <DataTemplate DataType="vmCore:PlaylistIntelligenceViewModel">
-                            <controls:PlaylistIntelligencePanel/>
-                        </DataTemplate>
-                        <DataTemplate DataType="vmDownloads:UnifiedTrackViewModel">
-                            <controls:TrackInspector/>
-                        </DataTemplate>
-                        <DataTemplate DataType="vmCore:AnalyzedSearchResultViewModel">
-                            <controls:SearchInspector/>
-                        </DataTemplate>
-                        <DataTemplate DataType="vmCore:PlaylistTrackViewModel">
-                            <controls:LibraryTrackInspector/>
-                        </DataTemplate>
-                        <DataTemplate DataType="vmDiag:BlackBoxTerminalViewModel">
-                            <controls:BlackBoxTerminal/>
-                        </DataTemplate>
-                    </ContentControl.DataTemplates>
-                </ContentControl>
-
-                <Border Classes="fade" Opacity="{Binding Sidebar.IsSimilarityTab, Converter={StaticResource BoolToOpacityConverter}, ConverterParameter='1;0'}"
-                        IsHitTestVisible="{Binding Sidebar.IsSimilarityTab}">
-                    <views:SimilarTracksPanel DataContext="{Binding Sidebar.SimilarTracksVm}"/>
-                </Border>
-            </Grid>
         </Grid>
 
         <!-- Lyrics over any page, just above the player -->

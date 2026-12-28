@@ -22,7 +22,7 @@
             <TextBlock Classes="caption" Text="Pattern"/>
             <TextBox Text="{Binding Pattern, Mode=TwoWay}" Watermark="{}{artist} - {title}"
                      FontFamily="{StaticResource FontMono}"/>
-            <TextBlock Classes="caption" TextWrapping="Wrap"
+            <TextBlock Classes="help"
                        Text="Tokens: {artist} {title} {album} {tracknumber} {year} {genre}"/>
         </StackPanel>
 

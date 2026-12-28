@@ -650,7 +650,7 @@ public sealed class PlaylistIntelligenceViewModel : INotifyPropertyChanged, IDis
             // Task.Run: this is usually called on the UI thread (playlist selection), and Sqlite's
             // "async" load + EF materialization runs synchronously on the caller — ~0.3s for a
             // 2k-track playlist, far longer whenever a write holds the DB lock.
-            tracks = source switch
+            tracks = _library.Tracks.SmartList != null ? await Task.Run(() => _library.Tracks.GetCurrentViewTracksAsync(playableOnly: false)) : source switch
             {
                 OverviewSource.InMemory => inMemory.Select(t => t.Model).ToList(),
                 OverviewSource.AllLibrary => await Task.Run(() => _library.LibraryService.LoadLibraryOverviewTracksAsync(likedOnly: false)),

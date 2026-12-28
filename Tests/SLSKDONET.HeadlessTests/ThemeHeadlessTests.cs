@@ -26,14 +26,15 @@ public sealed class ThemeHeadlessTests
         s.MainVm.NavigateSettingsCommand.Execute(null);
         s.PumpUi(20);
         var tabs = ((Control)s.MainVm.CurrentPage!).GetVisualDescendants().OfType<TabControl>().First(t => t.Classes.Contains("tabs-side"));
-        tabs.SelectedIndex = tabs.ItemCount - 1;
+        var appearance = tabs.Items.OfType<TabItem>().Single(t => t.Header as string == "Appearance");
+        tabs.SelectedItem = appearance;
         s.PumpUi(10);
         var text = ((Control)s.MainVm.CurrentPage!).GetVisualDescendants().OfType<TextBlock>().First(t => t.Text == "Reduce motion");
         var dark = ColorOf(text.Foreground);
 
         Use(s, AppThemeChoice.Light);
         Assert.True(Luminance(ColorOf(text.Foreground)) < Luminance(dark) / 4);
-        Assert.Equal(tabs.ItemCount - 1, tabs.SelectedIndex);
+        Assert.Same(appearance, tabs.SelectedItem);
         Assert.True(tabs.IsAttachedToVisualTree());
 
         Use(s, AppThemeChoice.Dark);

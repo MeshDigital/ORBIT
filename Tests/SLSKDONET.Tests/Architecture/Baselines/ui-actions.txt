@@ -198,7 +198,6 @@ Click:OnJumpToBottomClick
 Click:OnLoadOlderClick
 Click:OnOpenContextMenuClick
 Click:OnOpenPickerClick
-Click:OnOverflowLayersClick
 Click:OnOverflowPreparationClick
 Click:OnPickTrackClick
 Click:OnPoolAddClick
@@ -1173,9 +1172,6 @@ SuggestNextCommand
 SuggestReorderForBetterFlowCommand
 SwitchCommand
 SwitchOn
-SwitchToInspectorCommand
-SwitchToPlayerCommand
-SwitchToSimilarityCommand
 SyncBpmCommand
 SyncPhysicalLibraryCommand
 SyncProjectCommand
@@ -1220,7 +1216,6 @@ ToggleLogsCommand
 ToggleLoopCommand
 ToggleLyricsCommand
 ToggleMetadataDrivenVisualsCommand
-ToggleMixPanelCommand
 ToggleMuteCommand
 ToggleNavigationCommand
 TogglePathLockCommand

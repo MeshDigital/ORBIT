@@ -10,6 +10,8 @@ namespace SLSKDONET.Services
         // Data format identifiers
         public const string QueueTrackFormat = "ORBIT_QueueTrack";
         public const string LibraryTrackFormat = "ORBIT_LibraryTrack";
+        /// <summary>The dragged Library row itself, so the player can queue it without looking it up.</summary>
+        public const string LibraryRowFormat = "ORBIT_LibraryRow";
 
         // Sets page lane: dragging a slot card to reorder the set (payload: slot id)
         public const string SetSlotFormat = "ORBIT_SetSlot";

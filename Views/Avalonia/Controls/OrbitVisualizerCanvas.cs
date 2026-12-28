@@ -629,6 +629,9 @@ public sealed class OrbitVisualizerCanvas : Control
             {
                 float t = (float)i / (bars - 1);
                 float v = Math.Min(1, Level(t) * lift);
+                float peak = Math.Min(1, _f.Peaks[Math.Min(_f.Peaks.Length - 1, (int)(t * (_f.Peaks.Length - 1)))] * lift);
+                // Silence draws nothing: a row of flat bars was a dashed line across the lyrics and the queue.
+                if (v < 0.01f && peak < 0.01f) continue;
                 float x = i * (barW + gap) + gap / 2;
                 float bh = Math.Max(2, v * maxH);
                 var rect = new SKRect(x, baseY - bh, x + barW, baseY);
@@ -652,7 +655,7 @@ public sealed class OrbitVisualizerCanvas : Control
                     mirror.Shader = null;
                 }
 
-                float peakY = baseY - Math.Max(2, Math.Min(1, _f.Peaks[Math.Min(_f.Peaks.Length - 1, (int)(t * (_f.Peaks.Length - 1)))] * lift) * maxH) - 6;
+                float peakY = baseY - Math.Max(2, peak * maxH) - 6;
                 cap.Color = top.WithAlpha(220);
                 canvas.DrawRoundRect(new SKRect(x, peakY, x + barW, peakY + 3), 1.5f, 1.5f, cap);
             }

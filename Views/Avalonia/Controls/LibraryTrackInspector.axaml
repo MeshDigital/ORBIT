@@ -181,6 +181,19 @@
                             <Button Classes="secondary" Content="Analyse now" Command="{Binding AnalyzeTrackCommand}"/>
                         </StackPanel>
 
+                        <!-- Listening -->
+                        <Grid ColumnDefinitions="*,2*">
+                            <StackPanel Grid.Column="0" Spacing="2">
+                                <TextBlock Classes="caption" Text="Plays"/>
+                                <TextBlock Classes="mono" Text="{Binding PlaysDisplay}" Foreground="{StaticResource BrushText0}"
+                                           ToolTip.Tip="Counts once you have heard 30 seconds, or half of a short track"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Spacing="2">
+                                <TextBlock Classes="caption" Text="Last played"/>
+                                <TextBlock Classes="mono" Text="{Binding LastPlayedDisplay}"/>
+                            </StackPanel>
+                        </Grid>
+
                         <!-- Musical facts -->
                         <StackPanel Spacing="8" IsVisible="{Binding HasAnalysisData}">
                             <TextBlock Classes="section" Text="MUSICAL"/>

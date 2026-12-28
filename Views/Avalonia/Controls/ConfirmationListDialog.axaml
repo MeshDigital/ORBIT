@@ -41,7 +41,7 @@
 
             <!-- Buttons: the safe "keep" action is the default -->
             <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,24,0,0">
-                <Button Name="CancelButton" Classes="secondary" Content="No" MinWidth="88"
+                <Button Name="CancelButton" Classes="ghost" Content="No" MinWidth="88"
                         HorizontalContentAlignment="Center" IsDefault="True" IsCancel="True"/>
                 <Button Name="ConfirmButton" Classes="danger" Content="Yes" MinWidth="88"
                         HorizontalContentAlignment="Center"/>

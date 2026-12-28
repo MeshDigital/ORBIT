@@ -147,6 +147,7 @@ public partial class LibraryPlaylistTrackSurface : UserControl
                     {
                         var data = new DataObject();
                         data.Set(DragContext.LibraryTrackFormat, track.GlobalId);
+                        data.Set(DragContext.LibraryRowFormat, track);
                         await DragDrop.DoDragDrop(e, data, DragDropEffects.Copy);
                     }
 

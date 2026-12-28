@@ -85,12 +85,31 @@ public sealed class PlayerDeckHeadlessTests
                 Assert.False(s.MainVm.ShowFloatingPlayButton);
                 s.PumpUi(5);
 
-                // No track: nothing to control, so the top bar's transport is the one on screen.
+                // No track: the deck keeps its place and says so. It never jumps to the top bar and back.
                 player.CurrentTrack = null;
                 s.PumpUi(10);
                 Assert.False(player.IsTrackOpen);
+                Assert.True(Find<PlayerDeck>(s)!.GetVisualDescendants().OfType<StackPanel>().First(p => p.Name == "NothingPlaying").IsEffectivelyVisible);
+                Assert.Equal(1, PlayButtons(s));
+
+                Assert.False(player.CanPlay); // nothing to start, so the button does not pretend
+
+                // Hidden with Ctrl+P: the small transport in the top bar takes over, so music can always be stopped.
+                player.IsPlayerVisible = false;
+                s.PumpUi(10);
                 Assert.Null(Find<PlayerDeck>(s));
                 Assert.Equal(1, PlayButtons(s));
+                player.IsPlayerVisible = true;
+
+                // Cue Forge plays by itself: an empty deck would only take height from its waveform.
+                s.Navigation.NavigateTo("CueForge");
+                s.PumpUi(10);
+                Assert.False(s.MainVm.ShowPlayerDeck || s.MainVm.ShowTopTransport);
+
+                // Now Playing has its own controls: no second set above them.
+                s.Navigation.NavigateTo("NowPlaying");
+                s.PumpUi(10);
+                Assert.False(s.MainVm.ShowPlayerDeck || s.MainVm.ShowTopTransport);
             }
             finally
             {

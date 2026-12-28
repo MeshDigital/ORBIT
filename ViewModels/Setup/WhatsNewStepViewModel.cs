@@ -28,5 +28,7 @@ public sealed class WhatsNewStepViewModel : SetupStepViewModel
         new WhatsNewItem("Sharing you control", "Turning sharing off now really stops uploads. When it is on, people take turns, and you can limit slots, files per person and speed, block people, or ask for a word in chat first. Users → Uploads shows who got what."),
         new WhatsNewItem("Library without the freezes", "The Library no longer freezes while tracks are analysed, and the Analysis page opens right away on big libraries. Settings → Library lets you choose what the Library opens on."),
         new WhatsNewItem("Backup and Intake you can trust", "A backup now replaces copies that got damaged, carries on where you stopped it, and no longer brings back old names or tracks you removed. Intake adds a longer or shorter version as its own track, so your cues stay with the right one."),
+        new WhatsNewItem("Lists that fill themselves", "The Library sidebar now keeps your smart playlists, by tempo, energy and rating or by genre and mood. Right-click one to change or delete it. ORBIT also counts what you play, so Most played fills up from now on."),
+        new WhatsNewItem("Your library in numbers", "Analysis → Statistics shows your tempos, keys, energy, genres and artists, how many tracks are ready to play, and how big your database is and when it was last backed up."),
     };
 }

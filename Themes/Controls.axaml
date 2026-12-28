@@ -584,6 +584,12 @@
     <Setter Property="FontSize" Value="{DynamicResource TextSizeCaption}"/>
     <Setter Property="Foreground" Value="{DynamicResource BrushText2}"/>
   </Style>
+  <!-- help: a sentence that explains something (settings rows, empty pages, dialogs). caption is for facts and labels. -->
+  <Style Selector="TextBlock.help, StackPanel.empty-state > TextBlock.caption">
+    <Setter Property="FontSize" Value="{DynamicResource TextSizeBodySm}"/>
+    <Setter Property="Foreground" Value="{DynamicResource BrushText2}"/>
+    <Setter Property="TextWrapping" Value="Wrap"/>
+  </Style>
   <!-- section: the ONLY all-caps style. Write the text in caps: Text="DOWNLOADS". -->
   <Style Selector="TextBlock.section">
     <Setter Property="FontSize" Value="{DynamicResource TextSizeCaption}"/>
@@ -674,6 +680,23 @@
     <Setter Property="Spacing" Value="6"/>
     <Setter Property="MaxWidth" Value="360"/>
     <Setter Property="Margin" Value="24"/>
+  </Style>
+  <!-- wide: an empty page that also offers things to begin with (StartOptionsList) -->
+  <Style Selector="StackPanel.empty-state.wide">
+    <Setter Property="MaxWidth" Value="560"/>
+  </Style>
+  <Style Selector="Button.start-option">
+    <Setter Property="Background" Value="{DynamicResource BrushBg2}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource BrushBorder0}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="CornerRadius" Value="{DynamicResource RadiusLg}"/>
+    <Setter Property="Padding" Value="12,8"/>
+    <Setter Property="HorizontalAlignment" Value="Stretch"/>
+    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+  </Style>
+  <Style Selector="Button.start-option:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.start-option:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource BrushBg3}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource BrushAccentBorder}"/>
   </Style>
   <Style Selector="StackPanel.empty-state > PathIcon">
     <Setter Property="Width" Value="{DynamicResource IconSizeXl}"/>

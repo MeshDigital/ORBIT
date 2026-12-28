@@ -82,7 +82,7 @@ public sealed class WorkspaceSizesHeadlessTests
                 var toolbar = page.FindControl<Border>("ToolbarBorder")!;
                 Assert.InRange(toolbar.Bounds.Height, 1, 48);
                 AssertInside(toolbar, toolbar);
-                Assert.True(page.FindControl<PathIcon>("LayersIcon")!.IsEffectivelyVisible); // its text gives way, the button doesn't
+                AssertInside(page.FindControl<StackPanel>("ViewGroup")!, page.FindControl<Border>("WaveformBorder")!); // zoom, follow and layers
                 AssertInside(page.FindControl<Border>("PadsPanel")!, page.FindControl<Border>("PadsPanel")!);
                 var waveform = page.FindControl<CueForgeWaveformControl>("Waveform")!;
                 Assert.True(waveform.Bounds.Height >= 0.40 * 900, $"waveform {waveform.Bounds.Height}, deck {deck.Bounds.Height}, dock {page.FindControl<Border>("PadsPanel")!.Bounds.Height}, "

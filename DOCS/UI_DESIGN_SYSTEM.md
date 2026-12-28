@@ -51,7 +51,8 @@ muted/section labels · `BrushText3` #949AA4 hints, placeholders, empty-state ic
 `BrushTextDisabled` #7A808A disabled controls. **Never add `Opacity` to a disabled control:** it is
 already muted, and dimming it twice makes the label unreadable (`ReadabilityTests`).
 
-**Text on a data colour** (key badges): bind to `Utils/ReadableText.On(brush)`, which picks dark or
+**Data colour in a list** (Camelot key in the track list): a 4 px stripe beside neutral text, so the title stays the
+loudest thing in the row. **Text on a solid data colour:** bind to `Utils/ReadableText.On(brush)`, which picks dark or
 light text by contrast. **Icons** inherit the text colour around them; set `Foreground` on a `PathIcon`
 only when it should differ.
 
@@ -140,7 +141,8 @@ A checked chip is accent-tinted. Inside `segmented`, the checked segment is neut
 | `h3` | 14 SemiBold | Card / group title, empty-state title |
 | `subtitle` | 12 Text1 | Line under a page title |
 | `body` / `body-sm` | 13 / 12 | Default text / secondary text |
-| `caption` | 11 Text2 | Metadata, field labels, helper text |
+| `caption` | 11 Text2 | Metadata, field labels |
+| `help` | 12 Text2, wraps | A sentence that explains something. Captions in Settings rows and empty states get this size by themselves |
 | `section` | 11 SemiBold, tracking 0.6, Text2 | Section label. **Write the text in caps** (`Text="QUEUE"`) |
 | `mono` | FontMono 12 | Paths, hashes, timings, bitrates |
 | `value` | 18 SemiBold | Numeric stat in a stat card |
@@ -202,6 +204,8 @@ focus border. `TextBox.search` adds a leading magnifier. `.small` gives 28px.
   <Button Classes="primary" Content="Import"/>   <!-- optional, max one -->
 </StackPanel>
 ```
+A whole page that is empty should offer real things to begin with: `empty-state wide` plus `ctrl:StartOptionsList` bound to a
+`StartSection` (up to 6 rows: connected drives, playlists, missing tracks). It hides itself when there is nothing to offer.
 
 ### Tabs
 `TabControl.tabs-underline` gives compact underline tabs (12px Medium, accent underline). The
@@ -230,9 +234,12 @@ back to an emoji.
 - **Page header:** the left side holds the title (`h1`) with a `subtitle` under it. The right side
   holds the primary actions: at most one `primary` and the rest `secondary`/`ghost`/`icon`.
   Header height is about 56px.
-  Under page tabs (Get music, Settings, Backup) the tab is the title: don't repeat it as an `h1`.
+  Under page tabs (Get music, Analysis, Labs, Settings) the tab is the title: don't repeat it as an `h1`.
 - **Categories of a long form:** `TabControl.tabs-underline.tabs-side`, a list down the left. Put it back on top with the
   `narrow` class when the page gets too narrow (`SettingsPage.axaml`).
+  Its content is a `controls:FormColumn`, so every category has the same width whatever is in it.
+- **Dialogs:** `Window.float`, 24 margin, `h2` title with a `body-sm muted` line under it, buttons bottom right: `Cancel` is `ghost`, then the one
+  `primary` (or `danger`). Height follows the content (`SizeToContent`) unless a list scrolls.
 - **One toolbar row max**, below the header: `Border.toolbar`. Search on the left (`TextBox.search`),
   filter chips next to it, view toggles (`segmented`) on the right. If it doesn't fit, move the
   rarely used items into a "More" `DropDownButton`. Don't add a second row. Put the items in

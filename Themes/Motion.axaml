@@ -1,6 +1,6 @@
 <!--
   All of ORBIT's movement, in one file. Motion.IsOn (Views/Avalonia/Motion.cs) is False in every window when
-  Settings → Advanced → Appearance → "Reduce motion" is on, or Windows' animation effects are off. So:
+  Settings → Appearance → "Reduce motion" is on, or Windows' animation effects are off. So:
     - put animations and transitions here, not in a view (MotionGuardTests checks this);
     - whatever moves here must be named under "Reduced motion" at the end.
   The styles stay loaded: taking them out would restyle the whole app, which loses state such as the open tab.
@@ -116,6 +116,14 @@
     <Setter Property="Transitions">
       <Transitions>
         <VectorTransition Property="Offset" Duration="0:0:0.4" Easing="CubicEaseOut"/>
+      </Transitions>
+    </Setter>
+  </Style>
+  <!-- Home's shelf glides a screenful on -->
+  <Style Selector="ScrollViewer.shelf-scroll">
+    <Setter Property="Transitions">
+      <Transitions>
+        <VectorTransition Property="Offset" Duration="0:0:0.3" Easing="CubicEaseOut"/>
       </Transitions>
     </Setter>
   </Style>

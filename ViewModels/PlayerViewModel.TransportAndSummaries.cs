@@ -380,6 +380,8 @@ namespace SLSKDONET.ViewModels
         {
             OnPropertyChanged(nameof(WaveformData));
             OnPropertyChanged(nameof(HasCurrentTrack));
+            OnPropertyChanged(nameof(ShowDeckCurrent));
+            OnPropertyChanged(nameof(CanPlay));
             OnPropertyChanged(nameof(CurrentTrackContextSummary));
             OnPropertyChanged(nameof(CurrentTrackWorkflowHint));
             OnPropertyChanged(nameof(CurrentTrackWorkstationPrepSummary));

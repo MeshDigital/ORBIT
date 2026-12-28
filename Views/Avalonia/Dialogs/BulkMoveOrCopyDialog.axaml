@@ -20,12 +20,12 @@
         <StackPanel Spacing="12">
             <StackPanel Spacing="2">
                 <RadioButton GroupName="MoveCopy" Content="Move" IsChecked="{Binding !IsCopy}" FontWeight="SemiBold"/>
-                <TextBlock Classes="caption" TextWrapping="Wrap" Margin="28,0,0,0"
+                <TextBlock Classes="help" Margin="28,0,0,0"
                            Text="Relocates the file on disk and updates ORBIT's library path. Use this to reorganise your collection."/>
             </StackPanel>
             <StackPanel Spacing="2">
                 <RadioButton GroupName="MoveCopy" Content="Copy" IsChecked="{Binding IsCopy}" FontWeight="SemiBold"/>
-                <TextBlock Classes="caption" TextWrapping="Wrap" Margin="28,0,0,0"
+                <TextBlock Classes="help" Margin="28,0,0,0"
                            Text="Copies the files, including the tags and album art inside them, to a drive or folder. Copies already there are skipped. Your library keeps using the originals. This isn't a backup."/>
             </StackPanel>
         </StackPanel>

@@ -172,7 +172,7 @@
                                                     Command="{Binding LoadPlaylistCommand}"
                                                     ToolTip.Tip="Load the tracks and choose where they go"/>
                                         </Grid>
-                                        <TextBlock Classes="caption" TextWrapping="Wrap" IsVisible="{Binding !IsAuthenticated}"
+                                        <TextBlock Classes="help" IsVisible="{Binding !IsAuthenticated}"
                                                    Text="Not connected: public playlists still load from the web player, but private or very large ones need a connection."/>
                                     </StackPanel>
 
@@ -231,7 +231,7 @@
                                                   Foreground="{StaticResource BrushText3}" VerticalAlignment="Top" Margin="0,0,16,0"/>
                                         <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
                                             <TextBlock Classes="body" Text="Drop a .csv, .m3u, .m3u8, .txt, or .json file here"/>
-                                            <TextBlock Classes="caption" TextWrapping="Wrap"
+                                            <TextBlock Classes="help"
                                                        Text="Works with Rekordbox, Apple Music, Exportify, TuneMyMusic, Soundiiz, and Excel. Coming from Apple Music, TIDAL, Deezer, or Amazon Music? Export via TuneMyMusic and drop the file here."/>
                                         </StackPanel>
                                         <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Spacing="8" Margin="0,12,0,0">
@@ -262,7 +262,7 @@
                             <TextBlock Classes="section" Text="TRACKLIST"/>
                             <Border Classes="card">
                                 <StackPanel Spacing="12">
-                                    <TextBlock Classes="caption" TextWrapping="Wrap"
+                                    <TextBlock Classes="help"
                                                Text="Paste one track per line, from YouTube, a blog, chat or 1001Tracklists. Ctrl+Shift+V pastes and imports; Ctrl+Enter imports."/>
                                     <TextBox Text="{Binding PastedTracklist, Mode=TwoWay}"
                                              Watermark="Artist - Title&#x0a;Artist2 - Title2&#x0a;01 Artist Title (Album)"
@@ -347,7 +347,7 @@
                             <TextBlock Classes="section" Text="YOUTUBE &amp; SOUNDCLOUD"/>
                             <Border Classes="card">
                                 <StackPanel Spacing="12">
-                                    <TextBlock Classes="caption" TextWrapping="Wrap"
+                                    <TextBlock Classes="help"
                                                Text="Paste a public or unlisted YouTube, YouTube Music, or SoundCloud playlist URL. Titles are normalized into Artist - Title and previewed before anything is added."/>
                                     <Grid ColumnDefinitions="*,Auto">
                                         <TextBox Text="{Binding YouTubePlaylistUrl, Mode=TwoWay}"

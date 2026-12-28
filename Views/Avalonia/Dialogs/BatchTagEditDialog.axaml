@@ -28,7 +28,8 @@
                        Text="{Binding Summary}"/>
         </StackPanel>
 
-        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+        <!-- The scroll bar runs in the margin, so the fields end where the buttons end. -->
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Margin="0,0,-12,0">
             <StackPanel Spacing="12" Margin="0,0,12,0">
 
                 <StackPanel Classes="field">

@@ -822,7 +822,8 @@ public partial class LibraryViewModel
             playable = tracks.Where(t => !string.IsNullOrEmpty(t.ResolvedFilePath)).ToList();
         }
 
-        var viewTitle = isCurrentView && Tracks.GenreFilter is { } activeGenre && project.Id == Guid.Empty
+        var viewTitle = isCurrentView && Tracks.SmartList is { } smart ? smart.Name
+            : isCurrentView && Tracks.GenreFilter is { } activeGenre && project.Id == Guid.Empty
             ? activeGenre.DisplayName
             : project.SourceTitle;
 
@@ -1038,7 +1039,7 @@ public partial class LibraryViewModel
 
             _notificationService.Show(
                 "Smart Crate Created",
-                $"\"{name.Trim()}\" will track {key.DisplayName} automatically.",
+                $"\"{name.Trim()}\" follows {key.DisplayName}. Find it in the sidebar under SMART PLAYLISTS.",
                 NotificationType.Success);
         }
         catch (Exception ex)

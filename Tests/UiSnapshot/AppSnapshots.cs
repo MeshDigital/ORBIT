@@ -59,6 +59,13 @@ static partial class AppSnapshots
         Wait(Task.Run(() => provider.GetRequiredService<DatabaseService>().InitAsync()), pump);
         var playlist = Seed(profile);
 
+        // Made-up drives: the pictures must not show what is plugged into this computer.
+        provider.GetRequiredService<SLSKDONET.Services.IO.ConnectedDrives>().Source = () => new SLSKDONET.Services.IO.ConnectedDrive[]
+        {
+            new(@"Q:\", "Samsung T7 (Q:)", 1_240_000_000_000, 2_000_000_000_000),
+            new(@"R:\", "GIG STICK (R:)", 41_000_000_000, 128_000_000_000),
+        };
+        provider.GetRequiredService<RecentSearchStore>().Save(new[] { "Netsky Rio", "Calibre Even If", "Sub Focus Solar System" });
         var config = provider.GetRequiredService<AppConfig>();
         config.LabsEnabled = true;
         if (Enum.TryParse<AppThemeChoice>(Environment.GetEnvironmentVariable("SNAP_THEME"), out var theme)) config.Theme = theme;
@@ -75,7 +82,7 @@ static partial class AppSnapshots
         problems.Report("start");
 
         var pages = (Environment.GetEnvironmentVariable("SNAP_PAGES")
-            ?? "Home,Search,Import,Projects,Users,Library,CueForge,Analysis,Intake,Vault,Player,FlowBuilder,Sets,EditLab,Settings,SignIn,Dialogs,Setup,Playing,Deck").Split(',');
+            ?? "Home,Search,Import,Projects,Users,Library,CueForge,Analysis,Statistics,Intake,Vault,Player,FlowBuilder,Sets,EditLab,Settings,SignIn,Dialogs,Setup,Playing,Deck").Split(',');
         var navigation = provider.GetRequiredService<INavigationService>();
         var n = 0;
         // SNAP_STEPS=playlist,track: of the deeper steps, only these.
@@ -180,6 +187,8 @@ static partial class AppSnapshots
                 yield return ("mix", () => library.Tracks.IsMixModeEnabled = true);
                 yield return ("all", () => { library.Tracks.IsMixModeEnabled = false; library.Projects.LoadAllTracksCommand.Execute(null); });
                 yield return ("liked", () => library.ShowLikedTracksCommand.Execute(null));
+                yield return ("most-played", () => library.SmartPlaylists.SmartPlaylists.First(l => l.Name == "Most played").OpenCommand!.Execute(null));
+                yield return ("smart", () => library.SmartPlaylists.SmartPlaylists.First(l => l.Name == "Fast and loud").OpenCommand!.Execute(null));
                 yield return ("folders", () => library.OpenSourcesCommand.Execute(null));
                 yield return ("health", () => { library.IsSourcesOpen = false; library.OpenLibraryHealthCommand.Execute(null); });
                 yield return ("imports", () => { library.CloseLibraryHealthCommand.Execute(null); library.ViewHistoryCommand.Execute(null); });
@@ -267,6 +276,23 @@ static partial class AppSnapshots
                 var mix = provider.GetRequiredService<FlowBuilderViewModel>();
                 yield return ("playlist", () => mix.PickedPlaylist = mix.Playlists.First(p => p.Id == playlist));
                 yield return ("editor", () => mix.OpenFirstTransitionCommand.Execute().Subscribe());
+                break;
+            case "Home":
+                var home = provider.GetRequiredService<HomeViewModel>();
+                foreach (var tab in new[] { "Downloaded", "Liked", "Surprise" })
+                    yield return (tab, () => home.SelectDiscoverTabCommand.Execute(tab));
+                yield return ("continue", () =>
+                {
+                    home.SelectDiscoverTabCommand.Execute("RecentlyAdded");
+                    home.Player.CurrentTrack = new PlaylistTrackViewModel(home.RecentDownloads[1].Model, null, null, provider.GetRequiredService<ArtworkCacheService>());
+                });
+                home.Player.CurrentTrack = null;
+                yield return ("lower", () => window.GetVisualDescendants().OfType<HomePage>().First()
+                    .GetVisualDescendants().OfType<ScrollViewer>().First().ScrollToEnd());
+                break;
+            case "Statistics":
+                yield return ("database", () => window.GetVisualDescendants().OfType<StatisticsPage>().First()
+                    .GetVisualDescendants().OfType<ScrollViewer>().First().ScrollToEnd());
                 break;
             case "Settings":
                 var settingsPage = window.GetVisualDescendants().OfType<SettingsPage>().First();
@@ -497,6 +523,11 @@ static partial class AppSnapshots
         var lists = new[] { ("Friday DnB warm-up", 18), ("Summer Set 2026", 32), ("Late night", 9), ("Wishlist", 24) }
             .Select(l => new PlaylistJobEntity { Id = Guid.NewGuid(), SourceTitle = l.Item1, SourceType = "Manual", TotalTracks = l.Item2, CreatedAt = DateTime.UtcNow.AddDays(-9), AlbumArtUrl = null }).ToList();
         db.Projects.AddRange(lists);
+        db.Projects.Add(new PlaylistJobEntity
+        {
+            Id = Guid.NewGuid(), SourceTitle = "Fast and loud", SourceType = PlaylistJob.SmartSourceType, IsSmartPlaylist = true,
+            SmartCriteriaJson = System.Text.Json.JsonSerializer.Serialize(new SmartPlaylistCriteria { MinBPM = 170, MinEnergy = 0.8 }),
+        });
 
         for (int i = 0; i < Music.Length * versions.Length; i++)
         {

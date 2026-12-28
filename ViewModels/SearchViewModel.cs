@@ -439,9 +439,11 @@ public partial class SearchViewModel : ReactiveObject, IDisposable
         SearchOrchestrationService searchOrchestration,
         FileNameFormatter fileNameFormatter,
         IEventBus eventBus,
-        IBulkOperationCoordinator bulkCoordinator)
+        IBulkOperationCoordinator bulkCoordinator,
+        RecentSearchStore? recentSearchStore = null)
     {
         _logger = logger;
+        _recentSearchStore = recentSearchStore;
         _soulseek = soulseek;
         _config = config;
         _configManager = configManager;

@@ -420,6 +420,7 @@ public class DownloadCenterViewModel : ReactiveObject, IDisposable
     public bool IsPeerLanesVisible => ShowPeerLanes && IsPeerLanesAvailable;
 
     private bool _isMissingPlaylistsExpanded;
+    private bool _missingPlaylistsOffered;
     public bool IsMissingPlaylistsExpanded
     {
         get => _isMissingPlaylistsExpanded;
@@ -1399,6 +1400,11 @@ public class DownloadCenterViewModel : ReactiveObject, IDisposable
                 {
                     MissingPlaylists.Add(summary);
                 }
+
+                // With nothing else on the page, open the list instead of hiding it behind a button. Once: folding it is the user's.
+                if (!_missingPlaylistsOffered && IsIdleHintVisible)
+                    IsMissingPlaylistsExpanded = true;
+                _missingPlaylistsOffered |= MissingPlaylists.Count > 0;
 
                 var countsById = counts.ToDictionary(c => c.PlaylistId);
                 foreach (var group in _activeGroups)
