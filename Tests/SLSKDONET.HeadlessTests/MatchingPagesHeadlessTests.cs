@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.DependencyInjection;
@@ -91,21 +92,60 @@ public sealed class MatchingPagesHeadlessTests
     });
 
     [Fact]
-    public void DroppingALibraryRowOnThePlayer_QueuesIt() => InWindow(1440, 900, s =>
+    public void DraggingALibraryRowOntoThePlayer_QueuesIt() => InWindow(1440, 900, s =>
     {
         var player = s.MainVm.PlayerViewModel;
-        var deck = s.Window.GetVisualDescendants().OfType<PlayerDeck>().First();
-        var track = new PlaylistTrackViewModel(new PlaylistTrack { Id = Guid.NewGuid(), Artist = "x", Title = "dropped" });
-        var data = new DataObject();
-        data.Set(DragContext.LibraryRowFormat, track);
+        var service = s.Provider.GetRequiredService<ILibraryService>();
+        var library = s.Provider.GetRequiredService<LibraryViewModel>();
+        var created = service.CreateEmptyPlaylistAsync("Drag " + Guid.NewGuid().ToString("N")[..6]);
+        s.WaitFor(created);
+        var id = created.Result.Id;
         try
         {
-            deck.RaiseEvent(new DragEventArgs(DragDrop.DropEvent, data, deck, new Point(10, 10), KeyModifiers.None));
+            s.WaitFor(service.SavePlaylistTracksAsync(new[]
+            {
+                new PlaylistTrack { Id = Guid.NewGuid(), PlaylistId = id, TrackNumber = 1, TrackUniqueHash = "drag-me", Artist = "x", Title = "dropped", Status = TrackStatus.Downloaded, ResolvedFilePath = "/none/drag.flac" },
+            }.ToList()));
+            s.Navigation.NavigateTo("Library");
+            Until(s, () => library.Projects.AllProjects.Any(p => p.Id == id));
+            library.Projects.SelectedProject = library.Projects.AllProjects.First(p => p.Id == id);
+            Border? row = null;
+            Until(s, () => (row = s.Window.GetVisualDescendants().OfType<Border>().FirstOrDefault(b => b.IsEffectivelyVisible
+                && b.Classes.Contains("track-row") && b.DataContext is PlaylistTrackViewModel { Title: "dropped" })) != null);
+
+            // The real pointer, from the row to the bar.
+            var from = row!.TranslatePoint(new Point(row.Bounds.Width / 3, row.Bounds.Height / 2), s.Window)!.Value;
+            var deck = s.Window.GetVisualDescendants().OfType<PlayerDeck>().First();
+            var to = deck.TranslatePoint(new Point(deck.Bounds.Width / 3, deck.Bounds.Height / 2), s.Window)!.Value;
+            Until(s, () => // the pointer only finds what has been drawn
+            {
+                AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+                return s.Window.InputHitTest(from) is Visual hit && hit.GetSelfAndVisualAncestors().Contains(row);
+            });
+            s.Window.MouseMove(from);
+            s.Window.MouseDown(from, MouseButton.Left);
+            s.Window.MouseMove(from + new Point(12, 12), RawInputModifiers.LeftMouseButton);
+            s.PumpUi(3);
+            s.Window.MouseMove(to, RawInputModifiers.LeftMouseButton);
+            s.PumpUi(3);
+            s.Window.MouseUp(to, MouseButton.Left);
             s.PumpUi(5);
             Assert.Contains(player.Queue, t => t.Title == "dropped");
         }
-        finally { player.ClearQueueCommand.Execute(null); s.PumpUi(5); }
+        finally
+        {
+            player.ClearQueueCommand.Execute(null);
+            library.Projects.SelectedProject = null;
+            s.WaitFor(service.DeletePlaylistJobAsync(id));
+            s.PumpUi(5);
+        }
     });
+
+    private static void Until(HeadlessSession s, Func<bool> done)
+    {
+        for (var i = 0; i < 100 && !done(); i++) { s.PumpUi(5); System.Threading.Thread.Sleep(20); }
+        Assert.True(done());
+    }
 
     private static void InWindow(double width, double height, Action<HeadlessSession> test) => HeadlessUiHost.Run(s =>
     {

@@ -155,14 +155,14 @@ public partial class LibraryPage : UserControl
     private void OnPlaylistDragOver(object? sender, DragEventArgs e)
     {
         var treeViewItem = (e.Source as Control)?.FindAncestorOfType<TreeViewItem>();
-        var isPlaylistDrag = e.Data.Contains(DragContext.PlaylistCardNodeFormat);
-        var isFolderDrag = e.Data.Contains(DragContext.PlaylistFolderNodeFormat);
+        var isPlaylistDrag = e.DataTransfer.Contains(DragContext.PlaylistCardNodeFormat);
+        var isFolderDrag = e.DataTransfer.Contains(DragContext.PlaylistFolderNodeFormat);
 
         if (isPlaylistDrag || isFolderDrag)
         {
             if (isPlaylistDrag && treeViewItem?.DataContext is PlaylistTreeCardNodeViewModel targetCard)
             {
-                var draggedId = e.Data.Get(DragContext.PlaylistCardNodeFormat) as string;
+                var draggedId = e.DataTransfer.TryGetValue(DragContext.PlaylistCardNodeFormat);
                 var isSelfDrop = string.Equals(draggedId, targetCard.Card.Model.Id.ToString(), StringComparison.Ordinal);
                 if (isSelfDrop)
                 {
@@ -194,7 +194,7 @@ public partial class LibraryPage : UserControl
         ClearPlaylistDropTarget();
 
         // Accept tracks from library or queue, to be added to the playlist dropped onto
-        if (e.Data.Contains(DragContext.LibraryTrackFormat) || e.Data.Contains(DragContext.QueueTrackFormat))
+        if (e.DataTransfer.Contains(DragContext.LibraryTrackFormat) || e.DataTransfer.Contains(DragContext.QueueTrackFormat))
         {
             e.DragEffects = DragDropEffects.Copy;
         }
@@ -212,12 +212,12 @@ public partial class LibraryPage : UserControl
         {
             // Playlist rows are insertion targets; folder rows and empty tree space retain their
             // original move-into-folder / move-to-root behavior.
-            if (e.Data.Contains(DragContext.PlaylistCardNodeFormat) || e.Data.Contains(DragContext.PlaylistFolderNodeFormat))
+            if (e.DataTransfer.Contains(DragContext.PlaylistCardNodeFormat) || e.DataTransfer.Contains(DragContext.PlaylistFolderNodeFormat))
             {
                 if (DataContext is not LibraryViewModel libVm)
                     return;
 
-                if (e.Data.Get(DragContext.PlaylistCardNodeFormat) is string playlistIdStr &&
+                if (e.DataTransfer.TryGetValue(DragContext.PlaylistCardNodeFormat) is string playlistIdStr &&
                     Guid.TryParse(playlistIdStr, out var playlistId))
                 {
                     if (treeViewItem?.DataContext is PlaylistTreeCardNodeViewModel targetCardNode)
@@ -236,7 +236,7 @@ public partial class LibraryPage : UserControl
                     await libVm.Projects.MovePlaylistToFolderAsync(playlistId, targetFolderId);
                     e.Handled = true;
                 }
-                else if (e.Data.Get(DragContext.PlaylistFolderNodeFormat) is string folderIdStr &&
+                else if (e.DataTransfer.TryGetValue(DragContext.PlaylistFolderNodeFormat) is string folderIdStr &&
                          Guid.TryParse(folderIdStr, out var draggedFolderId) &&
                          TryResolveFolderDropTarget(treeViewItem, out var targetFolderId))
                 {
@@ -253,13 +253,13 @@ public partial class LibraryPage : UserControl
             var targetPlaylist = targetCard.Card.Model;
 
             string? trackGlobalId = null;
-            if (e.Data.Contains(DragContext.LibraryTrackFormat))
+            if (e.DataTransfer.Contains(DragContext.LibraryTrackFormat))
             {
-                trackGlobalId = e.Data.Get(DragContext.LibraryTrackFormat) as string;
+                trackGlobalId = e.DataTransfer.TryGetValue(DragContext.LibraryTrackFormat);
             }
-            else if (e.Data.Contains(DragContext.QueueTrackFormat))
+            else if (e.DataTransfer.Contains(DragContext.QueueTrackFormat))
             {
-                trackGlobalId = e.Data.Get(DragContext.QueueTrackFormat) as string;
+                trackGlobalId = e.DataTransfer.TryGetValue(DragContext.QueueTrackFormat);
             }
 
             if (string.IsNullOrEmpty(trackGlobalId) || DataContext is not LibraryViewModel libraryViewModel)
@@ -365,15 +365,16 @@ public partial class LibraryPage : UserControl
             if (Math.Abs(diff.X) > 5 || Math.Abs(diff.Y) > 5)
             {
                 var item = _playlistDragSource;
-                var data = new DataObject();
+                DataFormat<string> format;
+                string id;
 
                 if (item?.DataContext is PlaylistTreeCardNodeViewModel cardNode)
                 {
-                    data.Set(DragContext.PlaylistCardNodeFormat, cardNode.Card.Model.Id.ToString());
+                    (format, id) = (DragContext.PlaylistCardNodeFormat, cardNode.Card.Model.Id.ToString());
                 }
                 else if (item?.DataContext is PlaylistTreeFolderNodeViewModel folderNode)
                 {
-                    data.Set(DragContext.PlaylistFolderNodeFormat, folderNode.Folder.Id.ToString());
+                    (format, id) = (DragContext.PlaylistFolderNodeFormat, folderNode.Folder.Id.ToString());
                 }
                 else
                 {
@@ -386,7 +387,7 @@ public partial class LibraryPage : UserControl
                 item.Classes.Set("drag-source", true);
                 try
                 {
-                    await DragDrop.DoDragDrop(e, data, DragDropEffects.Move);
+                    await DragContext.StartAsync(e, format, id, DragDropEffects.Move);
                 }
                 finally
                 {

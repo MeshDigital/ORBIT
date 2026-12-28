@@ -18,7 +18,7 @@ public partial class PlayerDeck : UserControl
         DragDrop.SetAllowDrop(this, true);
         AddHandler(DragDrop.DragOverEvent, (_, e) =>
         {
-            e.DragEffects = e.Data.Contains(DragContext.LibraryRowFormat) ? DragDropEffects.Copy : DragDropEffects.None;
+            e.DragEffects = DragContext.Payload<PlaylistTrackViewModel>(e, DragContext.LibraryTrackFormat) != null ? DragDropEffects.Copy : DragDropEffects.None;
             e.Handled = true;
         });
         AddHandler(DragDrop.DropEvent, OnDrop);
@@ -26,7 +26,7 @@ public partial class PlayerDeck : UserControl
 
     private void OnDrop(object? sender, DragEventArgs e)
     {
-        if (e.Data.Get(DragContext.LibraryRowFormat) is not PlaylistTrackViewModel track || DataContext is not PlayerViewModel player) return;
+        if (DragContext.Payload<PlaylistTrackViewModel>(e, DragContext.LibraryTrackFormat) is not { } track || DataContext is not PlayerViewModel player) return;
         e.Handled = true;
         player.AddToQueue(track);
     }

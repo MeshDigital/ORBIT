@@ -31,8 +31,6 @@ public partial class WorkstationPage : UserControl
     private const string OverlayComfortClass = "size-comfort";
     private const string OverlayFullClass = "size-full";
 
-    internal const string WorkstationPlaylistTrackFormat = "ORBIT_WorkstationPlaylistTrack";
-
     private GridLength _lastExpandedDrawerHeight = new(300, GridUnitType.Pixel);
     private GridLength _lastExpandedPrepRowHeight = new(1, GridUnitType.Star);
     private bool? _isCompactLayout;
@@ -826,12 +824,8 @@ public partial class WorkstationPage : UserControl
             return;
         }
 
-        var data = new DataObject();
-        data.Set(WorkstationPlaylistTrackFormat, track);
-        data.Set(DataFormats.Text, $"{track.Artist} - {track.Title}");
-
         _flowGridDragStart = null;
-        await DragDrop.DoDragDrop(e, data, DragDropEffects.Copy);
+        await DragContext.StartAsync(e, DragContext.WorkstationTrackFormat, $"{track.Artist} - {track.Title}", DragDropEffects.Copy, track);
     }
 
     private void OnFlowTransitionHandlePointerPressed(object? sender, PointerPressedEventArgs e)
