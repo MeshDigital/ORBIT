@@ -352,23 +352,57 @@ public class CueForgeViewModelEditingTests
         Assert.Equal("C:/music/user-choice.mp3", player.CurrentFilePath);
     }
 
-    /// <summary>
-    /// Opening the page must show what is audible, not the track that happened to be left open:
-    /// the view model is a singleton built at startup, so the constructor's "follow the player"
-    /// branch had nothing to follow by the time the user actually opened Cue Forge.
-    /// </summary>
+    /// <summary>With no track chosen here, opening the page shows what is audible.</summary>
     [Fact]
     public async Task OpeningThePage_FollowsTheTrackThePlayerIsOn()
     {
         var (vm, _, player) = await CreateLoaded();
+        player.CurrentTrackHash = "first";
+        await vm.LoadTrackAsync("first", "First", ""); // the player's own track: Cue Forge moves along
         player.CurrentTrackHash = "playing-hash";
         player.Title = "Playing";
-        player.Artist = "Someone";
+        player.IsPlaying = true;
 
         await vm.OnViewActivatedAsync();
 
         Assert.Equal("playing-hash", vm.TrackHash);
         Assert.Equal("Playing", vm.TrackName);
+    }
+
+    /// <summary>Going to the Library and back used to swap the open track for the player's, even a
+    /// paused one, and reset the zoom.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ComingBack_KeepsTheTrackAndZoomYouLeft(bool playing)
+    {
+        var (vm, _, player) = await CreateLoaded();
+        vm.WaveformZoom = 4;
+        vm.WaveformScroll = 0.3;
+        player.CurrentTrackHash = "playing-hash";
+        player.Title = "Playing";
+        player.IsPlaying = playing;
+
+        vm.OnViewDeactivated();
+        await vm.OnViewActivatedAsync();
+
+        Assert.Equal(Hash, vm.TrackHash);
+        Assert.Equal(4, vm.WaveformZoom);
+        Assert.Equal(0.3, vm.WaveformScroll, 6);
+    }
+
+    [Fact]
+    public async Task PlayerMovingOn_LeavesATrackYouOpenedAlone_ButMovesAlongWithItsOwn()
+    {
+        var (vm, _, player) = await CreateLoaded();
+        player.CurrentTrackHash = "next";
+        player.TrackChanges.OnNext(new CueForgeTrackRef("next", "Next", ""));
+        Assert.Equal(Hash, vm.TrackHash);
+
+        await vm.LoadTrackAsync("next", "Next", "");
+        player.CurrentTrackHash = "third";
+        player.TrackChanges.OnNext(new CueForgeTrackRef("third", "Third", ""));
+        Assert.Equal("third", vm.TrackHash);
     }
 
     [Fact]
@@ -382,21 +416,21 @@ public class CueForgeViewModelEditingTests
         Assert.Equal(Hash, vm.TrackHash);
     }
 
-    /// <summary>Mix "Edit cues" / Library "Open in Cue Forge" target a specific (often not playing)
-    /// track on purpose; that must survive the page opening, but only for that visit.</summary>
+    /// <summary>Mix "Edit cues" / Library "Open in Cue Forge" target a specific track on purpose: it
+    /// stays open, also when it is the playing track and the player moves on.</summary>
     [Fact]
-    public async Task ExplicitlyOpenedTrack_IsKeptForOneVisit_ThenThePlayerWinsAgain()
+    public async Task ExplicitlyOpenedTrack_IsKept_WhenThePlayerMovesOn()
     {
         var (vm, _, player) = await CreateLoaded();
+        player.CurrentTrackHash = Hash;
+        player.IsPlaying = true;
+        vm.KeepLoadedTrack();
         player.CurrentTrackHash = "playing-hash";
-        player.Title = "Playing";
 
-        vm.KeepLoadedTrackForThisVisit();
         await vm.OnViewActivatedAsync();
+        await vm.OnViewActivatedAsync();
+
         Assert.Equal(Hash, vm.TrackHash);
-
-        await vm.OnViewActivatedAsync();
-        Assert.Equal("playing-hash", vm.TrackHash);
     }
 
     [Fact]

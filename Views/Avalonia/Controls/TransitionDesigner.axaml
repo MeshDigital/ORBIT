@@ -245,7 +245,7 @@
                                                   MixBrush="{StaticResource BrushAccent}" MixFill="{StaticResource BrushAccentSubtle}"/>
                     </Panel>
                     <Border views:DarkScope.IsOn="True" Classes="inset" Height="112" Padding="0" ClipToBounds="True" IsVisible="{Binding !IsInCueForge}"
-                            ToolTip.Tip="Drag the amber marker to move the mix-out (snaps to a cue, otherwise to the beat). Click a cue to mix out there and hear it. Right-click for more. Drag the background to scroll, Ctrl+wheel to zoom.">
+                            ToolTip.Tip="Drag the amber marker to move the mix-out (snaps to a cue, otherwise to the beat). Click a cue to hear it; right-click it to mix out there. Drag the background to scroll, Ctrl+wheel to zoom.">
                         <Panel>
                             <controls:TimeRegionOverlay DurationSeconds="{Binding OutgoingDurationSeconds}"
                                                         StartSeconds="{Binding OutgoingEditor.Session.IntroRegionStart}"
@@ -322,7 +322,7 @@
                                         <Button.ContextMenu>
                                             <ContextMenu>
                                                 <MenuItem Header="{Binding MixHereLabel}" Command="{Binding MixHereCommand}"/>
-                                                <MenuItem Header="Play from here" Command="{Binding PlayCommand}"/>
+                                                <MenuItem Header="Play from here" Command="{Binding ClickCommand}"/>
                                                 <MenuItem Header="Edit in Cue Forge" Command="{Binding EditInCueForgeCommand}"/>
                                             </ContextMenu>
                                         </Button.ContextMenu>
@@ -427,7 +427,7 @@
                                                   MixBrush="{StaticResource BrushInfo}" MixFill="{StaticResource BrushInfoSubtle}"/>
                     </Panel>
                     <Border views:DarkScope.IsOn="True" Classes="inset" Height="112" Padding="0" ClipToBounds="True" IsVisible="{Binding !IsInCueForge}"
-                            ToolTip.Tip="Drag the amber marker to move the mix-in (snaps to a cue, otherwise to the beat). Click a cue to mix in there and hear it. Right-click for more. Drag the background to scroll, Ctrl+wheel to zoom.">
+                            ToolTip.Tip="Drag the amber marker to move the mix-in (snaps to a cue, otherwise to the beat). Click a cue to hear it; right-click it to mix in there. Drag the background to scroll, Ctrl+wheel to zoom.">
                         <Panel>
                             <controls:TimeRegionOverlay DurationSeconds="{Binding IncomingDurationSeconds}"
                                                         StartSeconds="{Binding IncomingEditor.Session.IntroRegionStart}"
@@ -504,7 +504,7 @@
                                         <Button.ContextMenu>
                                             <ContextMenu>
                                                 <MenuItem Header="{Binding MixHereLabel}" Command="{Binding MixHereCommand}"/>
-                                                <MenuItem Header="Play from here" Command="{Binding PlayCommand}"/>
+                                                <MenuItem Header="Play from here" Command="{Binding ClickCommand}"/>
                                                 <MenuItem Header="Edit in Cue Forge" Command="{Binding EditInCueForgeCommand}"/>
                                             </ContextMenu>
                                         </Button.ContextMenu>
@@ -617,6 +617,10 @@
                             </ComboBox.ItemTemplate>
                         </ComboBox>
                     </StackPanel>
+                    <CheckBox IsChecked="{Binding PreviewStartsNearSwap, Mode=TwoWay}" VerticalAlignment="Center" Margin="0,0,12,0"
+                              ToolTip.Tip="On: the preview starts 4 bars before the bass swap, where the drop lands. Off: it starts at the lead-in. Blends without a bass swap always start at the lead-in.">
+                        <TextBlock Classes="caption" Text="Start near the drop"/>
+                    </CheckBox>
                     <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,12,4" VerticalAlignment="Center">
                         <Ellipse Classes="status-dot" Classes.success="{Binding IsSavedAndClean}" Classes.warning="{Binding IsDirty}"/>
                         <TextBlock Classes="caption" Text="{Binding SaveStateText}" VerticalAlignment="Center"/>

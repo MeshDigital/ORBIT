@@ -449,6 +449,9 @@ public class AppConfig
     // Structure sensitivity slider (0..100): higher values prioritize intro/drop/breakdown/outro continuity
     public int LibrarySmartInsertStructureSensitivity { get; set; } = 55;
 
+    /// <summary>The transition preview starts shortly before the bass swap instead of at the lead-in.</summary>
+    public bool MixPreviewStartsNearSwap { get; set; } = true;
+
     // Cue Forge last session
     public string? CueForgeLastTrackHash { get; set; }
     public string? CueForgeLastTrackTitle { get; set; }

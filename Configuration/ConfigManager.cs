@@ -285,6 +285,7 @@ public class ConfigManager
                 GenreDropRules = config["Cues:GenreDropRules"]?.Trim() ?? "",
 
                 // [CueForge] — the track Cue Forge reopens when the player isn't on anything.
+                MixPreviewStartsNearSwap = !bool.TryParse(config["CueForge:MixPreviewStartsNearSwap"], out var mpsn) || mpsn,
                 CueForgeLastTrackHash = string.IsNullOrWhiteSpace(config["CueForge:LastTrackHash"]) ? null : config["CueForge:LastTrackHash"],
                 CueForgeLastTrackTitle = config["CueForge:LastTrackTitle"],
                 CueForgeLastTrackArtist = config["CueForge:LastTrackArtist"],
@@ -584,6 +585,7 @@ public class ConfigManager
         // this Save, so it never survived a restart.
         iniContent.AppendLine();
         iniContent.AppendLine("[CueForge]");
+        iniContent.AppendLine($"MixPreviewStartsNearSwap = {config.MixPreviewStartsNearSwap}");
         if (!string.IsNullOrWhiteSpace(config.CueForgeLastTrackHash))
             iniContent.AppendLine($"LastTrackHash = {config.CueForgeLastTrackHash}");
         if (!string.IsNullOrWhiteSpace(config.CueForgeLastTrackTitle))

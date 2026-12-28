@@ -1730,7 +1730,7 @@ public partial class MainViewModel : INotifyPropertyChanged, IDisposable
             try
             {
                 await _cueForgeViewModel.LoadTrackAsync(hash, evt.Track?.Title ?? string.Empty, evt.Track?.Artist ?? string.Empty);
-                _cueForgeViewModel.KeepLoadedTrackForThisVisit();
+                _cueForgeViewModel.KeepLoadedTrack();
             }
             catch (Exception ex)
             {

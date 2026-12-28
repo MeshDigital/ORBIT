@@ -87,8 +87,7 @@ public partial class CueForgePage : UserControl
             Dispatcher.UIThread.Post(() => { if (!IsTextInputFocused()) Focus(); });
         _vm?.RaiseLyricsStatus();
         ApplyResponsiveLayout();
-        // Opening the page shows the playing track; an explicit "open this track" from the Mix panel
-        // or the Library keeps its own track for this visit (see KeepLoadedTrackForThisVisit).
+        // A track you opened stays open; otherwise the page shows the playing track.
         if (_vm != null) _ = _vm.OnViewActivatedAsync();
         Dispatcher.UIThread.Post(() => Focus());
     }
