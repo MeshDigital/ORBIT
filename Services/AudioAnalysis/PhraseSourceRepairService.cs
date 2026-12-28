@@ -52,6 +52,9 @@ public sealed class PhraseSourceRepairService
 
     private string MarkerPath => Path.Combine(DataDirectory, $"{PassName}.done");
 
+    /// <summary>Whether the pass has run on this library.</summary>
+    public bool IsDone => File.Exists(MarkerPath);
+
     /// <summary>Starts the pass in the background if it hasn't run yet. Never throws.</summary>
     public void StartIfPending(CancellationToken ct = default)
     {

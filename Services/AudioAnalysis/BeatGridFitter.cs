@@ -132,6 +132,26 @@ public static class BeatGridFitter
         var fit = FitTicks(ticks, features.Bpm);
         if (fit is null) return false;
 
+        return Write(features, fit, ticks, structuralEvents);
+    }
+
+    /// <summary>
+    /// Moves a fitted grid half a beat: the tempo stays, the beats go where the off-beats were. The bar is
+    /// chosen again from the structure, or else stays at the nearest beat. False (untouched) when the stored grid
+    /// can't be fitted or belongs to the user or Rekordbox.
+    /// </summary>
+    public static bool MoveHalfABeat(AudioFeaturesEntity features)
+    {
+        var beats = ParseTicks(features.BeatGridJson);
+        if (GridWriteRules.Decide(features.GridSource, features.GridVerified, GridWriteRules.SourceAnalysis) != GridWriteRules.Decision.Apply
+            || FitTicks(beats, features.Bpm) is not { } fit) return false;
+        double half = fit.PeriodSeconds / 2;
+        return Write(features, fit with { PhaseSeconds = fit.PhaseSeconds >= half ? fit.PhaseSeconds - half : fit.PhaseSeconds + half },
+            beats, StructuralEventsFrom(features));
+    }
+
+    private static bool Write(AudioFeaturesEntity features, Fit fit, IReadOnlyList<double> ticks, StructuralEvents? structuralEvents)
+    {
         double duration = features.TrackDuration > 0 ? features.TrackDuration : ticks[^1] + fit.PeriodSeconds;
         int count = Math.Max(1, (int)Math.Floor((duration - fit.PhaseSeconds) / fit.PeriodSeconds) + 1);
         var grid = new double[count];
@@ -186,9 +206,14 @@ public static class BeatGridFitter
                 if (i > 0) nearest = Math.Min(nearest, Math.Abs(times[i - 1] - t));
                 if (nearest <= 0.07) agree++;
             }
-            if (agree < orbitTicks.Count * 0.5) return false;
+            if (agree < orbitTicks.Count * 0.5) return false; // half a beat apart is settled by HalfBeatGridCorrector
         }
+        return WriteRekordboxGrid(features, beats, times);
+    }
 
+    /// <summary>Stores Rekordbox's grid as the track's own, if the write rules allow it.</summary>
+    internal static bool WriteRekordboxGrid(AudioFeaturesEntity features, IReadOnlyList<RekordboxBeat> beats, double[] times)
+    {
         var bpms = beats.Select(b => b.Bpm).Where(b => b > 0).OrderBy(b => b).ToList();
         if (bpms.Count == 0) return false;
         int firstDownbeat = beats.ToList().FindIndex(b => b.BeatInBar == 1);
@@ -196,6 +221,31 @@ public static class BeatGridFitter
         double bpm = bpms[bpms.Count / 2];
         double downbeat = times[Math.Max(0, firstDownbeat)];
         return GridWriteRules.TryApplyRekordboxGrid(features, bpm, times, downbeat);
+    }
+
+    /// <summary>
+    /// How far <paramref name="beats"/> sit from the nearest of <paramref name="reference"/>, as the median in
+    /// beats of the reference (-0.5..0.5; ±0.5 = exactly between two beats). NaN when either is too short.
+    /// </summary>
+    public static double MedianOffsetBeats(IReadOnlyList<double> beats, IReadOnlyList<double> reference)
+    {
+        if (beats.Count == 0 || reference.Count < 2) return double.NaN;
+        var offsets = new List<double>(beats.Count);
+        int i = 0;
+        foreach (var t in beats)
+        {
+            if (t < reference[0] || t > reference[^1]) continue;
+            while (i + 2 < reference.Count && reference[i + 1] <= t) i++;
+            double period = reference[i + 1] - reference[i];
+            if (period <= 0) continue;
+            double phase = (t - reference[i]) / period;
+            offsets.Add(phase > 0.5 ? phase - 1 : phase);
+        }
+        if (offsets.Count == 0) return double.NaN;
+        // A set around half a beat is spread over both signs; fold it to one side before taking the median.
+        if (offsets.Average(Math.Abs) > 0.25) for (int k = 0; k < offsets.Count; k++) offsets[k] = Math.Abs(offsets[k]);
+        offsets.Sort();
+        return offsets[offsets.Count / 2];
     }
 
     /// <summary>One piecewise-constant tempo section of a variable-tempo grid (issue #226).</summary>

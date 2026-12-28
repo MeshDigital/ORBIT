@@ -637,11 +637,16 @@ public sealed class AudioAnalysisService : IAudioAnalysisService
                     Path.GetFileName(filePath), features.Bpm, features.DownbeatOffsetSeconds);
 
             // If Rekordbox has analysed this exact audio, its grid (real downbeats included) wins.
-            if (engines.Has(AnalysisEngine.Tempo)
-                && _rekordbox?.IsAvailable == true
-                && await _rekordbox.GetBeatGridAsync(filePath, cancellationToken).ConfigureAwait(false) is { } rbGrid
-                && BeatGridFitter.ApplyRekordboxGrid(features, rbGrid, rawTicks))
+            var rbGrid = engines.Has(AnalysisEngine.Tempo) && _rekordbox?.IsAvailable == true
+                ? await _rekordbox.GetBeatGridAsync(filePath, cancellationToken).ConfigureAwait(false)
+                : null;
+            if (rbGrid is not null && BeatGridFitter.ApplyRekordboxGrid(features, rbGrid, rawTicks))
                 _logger.LogDebug("[AudioAnalysis] Using Rekordbox's beat grid for {File}: {Bpm:F2} BPM", Path.GetFileName(filePath), features.Bpm);
+
+            // A grid can have the right tempo and still sit half a beat off; the drums decide.
+            if (engines.Has(AnalysisEngine.Tempo) && mono.Length > 0 && !userOwnsGrid
+                && HalfBeatGridCorrector.Correct(features, rbGrid, mono, pcmSampleRate) is var halfBeat and not HalfBeatOutcome.NotChecked)
+                _logger.LogDebug("[AudioAnalysis] Half-beat check for {File}: {Outcome}", Path.GetFileName(filePath), halfBeat);
 
             // Restore a user-owned grid that the raw detection/fit above was not allowed to change.
             if (userOwnsGrid)
