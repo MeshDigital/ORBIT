@@ -43,11 +43,18 @@ internal sealed class MixBusDeck
 /// <summary>
 /// Sample-accurate scheduled transition plan executed inside <see cref="AutoMixBusSampleProvider.Read"/> (#600 MX1).
 /// </summary>
-internal sealed class ScheduledMixTransition
+internal sealed record ScheduledMixTransition
 {
     public required MixBusDeck Incoming { get; init; }
-    /// <summary>Exact outgoing rendered frame at which the incoming deck's first sample enters the mix.</summary>
+    /// <summary>Exact outgoing rendered frame at which the incoming deck's first sample enters the mix.
+    /// Only right while the outgoing speed stays the same; <see cref="StartSourceSeconds"/> wins when set.</summary>
     public required long StartFrame { get; init; }
+    /// <summary>Where the mix starts in the outgoing file, in that file's own seconds. The bus follows the
+    /// deck through the file, so a speed change on the way doesn't move the start.</summary>
+    public double? StartSourceSeconds { get; init; }
+    /// <summary>Outgoing speed the length was worked out for, when it is a number of its beats. The bus
+    /// stretches the mix to the speed the deck really has when it starts.</summary>
+    public double? PlannedSpeed { get; init; }
     /// <summary>Duration of the transition in output frames.</summary>
     public required long DurationFrames { get; init; }
     /// <summary>Optional preset-driven TransitionRegion; null uses equal-power cos/sin crossfade.</summary>
@@ -86,6 +93,10 @@ internal sealed class AutoMixBusSampleProvider : ISampleProvider
     private ScheduledMixTransition? _scheduled;
     private bool _transitionActive;
     private long _activeRenderedFrames;
+    // Where each deck is in its own file. Followed here, at the speed of every block, because the reader
+    // itself runs ahead (it is read in chunks) and rendered frames say nothing once the speed has changed.
+    private double _activeSourceSeconds;
+    private double _incomingSourceSeconds;
     private long _transitionStartFrame;
     private float _masterVolume = 1f;
     private volatile bool _isPaused;
@@ -189,6 +200,7 @@ internal sealed class AutoMixBusSampleProvider : ISampleProvider
             _transitionActive = false;
             _speedRampRemainingFrames = 0;
             _activeRenderedFrames = Math.Max(0, initialRenderedFrames);
+            _activeSourceSeconds = SourceSecondsLocked(_active, _activeRenderedFrames);
             if (_active == null)
             {
                 _limiter.Reset();
@@ -211,7 +223,32 @@ internal sealed class AutoMixBusSampleProvider : ISampleProvider
         lock (_gate)
         {
             _activeRenderedFrames = Math.Max(0, frames);
+            _activeSourceSeconds = SourceSecondsLocked(_active, _activeRenderedFrames);
         }
+    }
+
+    private static double SpeedOf(MixBusDeck? deck) => Math.Max(0.01, deck?.GetSpeed?.Invoke() ?? 1.0);
+
+    /// <summary>How much of its file <paramref name="deck"/> plays in <paramref name="frames"/> at its present speed.</summary>
+    private double SourceSecondsLocked(MixBusDeck? deck, long frames) => frames * SpeedOf(deck) / WaveFormat.SampleRate;
+
+    private long FramesUntilStartLocked(MixBusDeck active, ScheduledMixTransition plan) =>
+        plan.StartSourceSeconds is double start
+            ? (long)Math.Round((start - _activeSourceSeconds) / SpeedOf(active) * WaveFormat.SampleRate)
+            : plan.StartFrame - _activeRenderedFrames;
+
+    /// <summary>The plan at the speed the outgoing deck really has, so a mix of 16 bars stays 16 bars.</summary>
+    private static ScheduledMixTransition AtSpeed(ScheduledMixTransition plan, double speed)
+    {
+        if (plan.PlannedSpeed is not double planned || planned <= 0 || Math.Abs(planned - speed) < 1e-6) return plan;
+        double stretch = planned / speed;
+        return plan with
+        {
+            PlannedSpeed = speed,
+            DurationFrames = Math.Max(1, (long)Math.Round(plan.DurationFrames * stretch)),
+            DurationSeconds = plan.DurationSeconds * stretch,
+            BeatDurationSeconds = plan.BeatDurationSeconds * stretch,
+        };
     }
 
     public void ScheduleTransition(ScheduledMixTransition? plan)
@@ -283,19 +320,21 @@ internal sealed class AutoMixBusSampleProvider : ISampleProvider
                 // up to StartFrame first so the incoming deck starts on the EXACT scheduled sample.
                 if (!_transitionActive && _scheduled != null)
                 {
-                    if (_activeRenderedFrames < _scheduled.StartFrame)
+                    long framesUntilStart = FramesUntilStartLocked(_active, _scheduled);
+                    if (framesUntilStart > 0)
                     {
-                        long framesUntilStart = _scheduled.StartFrame - _activeRenderedFrames;
                         if (framesUntilStart < blockFrames)
                             blockFrames = (int)framesUntilStart;
                     }
                     else
                     {
-                        // Exact StartFrame reached: activate transition now.
+                        // Exact start reached: activate transition now.
+                        _scheduled = AtSpeed(_scheduled, SpeedOf(_active));
                         _transitionActive = true;
                         _transitionStartFrame = _activeRenderedFrames;
                         _speedRampRemainingFrames = 0;
                         _scheduled.Incoming.PrepareBeforeStart?.Invoke();
+                        _incomingSourceSeconds = SourceSecondsLocked(_scheduled.Incoming, Math.Max(0, _scheduled.Incoming.InitialFrameOffset));
                         ConfigureTransitionStagesLocked(_active, _scheduled);
                         startedEvent = _scheduled;
                     }
@@ -344,6 +383,8 @@ internal sealed class AutoMixBusSampleProvider : ISampleProvider
                         else
                         {
                             _activeRenderedFrames += framesProduced;
+                            _activeSourceSeconds += SourceSecondsLocked(_active, outRead / Channels);
+                            _incomingSourceSeconds += SourceSecondsLocked(_scheduled.Incoming, inRead / Channels);
                             framesWritten += framesProduced;
 
                             // Outgoing ran out mid-transition OR transition reached its end sample.
@@ -360,6 +401,7 @@ internal sealed class AutoMixBusSampleProvider : ISampleProvider
 
                     int samplesToRead = blockFrames * Channels;
                     int read = _active.Source.Read(buffer, writeOffset, samplesToRead);
+                    _activeSourceSeconds += SourceSecondsLocked(_active, read / Channels);
                     if (read < samplesToRead)
                     {
                         buffer.AsSpan(writeOffset + read, samplesToRead - read).Clear();
@@ -497,6 +539,7 @@ internal sealed class AutoMixBusSampleProvider : ISampleProvider
         _scheduled = null;
         _transitionActive = false;
         _activeRenderedFrames = Math.Max(0, incoming.InitialFrameOffset) + incomingFramesRendered;
+        _activeSourceSeconds = _incomingSourceSeconds;
 
         return (outgoing, incoming);
     }

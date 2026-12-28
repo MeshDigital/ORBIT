@@ -590,6 +590,8 @@ namespace SLSKDONET.Services
                     LiveMix = armed with
                     {
                         IsRunning = true,
+                        DurationSeconds = plan.DurationSeconds,
+                        BeatSeconds = plan.BeatDurationSeconds,
                         OutgoingStartSeconds = _current?.AudioFile?.CurrentTime.TotalSeconds ?? armed.OutgoingStartSeconds,
                         IncomingStartSeconds = plan.Incoming.InitialFrameOffset * inSpeed / _mixBus.WaveFormat.SampleRate,
                         OutgoingSpeed = Math.Max(0.01, _current?.VariSpeed?.Speed ?? armed.OutgoingSpeed),
@@ -731,6 +733,9 @@ namespace SLSKDONET.Services
             {
                 Incoming = next.BusDeck,
                 StartFrame = startFrame,
+                StartSourceSeconds = plannedStartSeconds,
+                // Bars of the outgoing track take longer or shorter as its speed changes; plain seconds don't.
+                PlannedSpeed = pendingTransition != null && next.PendingSourceBpm is > 0 ? speed : null,
                 DurationFrames = durationFrames,
                 Region = region,
                 PresetName = next.PendingTransitionPresetName,
