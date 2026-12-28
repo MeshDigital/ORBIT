@@ -928,4 +928,19 @@
   <Style Selector="controls|CueForgeWaveformControl">
     <Setter Property="AutomationProperties.Name" Value="Cue Forge waveform"/>
   </Style>
+
+  <!-- Avalonia 11.3 fills the layer behind an overlaid side panel, so it takes the mouse: rows under it lose hover
+       and dragging, and the first click only closes the panel. Let the page keep the mouse; a click still closes it. -->
+  <Style Selector="SplitView /template/ Rectangle#LightDismissLayer">
+    <Setter Property="IsHitTestVisible" Value="False"/>
+  </Style>
+
+  <!-- Avalonia 11.3 rounds every cell to whole pixels, so a row of 20 or so runs out of its panel or leaves a gap.
+       Divide the width exactly; what is in the cells still lands on whole pixels. -->
+  <Style Selector="UniformGrid">
+    <Setter Property="UseLayoutRounding" Value="False"/>
+  </Style>
+  <Style Selector="UniformGrid > :is(Control), ItemsControl > ContentPresenter">
+    <Setter Property="UseLayoutRounding" Value="True"/>
+  </Style>
 </Styles>

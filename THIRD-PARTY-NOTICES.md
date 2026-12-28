@@ -25,28 +25,28 @@ Licence, copyright and link as stated by each package. "not stated" means the pa
 
 | Package | Version | Licence | Copyright | Link |
 |---|---|---|---|---|
-| Avalonia.Angle.Windows.Natives | 2.1.22045.20230930 | LICENSE in the package | Copyright 2013-2023 © The AvaloniaUI Project | https://avaloniaui.net/ |
-| Avalonia.BuildServices | 0.0.31 | MIT | Copyright 2023-2024 © The AvaloniaUI Project | https://avaloniaui.net/ |
+| Avalonia.Angle.Windows.Natives | 2.1.25547.20250602 | LICENSE in the package | Copyright 2013-2025 © The AvaloniaUI Project | https://avaloniaui.net/ |
+| Avalonia.BuildServices | 11.3.2 | MIT | Copyright 2023-2025 © The AvaloniaUI Project | https://avaloniaui.net/ |
 | Avalonia.Controls.ItemsRepeater | 11.1.5 | MIT | Copyright 2013-2024 © The AvaloniaUI Project | https://avaloniaui.net/ |
-| Avalonia.Desktop | 11.2.8 | MIT | Copyright 2013-2025 © The AvaloniaUI Project | https://avaloniaui.net/?utm_source=nuget&amp;utm_medium=referral&amp;utm_content=project_homepage_link |
-| Avalonia.Fonts.Inter | 11.2.8 | MIT | Copyright 2013-2025 © The AvaloniaUI Project | https://avaloniaui.net/?utm_source=nuget&amp;utm_medium=referral&amp;utm_content=project_homepage_link |
-| Avalonia.FreeDesktop | 11.2.8 | MIT | Copyright 2013-2025 © The AvaloniaUI Project | https://avaloniaui.net/?utm_source=nuget&amp;utm_medium=referral&amp;utm_content=project_homepage_link |
-| Avalonia.Native | 11.2.8 | MIT | Copyright 2013-2025 © The AvaloniaUI Project | https://avaloniaui.net/?utm_source=nuget&amp;utm_medium=referral&amp;utm_content=project_homepage_link |
-| Avalonia.ReactiveUI | 11.2.8 | MIT | Copyright 2013-2025 © The AvaloniaUI Project | https://avaloniaui.net/?utm_source=nuget&amp;utm_medium=referral&amp;utm_content=project_homepage_link |
-| Avalonia.Remote.Protocol | 11.2.8 | MIT | Copyright 2013-2025 © The AvaloniaUI Project | https://avaloniaui.net/?utm_source=nuget&amp;utm_medium=referral&amp;utm_content=project_homepage_link |
-| Avalonia.Skia | 11.2.8 | MIT | Copyright 2013-2025 © The AvaloniaUI Project | https://avaloniaui.net/?utm_source=nuget&amp;utm_medium=referral&amp;utm_content=project_homepage_link |
-| Avalonia.Themes.Fluent | 11.2.8 | MIT | Copyright 2013-2025 © The AvaloniaUI Project | https://avaloniaui.net/?utm_source=nuget&amp;utm_medium=referral&amp;utm_content=project_homepage_link |
-| Avalonia.Win32 | 11.2.8 | MIT | Copyright 2013-2025 © The AvaloniaUI Project | https://avaloniaui.net/?utm_source=nuget&amp;utm_medium=referral&amp;utm_content=project_homepage_link |
-| Avalonia.X11 | 11.2.8 | MIT | Copyright 2013-2025 © The AvaloniaUI Project | https://avaloniaui.net/?utm_source=nuget&amp;utm_medium=referral&amp;utm_content=project_homepage_link |
-| Avalonia | 11.2.8 | MIT | Copyright 2013-2025 © The AvaloniaUI Project | https://avaloniaui.net/?utm_source=nuget&amp;utm_medium=referral&amp;utm_content=project_homepage_link |
+| Avalonia.Desktop | 11.3.24 | MIT | Copyright 2013-2026 © The AvaloniaUI Project | https://avaloniaui.net/?utm_source=nuget&amp;utm_medium=referral&amp;utm_content=project_homepage_link |
+| Avalonia.Fonts.Inter | 11.3.24 | MIT | Copyright 2013-2026 © The AvaloniaUI Project | https://avaloniaui.net/?utm_source=nuget&amp;utm_medium=referral&amp;utm_content=project_homepage_link |
+| Avalonia.FreeDesktop | 11.3.24 | MIT | Copyright 2013-2026 © The AvaloniaUI Project | https://avaloniaui.net/?utm_source=nuget&amp;utm_medium=referral&amp;utm_content=project_homepage_link |
+| Avalonia.Native | 11.3.24 | MIT | Copyright 2013-2026 © The AvaloniaUI Project | https://avaloniaui.net/?utm_source=nuget&amp;utm_medium=referral&amp;utm_content=project_homepage_link |
+| Avalonia.ReactiveUI | 11.3.9 | MIT | Copyright 2013-2025 © The AvaloniaUI Project | https://avaloniaui.net/?utm_source=nuget&amp;utm_medium=referral&amp;utm_content=project_homepage_link |
+| Avalonia.Remote.Protocol | 11.3.24 | MIT | Copyright 2013-2026 © The AvaloniaUI Project | https://avaloniaui.net/?utm_source=nuget&amp;utm_medium=referral&amp;utm_content=project_homepage_link |
+| Avalonia.Skia | 11.3.24 | MIT | Copyright 2013-2026 © The AvaloniaUI Project | https://avaloniaui.net/?utm_source=nuget&amp;utm_medium=referral&amp;utm_content=project_homepage_link |
+| Avalonia.Themes.Fluent | 11.3.24 | MIT | Copyright 2013-2026 © The AvaloniaUI Project | https://avaloniaui.net/?utm_source=nuget&amp;utm_medium=referral&amp;utm_content=project_homepage_link |
+| Avalonia.Win32 | 11.3.24 | MIT | Copyright 2013-2026 © The AvaloniaUI Project | https://avaloniaui.net/?utm_source=nuget&amp;utm_medium=referral&amp;utm_content=project_homepage_link |
+| Avalonia.X11 | 11.3.24 | MIT | Copyright 2013-2026 © The AvaloniaUI Project | https://avaloniaui.net/?utm_source=nuget&amp;utm_medium=referral&amp;utm_content=project_homepage_link |
+| Avalonia | 11.3.24 | MIT | Copyright 2013-2026 © The AvaloniaUI Project | https://avaloniaui.net/?utm_source=nuget&amp;utm_medium=referral&amp;utm_content=project_homepage_link |
 | CsvHelper | 33.1.0 | MS-PL OR Apache-2.0 | Copyright © 2009-2024 Josh Close | https://joshclose.github.io/CsvHelper/ |
 | DynamicData | 9.4.1 | MIT | Copyright (c) Roland Pheasant 2011-2025 | http://dynamic-data.org/ |
 | EmbedIO | 3.5.2 | https://raw.githubusercontent.com/unosquare/embedio/master/LICENSE | Copyright © Unosquare 2013-2020 | http://unosquare.github.io/embedio |
-| HarfBuzzSharp.NativeAssets.Linux | 7.3.0.3 | MIT | © Microsoft Corporation. All rights reserved. | https://go.microsoft.com/fwlink/?linkid=868515 |
-| HarfBuzzSharp.NativeAssets.macOS | 7.3.0.3 | MIT | © Microsoft Corporation. All rights reserved. | https://go.microsoft.com/fwlink/?linkid=868515 |
-| HarfBuzzSharp.NativeAssets.WebAssembly | 7.3.0.3 | MIT | © Microsoft Corporation. All rights reserved. | https://go.microsoft.com/fwlink/?linkid=868515 |
-| HarfBuzzSharp.NativeAssets.Win32 | 7.3.0.3 | MIT | © Microsoft Corporation. All rights reserved. | https://go.microsoft.com/fwlink/?linkid=868515 |
-| HarfBuzzSharp | 7.3.0.3 | MIT | © Microsoft Corporation. All rights reserved. | https://go.microsoft.com/fwlink/?linkid=868515 |
+| HarfBuzzSharp.NativeAssets.Linux | 8.3.1.1 | MIT | © Microsoft Corporation. All rights reserved. | https://go.microsoft.com/fwlink/?linkid=868515 |
+| HarfBuzzSharp.NativeAssets.macOS | 8.3.1.1 | MIT | © Microsoft Corporation. All rights reserved. | https://go.microsoft.com/fwlink/?linkid=868515 |
+| HarfBuzzSharp.NativeAssets.WebAssembly | 8.3.1.1 | MIT | © Microsoft Corporation. All rights reserved. | https://go.microsoft.com/fwlink/?linkid=868515 |
+| HarfBuzzSharp.NativeAssets.Win32 | 8.3.1.1 | MIT | © Microsoft Corporation. All rights reserved. | https://go.microsoft.com/fwlink/?linkid=868515 |
+| HarfBuzzSharp | 8.3.1.1 | MIT | © Microsoft Corporation. All rights reserved. | https://go.microsoft.com/fwlink/?linkid=868515 |
 | HnswLite.RamStorage | 1.0.6 | LICENSE.md in the package | (c)2025 Joel Christner | https://github.com/jchristn/HnswIndex |
 | HnswLite | 1.0.6 | LICENSE.md in the package | (c)2025 Joel Christner | https://github.com/jchristn/HnswIndex |
 | HtmlAgilityPack | 1.11.60 | https://github.com/zzzprojects/html-agility-pack/blob/master/LICENSE | Copyright © ZZZ Projects Inc. | http://html-agility-pack.net/ |

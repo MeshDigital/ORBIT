@@ -90,10 +90,6 @@
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.16" />
-    <!-- Pin a patched Tmds.DBus.Protocol (CVE-2026-39959) over the vulnerable 0.20.0 pulled by
-         Avalonia.FreeDesktop. Linux D-Bus only — not used by the shipped Windows build — but kept
-         clean for the dependency scanner. Remove once Avalonia is bumped. -->
-    <PackageReference Include="Tmds.DBus.Protocol" Version="0.21.3" />
     <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.16" />
     <!-- #454: DirectML is Windows-only; use CPU Microsoft.ML.OnnxRuntime for macOS (x64/arm64) and Linux. -->
     <PackageReference Include="Microsoft.ML.OnnxRuntime.DirectML" Version="1.23.0" Condition="'$(OrbitUseDirectMl)' == 'true'" />
@@ -147,12 +143,12 @@
     <PackageReference Include="HtmlAgilityPack" Version="1.11.60" />
 
     <!-- Avalonia UI Framework (Cross-platform) -->
-    <PackageReference Include="Avalonia" Version="11.2.8" />
-    <PackageReference Include="Avalonia.Desktop" Version="11.2.8" />
-    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.2.8" />
-    <PackageReference Include="Avalonia.Fonts.Inter" Version="11.2.8" />
-    <PackageReference Include="Avalonia.ReactiveUI" Version="11.2.8" />
-    <PackageReference Include="Avalonia.Diagnostics" Version="11.2.8" Condition="'$(Configuration)' == 'Debug'" />
+    <PackageReference Include="Avalonia" Version="11.3.24" />
+    <PackageReference Include="Avalonia.Desktop" Version="11.3.24" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.24" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="11.3.24" />
+    <PackageReference Include="Avalonia.ReactiveUI" Version="11.3.9" />
+    <PackageReference Include="Avalonia.Diagnostics" Version="11.3.24" Condition="'$(Configuration)' == 'Debug'" />
   </ItemGroup>
 
   <ItemGroup>
