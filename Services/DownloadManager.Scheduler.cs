@@ -52,18 +52,17 @@ public partial class DownloadManager
 
         await InitAsync();
 
-        // Phase 13: Non-blocking Journal Recovery
-        // We run this in background to avoid blocking the UI/Splash Screen
-        // while it reconciles potentially thousands of checks.
-        // Run recovery in background
+        // In the background, so the window doesn't wait for it. The queue does: recovery used to run beside it,
+        // took a download that had just started for a leftover of a crash, cut its file and failed the track.
+        var recovery = Task.Run(RecoverInterruptedDownloadsAsync, ct);
         _ = Task.Run(async () =>
         {
             try
             {
-                await HydrateFromCrashAsync();
+                await recovery;
 
                 // Phase 2.5: Zombie Cleanup - Delete orphaned .part files older than 24 hours
-                // Moved from InitAsync to prevent blocking Engine startup over slow directories
+                // Not waited for by the queue: the folder can be slow.
                 var activePartPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 lock (_collectionLock)
                 {
@@ -76,35 +75,23 @@ public partial class DownloadManager
                     }
                 }
                 await _pathProvider.CleanupOrphanedPartFilesAsync(activePartPaths);
-
-                // Startup Orphan Sweep: catch tracks the crash journal didn't handle
-                // (e.g., tracks stuck in Searching/Downloading without journal entries)
-                List<DownloadContext> orphans;
-                lock (_collectionLock)
-                {
-                    orphans = _downloads.Where(d =>
-                        d.State == PlaylistTrackState.Searching ||
-                        d.State == PlaylistTrackState.Downloading ||
-                        d.State == PlaylistTrackState.Stalled).ToList();
-                }
-
-                if (orphans.Any())
-                {
-                    _logger.LogWarning("🧹 Orphan Sweep: Found {Count} tracks stuck in active states from previous session.", orphans.Count);
-                    foreach (var orphan in orphans)
-                    {
-                        await UpdateStateAsync(orphan, PlaylistTrackState.Failed,
-                            DownloadFailureReason.Interrupted);
-                    }
-                }
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                // intentional: the app is closing before recovery ran.
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Failed to recover journaled downloads or cleanup orphaned files");
+                _logger.LogError(ex, "Failed to cleanup orphaned part files");
             }
         }, ct);
 
-        _processingTask = Task.Run(() => ProcessQueueLoop(_globalCts.Token), _globalCts.Token);
+        var engineToken = _globalCts.Token;
+        _processingTask = Task.Run(async () =>
+        {
+            await recovery;
+            await ProcessQueueLoop(engineToken);
+        }, engineToken);
         if (_laneAutotuneTask == null || _laneAutotuneTask.IsCompleted)
         {
             _laneAutotuneTask = Task.Run(() => LaneAutotuneLoop(_globalCts.Token), _globalCts.Token);
@@ -112,6 +99,35 @@ public partial class DownloadManager
         OnPropertyChanged(nameof(IsRunning));
 
         await Task.CompletedTask;
+    }
+
+    /// <summary>Puts right what a crash left behind. Tracks a worker has in hand are not touched.</summary>
+    internal async Task RecoverInterruptedDownloadsAsync()
+    {
+        try
+        {
+            await HydrateFromCrashAsync();
+
+            // Startup Orphan Sweep: catch tracks the crash journal didn't handle
+            // (e.g., tracks stuck in Searching/Downloading without journal entries)
+            List<DownloadContext> orphans;
+            lock (_collectionLock)
+            {
+                orphans = _downloads.Where(d => !d.IsInProgress && d.State is
+                    PlaylistTrackState.Searching or PlaylistTrackState.Downloading or PlaylistTrackState.Stalled).ToList();
+            }
+
+            if (orphans.Count > 0)
+            {
+                _logger.LogWarning("🧹 Orphan Sweep: Found {Count} tracks stuck in active states from previous session.", orphans.Count);
+                foreach (var orphan in orphans)
+                    await UpdateStateAsync(orphan, PlaylistTrackState.Failed, DownloadFailureReason.Interrupted);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to recover journaled downloads");
+        }
     }
 
 
@@ -457,6 +473,13 @@ public partial class DownloadManager
         => ProcessTrackAsync(ctx, ct);
 
     private async Task ProcessTrackAsync(DownloadContext ctx, CancellationToken ct)
+    {
+        ctx.EnterRun();
+        try { await ProcessTrackCoreAsync(ctx, ct); }
+        finally { ctx.LeaveRun(); }
+    }
+
+    private async Task ProcessTrackCoreAsync(DownloadContext ctx, CancellationToken ct)
     {
         ctx.CancellationTokenSource = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var trackCt = ctx.CancellationTokenSource.Token;
