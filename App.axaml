@@ -99,7 +99,6 @@
                 <ColorPaletteResources x:Key="Light" Accent="#FF0B6E5C" RegionColor="#FFF3F4F6"/>
             </FluentTheme.Palettes>
         </FluentTheme>
-        <StyleInclude Source="avares://Avalonia.Controls.DataGrid/Themes/Fluent.xaml"/>
         <StyleInclude Source="avares://ORBIT/src/UI/Tokens/DpiTokens.axaml"/>
         <!-- ORBIT design system: tokens + icons + class vocabulary. See DOCS/UI_DESIGN_SYSTEM.md.
              (The inline nav-item/segbar/tool/danger/chip styles that used to live here moved to

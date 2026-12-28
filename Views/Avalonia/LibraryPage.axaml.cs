@@ -51,6 +51,12 @@ public partial class LibraryPage : UserControl
         }
     }
 
+    private void OnNavigationPaneEntered(object? sender, PointerEventArgs e) =>
+        (DataContext as LibraryViewModel)?.ExpandNavigationCommand.Execute(null);
+
+    private void OnNavigationPaneExited(object? sender, PointerEventArgs e) =>
+        (DataContext as LibraryViewModel)?.CollapseNavigationCommand.Execute(null);
+
     protected override void OnSizeChanged(SizeChangedEventArgs e)
     {
         base.OnSizeChanged(e);

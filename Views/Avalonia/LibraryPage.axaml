@@ -8,8 +8,6 @@
              xmlns:views="clr-namespace:SLSKDONET.Views.Avalonia"
              xmlns:rootConv="clr-namespace:SLSKDONET.Converters"
              xmlns:models="clr-namespace:SLSKDONET.Models"
-             xmlns:interactivity="clr-namespace:Avalonia.Xaml.Interactivity;assembly=Avalonia.Xaml.Interactivity"
-             xmlns:ia="clr-namespace:Avalonia.Xaml.Interactions.Core;assembly=Avalonia.Xaml.Interactions"
              mc:Ignorable="d"
              x:Class="SLSKDONET.Views.Avalonia.LibraryPage"
              x:DataType="vm:LibraryViewModel" x:CompileBindings="True"
@@ -118,15 +116,8 @@
         </Grid.ColumnDefinitions>
 
         <!-- ═══ LEFT PANE: playlist navigation ═══ -->
-        <Border Grid.Column="0" Classes="panel" BorderThickness="0,0,1,0" HorizontalAlignment="Stretch">
-            <interactivity:Interaction.Behaviors>
-                <ia:EventTriggerBehavior EventName="PointerEntered">
-                    <ia:InvokeCommandAction Command="{Binding ExpandNavigationCommand}"/>
-                </ia:EventTriggerBehavior>
-                <ia:EventTriggerBehavior EventName="PointerExited">
-                    <ia:InvokeCommandAction Command="{Binding CollapseNavigationCommand}"/>
-                </ia:EventTriggerBehavior>
-            </interactivity:Interaction.Behaviors>
+        <Border x:Name="NavigationPane" Grid.Column="0" Classes="panel" BorderThickness="0,0,1,0" HorizontalAlignment="Stretch"
+                PointerEntered="OnNavigationPaneEntered" PointerExited="OnNavigationPaneExited">
             <Grid RowDefinitions="Auto,*">
 
                 <!-- Header: collapse toggle · LIBRARY · new playlist · new folder · library menu -->
