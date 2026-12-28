@@ -27,6 +27,8 @@ This tool covers both **Part A** (plan level, fast, no audio rendered) and **Par
    ```
    dotnet run --project Tests/MixBenchmark -- --db library_copy.db --audio --audio-pairs 25
    ```
+   It first mixes three pairs of click tracks and stops if they don't stay together. Audio scores from
+   before 2026-12-28 used the wrong incoming speed and at most 32 s of each mix; don't compare with them.
 3. After changing planning or playback code, run it again on the **same** copy with
    `--compare baseline.json` to see the deltas.
    - `--worst 20` lists the beat-matched pairs with the largest phase error, with both tracks' grid,

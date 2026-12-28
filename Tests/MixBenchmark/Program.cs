@@ -27,9 +27,14 @@ if (opts is null) { Options.PrintUsage(); return 2; }
 if (opts.VariSpeedCheck)
 {
     MixBenchmark.AudioMixEvaluator.RunVariSpeedMeasurement(1.04);
-    if (opts.DbPath is null) return 0;
+    if (opts.DbPath is null) return MixBenchmark.AudioMixEvaluator.RunClickPairCheck() ? 0 : 1;
 }
 if (opts.DbPath is null) { Options.PrintUsage(); return 2; }
+if (opts.Audio && !MixBenchmark.AudioMixEvaluator.RunClickPairCheck())
+{
+    Console.Error.WriteLine("The click pairs don't stay together, so audio scores would be wrong. Stopped.");
+    return 1;
+}
 
 // ── Safety: never the live database ─────────────────────────────────────────
 string livePath = Path.GetFullPath(Path.Combine(
