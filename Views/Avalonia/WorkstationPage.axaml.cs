@@ -821,13 +821,7 @@ public partial class WorkstationPage : UserControl
             return;
         }
 
-        if (e.Source is not Visual sourceVisual)
-        {
-            return;
-        }
-
-        var row = sourceVisual.FindAncestorOfType<DataGridRow>();
-        if (row?.DataContext is not PlaylistTrack track)
+        if ((e.Source as Control)?.DataContext is not PlaylistTrack track)
         {
             return;
         }
