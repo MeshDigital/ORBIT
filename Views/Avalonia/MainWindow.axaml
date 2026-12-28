@@ -511,7 +511,7 @@
                                 </StackPanel>
                             </Button>
                             <Button x:Name="NavLabs" Classes="nav" Command="{Binding NavigateLabsCommand}"
-                                    ToolTip.Tip="Labs: Sets and Edit Lab (turn off in Settings, Labs)"
+                                    ToolTip.Tip="Labs: Sets and Edit Lab (turn off in Settings, Advanced)"
                                     Classes.selected="{Binding IsLabsGroupActive}"
                                     IsVisible="{Binding IsCreativeVisible}">
                                 <StackPanel>

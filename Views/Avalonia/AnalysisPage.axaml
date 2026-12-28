@@ -626,7 +626,7 @@
                             </StackPanel>
                             <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" Margin="16,0,0,0" VerticalAlignment="Center">
                                 <Button Classes="secondary small" Content="Open Components…" Command="{Binding OpenComponentsSettingsCommand}"
-                                        ToolTip.Tip="Open Settings → Components to download optional AI models"/>
+                                        ToolTip.Tip="Open Settings → Advanced → Components to download optional AI models"/>
                                 <Button Classes="icon small" Command="{Binding DismissOptionalModelsBannerCommand}" ToolTip.Tip="Don't recommend these again">
                                     <PathIcon Data="{StaticResource icon_close}" Width="12" Height="12"/>
                                 </Button>

@@ -35,6 +35,29 @@ public sealed class UpdateDownloadTests
         Assert.Null(await new GitHubUpdateService(new HttpClient(web), new Version(0, 5, 3)).CheckForUpdatesAsync(UpdateChannel.Beta));
     }
 
+    /// <summary>The numbers restarted at 0.2.0: August's v0.7.0-beta is older than 0.6.0, and isn't marked as a pre-release on GitHub.</summary>
+    [Fact]
+    public async Task Check_NeverOffersAReleaseFromBeforeTheNumbersRestarted()
+    {
+        static string One(string tag, string published, string early = "false") =>
+            $$"""{"tag_name":"{{tag}}","name":"{{tag}}","prerelease":{{early}},"published_at":"{{published}}","html_url":"https://github.com/x/releases/tag/{{tag}}","assets":[]}""";
+        async Task<string?> Check(UpdateChannel channel, params string[] releases) =>
+            (await new GitHubUpdateService(new HttpClient(new FakeWeb($"[{string.Join(',', releases)}]", Published)), new Version(0, 6, 0)).CheckForUpdatesAsync(channel))?.TagName;
+
+        string[] published =
+        [
+            One("v0.6.0", "2026-12-29T12:00:00Z"), One("models-2026-12-07", "2026-12-07T17:25:22Z"),
+            One("v0.10.0-alpha", "2026-10-24T13:23:12Z", "true"), One("v0.7.0-beta", "2026-08-03T16:19:56Z"),
+        ];
+        foreach (var channel in Enum.GetValues<UpdateChannel>())
+            Assert.Null(await Check(channel, published));
+
+        string[] later = [One("v0.6.2-beta.1", "2027-01-20T12:00:00Z"), One("v0.6.1", "2027-01-10T12:00:00Z"), .. published];
+        Assert.Equal("v0.6.1", await Check(UpdateChannel.Stable, later));
+        Assert.Equal("v0.6.2-beta.1", await Check(UpdateChannel.Beta, later));
+        Assert.Equal("v0.6.2-beta.1", await Check(UpdateChannel.Any, later));
+    }
+
     [Fact]
     public async Task TheRightFile_IsStarted()
     {

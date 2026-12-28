@@ -1259,9 +1259,9 @@ namespace SLSKDONET.ViewModels
         public static (string Title, string Message) DescribeOutputFallback(OutputFallbackEventArgs e) => e.ConfiguredIsAsio
             ? ("Mix played on another output",
                $"The ASIO driver ({e.Configured}) plays one stream at a time, so the next track went to {e.Actual}. " +
-               "For mixing, choose WASAPI in Settings → Audio Output.")
+               "For mixing, choose WASAPI in Settings → Playback.")
             : ("Audio output fell back",
-               $"{e.Configured} couldn't be opened, so playback uses {e.Actual}. Check Settings → Audio Output.");
+               $"{e.Configured} couldn't be opened, so playback uses {e.Actual}. Check Settings → Playback.");
 
         /// <summary>Shows <see cref="DescribeOutputFallback"/> once per configured output; true when shown.</summary>
         internal bool ReportOutputFallback(OutputFallbackEventArgs e)

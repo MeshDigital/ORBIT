@@ -295,7 +295,7 @@ public class TrackOperationsViewModel : INotifyPropertyChanged, IDisposable
         {
             _notificationService.Show(
                 "CUE-DETR",
-                "The optional CUE-DETR model (~159 MB) isn't installed. Download it in Settings → Components.",
+                "The optional CUE-DETR model (~159 MB) isn't installed. Download it in Settings → Advanced → Components.",
                 Views.NotificationType.Warning);
             return false;
         }

@@ -736,7 +736,7 @@
                                 <Button Classes="secondary small" Content="Measure" Command="{Binding MeasureVocalsCommand}"
                                         IsVisible="{Binding CanMeasureVocals}" ToolTip.Tip="Finds where the vocals are; takes about a minute"/>
                                 <Button Classes="secondary small" Content="Get the stem model" Command="{Binding GetStemModelCommand}"
-                                        IsVisible="{Binding NeedsStemModel}" ToolTip.Tip="Finding vocals needs a stem separation model: download one in Settings → Components"/>
+                                        IsVisible="{Binding NeedsStemModel}" ToolTip.Tip="Finding vocals needs a stem separation model: download one in Settings → Advanced → Components"/>
                                 <Border Classes="divider vertical" Height="20" Margin="12,0"/>
                                 <ToggleButton Classes="chip" IsChecked="{Binding ShowLyrics}" Content="Lyrics" Margin="0,0,8,0"
                                               ToolTip.Tip="Show the lyrics under the waveform, in time. Right-click a line to put a cue on it."/>
@@ -1326,7 +1326,7 @@
                                    Background="Transparent" ToolTip.Tip="{Binding OptionalModelsHintText}"/>
                         <Button Classes="ghost small" Content="Download in Components…" VerticalAlignment="Center"
                                 Command="{Binding GetStemModelCommand}"
-                                ToolTip.Tip="Open Settings → Components to download optional AI models"/>
+                                ToolTip.Tip="Open Settings → Advanced → Components to download optional AI models"/>
                         <Button Classes="icon small" VerticalAlignment="Center"
                                 Command="{Binding DismissOptionalModelsHintCommand}" ToolTip.Tip="Dismiss for this session">
                             <PathIcon Data="{StaticResource icon_close}" Width="12" Height="12"/>

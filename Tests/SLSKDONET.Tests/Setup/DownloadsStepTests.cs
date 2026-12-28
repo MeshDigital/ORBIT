@@ -48,7 +48,7 @@ public sealed class DownloadsStepTests
     [Fact]
     public void ThisReleaseBumpsTheSetupVersion_SoUpgradersSeeIt()
     {
-        // The release after v0.5.4 = setup version 26. Upgraders still get the Components (Downloads) step itself,
+        // v0.6.0 = setup version 26. Upgraders still get the Components (Downloads) step itself,
         // so What's new describes this release only.
         Assert.True(FirstRunDetector.CurrentSetupVersion >= 26);
         Assert.Contains(new WhatsNewStepViewModel().Items, i => i.Title.Contains("A new look"));
