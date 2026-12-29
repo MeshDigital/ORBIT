@@ -247,6 +247,14 @@
                             <Button Classes="icon small" IsVisible="{Binding #Root.ShowsWaveforms}" Command="{Binding CenterOutgoingOnMixPointCommand}" ToolTip.Tip="Center on the mix-out">
                                 <PathIcon Data="{StaticResource icon_target}" Width="14" Height="14"/>
                             </Button>
+                            <Button Classes="icon small" Command="{Binding OutgoingEditor.GenerateCuesCommand}" CommandParameter="orbit"
+                                    ToolTip.Tip="Generate this track's cues again. Your own cues are kept.">
+                                <PathIcon Data="{StaticResource icon_wand}" Width="14" Height="14"/>
+                            </Button>
+                            <Button Classes="icon small" Command="{Binding OutgoingEditor.ClearCuesCommand}"
+                                    ToolTip.Tip="Remove every cue of this track, your own too. Ctrl+Z puts them back.">
+                                <PathIcon Data="{StaticResource icon_delete}" Width="14" Height="14"/>
+                            </Button>
                             <Button Classes="secondary small" Margin="4,0,0,0" Command="{Binding OpenOutgoingInCueForgeCommand}"
                                     ToolTip.Tip="Open this track with every cue tool. Back returns to this transition.">
                                 <StackPanel Orientation="Horizontal" Spacing="6">
@@ -260,7 +268,6 @@
                                     <MenuFlyout Placement="BottomEdgeAlignedRight">
                                         <MenuItem Header="Save the mix-out as a memory cue" Command="{Binding ShareMixOutCommand}"
                                                   ToolTip.Tip="Save this mix-out as a reusable memory cue in Cue Forge. Other transitions keep their own timing."/>
-                                        <MenuItem Header="Generate cues" Command="{Binding OutgoingEditor.GenerateCuesCommand}" CommandParameter="orbit"/>
                                         <MenuItem Header="Analyse again in Cue Forge" Command="{Binding FixOutgoingInCueForgeCommand}"/>
                                     </MenuFlyout>
                                 </Button.Flyout>
@@ -438,6 +445,14 @@
                             <Button Classes="icon small" IsVisible="{Binding #Root.ShowsWaveforms}" Command="{Binding CenterIncomingOnMixPointCommand}" ToolTip.Tip="Center on the mix-in">
                                 <PathIcon Data="{StaticResource icon_target}" Width="14" Height="14"/>
                             </Button>
+                            <Button Classes="icon small" Command="{Binding IncomingEditor.GenerateCuesCommand}" CommandParameter="orbit"
+                                    ToolTip.Tip="Generate this track's cues again. Your own cues are kept.">
+                                <PathIcon Data="{StaticResource icon_wand}" Width="14" Height="14"/>
+                            </Button>
+                            <Button Classes="icon small" Command="{Binding IncomingEditor.ClearCuesCommand}"
+                                    ToolTip.Tip="Remove every cue of this track, your own too. Ctrl+Z puts them back.">
+                                <PathIcon Data="{StaticResource icon_delete}" Width="14" Height="14"/>
+                            </Button>
                             <Button Classes="secondary small" Margin="4,0,0,0" Command="{Binding OpenIncomingInCueForgeCommand}"
                                     ToolTip.Tip="Open this track with every cue tool. Back returns to this transition.">
                                 <StackPanel Orientation="Horizontal" Spacing="6">
@@ -451,7 +466,6 @@
                                     <MenuFlyout Placement="BottomEdgeAlignedRight">
                                         <MenuItem Header="Save the mix-in as a memory cue" Command="{Binding ShareMixInCommand}"
                                                   ToolTip.Tip="Save this mix-in as a reusable memory cue in Cue Forge. Other transitions keep their own timing."/>
-                                        <MenuItem Header="Generate cues" Command="{Binding IncomingEditor.GenerateCuesCommand}" CommandParameter="orbit"/>
                                         <MenuItem Header="Analyse again in Cue Forge" Command="{Binding FixIncomingInCueForgeCommand}"/>
                                     </MenuFlyout>
                                 </Button.Flyout>

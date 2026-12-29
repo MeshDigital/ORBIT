@@ -654,6 +654,7 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
         _config.WaveformShowBeatGrid = ShowBeatGrid;
         _config.WaveformShowLyrics = ShowLyrics;
         _config.WaveformShowVocals = ShowVocals;
+        _config.WaveformShowCueSpots = ShowCueSpots;
         _config.WaveformGain = (float)WaveformGain;
         try { _configManager?.Save(_config); }
         catch (Exception ex) { _logger.LogWarning(ex, "CueForge: couldn't save waveform appearance preferences"); }
@@ -1908,6 +1909,7 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
             SnapOnDragRelease = false,
             AuditionAfterEdits = false,
         };
+        InitializeCueSpots();
         Session.ConfirmRevert = ConfirmRevertAsync;
         Session.ActiveLoopRemoved += (_, _) => IsAuditioningLoop = false;
         // Saving is the end of the edit session: hand the player back so the playlist track that
@@ -2468,6 +2470,7 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
     {
         this.RaisePropertyChanged(nameof(GridBpm));
         RaiseVocalStatus(); // what counts as one vocal part depends on the tempo
+        RefreshCueSpots(); // they stand on the grid
         this.RaisePropertyChanged(nameof(GridOffset));
         this.RaisePropertyChanged(nameof(GridOffsetDisplay));
         this.RaisePropertyChanged(nameof(BpmDisplay));

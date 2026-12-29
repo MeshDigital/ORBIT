@@ -333,6 +333,12 @@ public partial class CueForgePage : UserControl
             case Key.V when shift:
                 vm.PreviousVocalCommand.Execute().Subscribe();
                 break;
+            case Key.N when none:
+                vm.NextCueSpotCommand.Execute().Subscribe();
+                break;
+            case Key.N when shift:
+                vm.PreviousCueSpotCommand.Execute().Subscribe();
+                break;
             case Key.A when none:
                 vm.Session.AddCueAtPlayheadCommand.Execute().Subscribe();
                 break;

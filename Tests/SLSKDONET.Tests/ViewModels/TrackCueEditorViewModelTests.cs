@@ -38,6 +38,18 @@ public class TrackCueEditorViewModelTests
     };
 
     [Fact]
+    public void ClearCues_IsOneUndoStep()
+    {
+        var (editor, _) = Build(Stored(17, "[IN -16]"), Stored(49, "[DROP 1]"));
+
+        editor.ClearCuesCommand.Execute().Subscribe();
+        Assert.Empty(editor.Session.Cues);
+
+        editor.Session.UndoCommand.Execute().Subscribe();
+        Assert.Equal(2, editor.Session.Cues.Count);
+    }
+
+    [Fact]
     public void Snap_UsesTheTracksGrid_FromTheDownbeat_BarByDefault()
     {
         var (editor, _) = Build();

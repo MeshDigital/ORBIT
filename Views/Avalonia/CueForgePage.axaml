@@ -121,6 +121,22 @@
         <Style Selector="StackPanel#SnapGroup">
             <Setter Property="Spacing" Value="8"/>
         </Style>
+        <Style Selector="StackPanel#AllCuesGroup">
+            <Setter Property="Spacing" Value="4"/>
+        </Style>
+        <Style Selector="Border#AllCuesDivider">
+            <Setter Property="Margin" Value="8,0"/>
+        </Style>
+        <!-- No room for the words: the icons and their tooltips stay. -->
+        <Style Selector="Border#ToolbarBorder.compact-toolbar :is(Control).all-cues-text, Border#ToolbarBorder.tight-toolbar :is(Control).all-cues-text">
+            <Setter Property="IsVisible" Value="False"/>
+        </Style>
+        <Style Selector="Border#ToolbarBorder.compact-toolbar StackPanel#AllCuesGroup, Border#ToolbarBorder.tight-toolbar StackPanel#AllCuesGroup">
+            <Setter Property="Spacing" Value="0"/>
+        </Style>
+        <Style Selector="Border#ToolbarBorder.compact-toolbar Border#AllCuesDivider, Border#ToolbarBorder.tight-toolbar Border#AllCuesDivider">
+            <Setter Property="Margin" Value="4,0"/>
+        </Style>
         <!-- Tight: next to the track list on a laptop everything still fits one row, with smaller gaps. -->
         <Style Selector="Border#ToolbarBorder.tight-toolbar">
             <Setter Property="Padding" Value="8,4"/>
@@ -453,6 +469,29 @@
                     </Button>
                 </StackPanel>
 
+                <Border x:Name="AllCuesDivider" Classes="divider vertical" Height="20"/>
+
+                <!-- All cues at once: start over, or start empty. What Generate does is set in its own panel. -->
+                <StackPanel x:Name="AllCuesGroup" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="RegenerateButton" Classes="secondary small" AutomationProperties.Name="Regenerate cues" Command="{Binding AutoGenerateCuesCommand}"
+                            ToolTip.Tip="Find the drops and place this track's cues again, by the rules in the Generate panel. Your own cues are kept; Ctrl+Z undoes.">
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                            <PathIcon Data="{StaticResource icon_wand}" Width="12" Height="12"/>
+                            <Panel Classes="all-cues-text">
+                                <TextBlock Text="Regenerate" IsVisible="{Binding !IsGenerating}"/>
+                                <TextBlock Text="Generating…" IsVisible="{Binding IsGenerating}"/>
+                            </Panel>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="ClearCuesButton" Classes="ghost small" AutomationProperties.Name="Clear cues" Command="{Binding ClearCuesCommand}"
+                            ToolTip.Tip="Remove every cue of this track, your own too, and show the whole waveform. Ctrl+Z puts them back.">
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                            <PathIcon Data="{StaticResource cf_delete}" Width="12" Height="12"/>
+                            <TextBlock Classes="all-cues-text" Text="Clear cues"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+
                 <Border x:Name="PlaceGridDivider" Grid.Column="3" Classes="divider vertical" Height="20"/>
 
                 <!-- Snap, dock and more -->
@@ -468,7 +507,7 @@
                     <ToggleButton x:Name="DockToggleButton" Classes="chip" Content="Dock" IsChecked="{Binding IsPreparationDockOpen}" ToolTip.Tip="Show or hide the pads, cue list and side panel"/>
                     <!-- The rarely used actions. Generate and Grid live in the side panel. -->
                     <Button x:Name="PreparationButton" Classes="icon small" AutomationProperties.Name="More cue actions"
-                            ToolTip.Tip="More: re-analyse, clear all cues, load from Rekordbox, mix bounds, revert, shortcuts">
+                            ToolTip.Tip="More: re-analyse, load from Rekordbox, mix bounds, revert, shortcuts">
                         <PathIcon Data="{StaticResource cf_more}" Width="14" Height="14"/>
                         <Button.Flyout>
                             <Flyout Placement="BottomEdgeAlignedRight">
@@ -479,9 +518,6 @@
                                                 ToolTip.Tip="Force a fresh high-priority analysis of this track: tri-band waveform, loudness, BPM, key, beat grid, structure, cues/drop timing and available AI embeddings/classification. Existing ORBIT cue edits are preserved; nothing is written to Rekordbox."/>
                                         <TextBlock Classes="caption" Text="{Binding WaveformRefreshStatus}" TextWrapping="Wrap" IsVisible="{Binding IsWaveformRefreshPending}"/>
                                         <TextBlock Classes="caption muted" TextWrapping="Wrap" Text="Runs every available analysis metric, not just the waveform. Use it after changing analysis models or when any result looks wrong."/>
-                                        <Border Classes="divider" Margin="0,4"/>
-                                        <Button Classes="ghost small" Command="{Binding ClearCuesCommand}" Content="Clear all cues &amp; reset view" HorizontalAlignment="Stretch"
-                                                ToolTip.Tip="One click: remove every cue and reset the waveform to the whole-track view. Ctrl+Z undoes."/>
                                         <Border Classes="divider" Margin="0,4"/>
                                         <Button Classes="ghost small" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" IsVisible="{Binding CanImportRekordbox}"
                                                 Command="{Binding ImportRekordboxCuesCommand}" Content="Load cues from Rekordbox"
@@ -497,7 +533,7 @@
                                         <Button Classes="ghost small" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Command="{Binding Session.RevertCommand}" Content="Revert to saved cues…"/>
                                         <Border Classes="divider" Margin="0,4"/>
                                         <TextBlock Classes="section" Text="SHORTCUTS"/>
-                                        <TextBlock Classes="caption" TextWrapping="Wrap" LineHeight="18" Text="Space play · [ / ] beat jump · C cue · A add cue · D drop · Shift+1 / Shift+2 Drop 1 / Drop 2 · V / Shift+V next / previous vocal · Shift+I intro end · Shift+O outro · 1–8 pads · Up/Down previous/next cue · Left/Right nudge (Shift bar, Ctrl 10 ms) · Enter audition · Delete remove · F2 rename · I / O loop in/out · +/− zoom · F follow · Ctrl+S save · Ctrl+Z / Ctrl+Y undo/redo · B Bar 1 here · Shift+[ / Shift+] slip grid 1 ms · M metronome · T tap tempo"/>
+                                        <TextBlock Classes="caption" TextWrapping="Wrap" LineHeight="18" Text="Space play · [ / ] beat jump · C cue · N / Shift+N next / previous cue spot · A add cue · D drop · Shift+1 / Shift+2 Drop 1 / Drop 2 · V / Shift+V next / previous vocal · Shift+I intro end · Shift+O outro · 1–8 pads · Up/Down previous/next cue · Left/Right nudge (Shift bar, Ctrl 10 ms) · Enter audition · Delete remove · F2 rename · I / O loop in/out · +/− zoom · F follow · Ctrl+S save · Ctrl+Z / Ctrl+Y undo/redo · B Bar 1 here · Shift+[ / Shift+] slip grid 1 ms · M metronome · T tap tempo"/>
                                     </StackPanel>
                                 </ScrollViewer>
                             </Flyout>
@@ -636,7 +672,7 @@
                                IsSplit="{Binding Stage.IsLinked, FallbackValue=False}" Fold="{Binding Stage.Fold, FallbackValue=1}"
                                EditedIsLower="{Binding Stage.IsBefore, FallbackValue=False}">
             <Border views:DarkScope.IsOn="True" x:Name="WaveformBorder" Classes="inset" Padding="0" ClipToBounds="True">
-                <Grid RowDefinitions="*,Auto,Auto,Auto">
+                <Grid RowDefinitions="*,Auto,Auto,Auto,Auto">
                     <Panel Grid.Row="0">
                         <ctrl:CueForgeWaveformControl x:Name="Waveform"
                         Background="{StaticResource BrushBg0}"
@@ -708,8 +744,22 @@
                         <Button Classes="secondary" Content="{Binding WaveformRefreshActionLabel}" Command="{Binding RefreshWaveformCommand}" HorizontalAlignment="Center"/>
                     </StackPanel>
                     </Panel>
+                    <!-- Good places for a cue, aligned with the waveform: click one to go there. -->
+                    <Border Grid.Row="1" Height="20" IsVisible="{Binding IsCueSpotLaneVisible}"
+                            Background="{StaticResource BrushBg1}"
+                            BorderBrush="{StaticResource BrushBorder0}" BorderThickness="0,1,0,0">
+                        <ctrl:CueSpotLaneControl x:Name="CueSpotLane" AutomationProperties.Name="Good places for a cue"
+                            Spots="{Binding CueSpots}"
+                            DurationSeconds="{Binding TrackDuration}"
+                            ZoomLevel="{Binding WaveformZoom}"
+                            ViewOffset="{Binding WaveformScroll}"
+                            GoToCommand="{Binding SeekPlayheadCommand}"
+                            AddCueCommand="{Binding Session.AddCueAtCommand}"
+                            DropBrush="{StaticResource BrushAccent}"
+                            Foreground="{StaticResource BrushText1}"/>
+                    </Border>
                     <!-- Vocal parts, aligned with the waveform: click one to go there. -->
-                    <Border Grid.Row="1" Height="20" IsVisible="{Binding IsVocalLaneVisible}"
+                    <Border Grid.Row="2" Height="20" IsVisible="{Binding IsVocalLaneVisible}"
                             Background="{StaticResource BrushBg1}"
                             BorderBrush="{StaticResource BrushBorder0}" BorderThickness="0,1,0,0">
                         <ctrl:VocalLaneControl
@@ -724,7 +774,7 @@
                             Foreground="{StaticResource BrushText0}"/>
                     </Border>
                     <!-- Lyrics lane (#676): click a line to go there, right-click to put a cue on it. -->
-                    <Border Grid.Row="2" Height="24" IsVisible="{Binding IsLyricLaneVisible}"
+                    <Border Grid.Row="3" Height="24" IsVisible="{Binding IsLyricLaneVisible}"
                             Background="{StaticResource BrushBg1}"
                             BorderBrush="{StaticResource BrushBorder0}" BorderThickness="0,1,0,0">
                         <ctrl:LyricLaneControl x:Name="LyricLane"
@@ -740,10 +790,26 @@
                             TickBrush="{StaticResource BrushBorder1}"/>
                     </Border>
                     <!-- Vocals & lyrics: what's known, and what you can do with it. -->
-                    <Border Grid.Row="3" Padding="8,0" Background="{StaticResource BrushBg1}"
+                    <Border Grid.Row="4" Padding="8,0" Background="{StaticResource BrushBg1}"
                             BorderBrush="{StaticResource BrushBorder0}" BorderThickness="0,1,0,0">
                         <Grid ColumnDefinitions="*,Auto">
                             <WrapPanel Orientation="Horizontal">
+                                <StackPanel x:Name="CueSpotGroup" Orientation="Horizontal" Spacing="4" IsVisible="{Binding HasCueSpots}">
+                                    <ToggleButton Classes="chip" IsChecked="{Binding ShowCueSpots}"
+                                                  ToolTip.Tip="Show the good places for a cue under the waveform: the drops, 32 and 16 bars before them, and where each section starts">
+                                        <StackPanel Orientation="Horizontal" Spacing="4">
+                                            <PathIcon Data="{StaticResource icon_target}" Width="12" Height="12"/>
+                                            <TextBlock Text="Cue spots"/>
+                                        </StackPanel>
+                                    </ToggleButton>
+                                    <Button Classes="icon small" Command="{Binding PreviousCueSpotCommand}" ToolTip.Tip="Previous cue spot (Shift+N)">
+                                        <PathIcon Data="{StaticResource icon_chevron_left}" Width="12" Height="12"/>
+                                    </Button>
+                                    <Button Classes="icon small" Command="{Binding NextCueSpotCommand}" ToolTip.Tip="Next cue spot (N). Then A puts a cue there.">
+                                        <PathIcon Data="{StaticResource icon_chevron_right}" Width="12" Height="12"/>
+                                    </Button>
+                                    <Border Classes="divider vertical" Height="20" Margin="8,0"/>
+                                </StackPanel>
                                 <ToggleButton Classes="chip" IsChecked="{Binding ShowVocals}" Margin="0,0,8,0"
                                               ToolTip.Tip="Show where the singing is, under the waveform">
                                     <StackPanel Orientation="Horizontal" Spacing="4">

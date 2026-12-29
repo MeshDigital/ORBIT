@@ -94,6 +94,13 @@ public partial class MixTransitionViewModel : ReactiveObject, IDisposable
             _nowPlaying = clock.Samples.ObserveOn(RxApp.MainThreadScheduler).Subscribe(ApplyNowPlaying);
         OutgoingEditor.Session.WhenAnyValue(s => s.CueRevision).Subscribe(_ => { FollowUndoneCueMove(isOutgoing: true); RefreshCueViews(); });
         IncomingEditor.Session.WhenAnyValue(s => s.CueRevision).Subscribe(_ => { FollowUndoneCueMove(isOutgoing: false); RefreshCueViews(); });
+        foreach (var editor in new[] { OutgoingEditor, IncomingEditor })
+            editor.ClearCuesCommand.Subscribe(_ =>
+            {
+                // Ctrl+Z must bring these cues back: outside Cue Forge it only undoes cues in edit mode.
+                ActiveEditor = editor;
+                if (!IsInCueForge) IsCueEditMode = true;
+            });
         OutgoingEditor.TriggerRequested += (_, t) => { RecordMixPointUndo(); NudgeSeconds = 0; SourceTriggerSeconds = t; MatchLengthToMixPoints(); };
         IncomingEditor.TriggerRequested += (_, t) => { RecordMixPointUndo(); TargetTriggerSeconds = t; MatchLengthToMixPoints(); };
         _protectionChangedSubscription = _eventBus.GetEvent<SLSKDONET.Events.CueSetProtectionChangedEvent>()

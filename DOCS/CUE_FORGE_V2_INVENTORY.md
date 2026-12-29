@@ -5,7 +5,7 @@ Checked by `EveryControlOfTheClassicPage_IsInV2` (`Tests/SLSKDONET.HeadlessTests
 which fails when a control of the classic page has no place in V2. The lists below come from that test
 (`ORBIT_INVENTORY=<file>` writes them again).
 
-172 controls on the classic page: 153 are the same in V2, 19 have a replacement, none are missing.
+173 controls on the classic page: 154 are the same in V2, 19 have a replacement, none are missing.
 
 ## Replaced
 
@@ -74,6 +74,10 @@ a track) need both tracks and stay in the Mix and Loop tabs of the other two vie
 
 The track list on the left starts closed and is remembered as you leave it.
 
+Regenerate and Clear cues are in the toolbar above the waveform in every view with a track's own waveform. Under the
+waveform, the cue spots line marks the drops, 32 and 16 bars before them and where each section starts (N / Shift+N);
+a filled dot has a cue already.
+
 ## The same in V2
 
 - Button: 1-bar loop from the selected cue or playhead (resizes a selected loop)
@@ -103,16 +107,17 @@ The track list on the left starts closed and is remembered as you leave it.
 - Button: E: empty. Click to set a hot cue at the playhead (key 5).
 - Button: F: empty. Click to set a hot cue at the playhead (key 6).
 - Button: Find the drops and place the cues around them by these rules. Your own cues are kept; Ctrl+Z undoes.
+- Button: Find the drops and place this track's cues again, by the rules in the Generate panel. Your own cues are kept; Ctrl+Z undoes.
 - Button: Finding vocals needs a stem separation model: download one in Settings → Advanced → Components
 - Button: Fit
 - Button: Force a fresh high-priority analysis of this track: tri-band waveform, loudness, BPM, key, beat grid, structure, cues/drop timing and available AI embeddings/classification. Existing ORBIT cue edits are preserved; nothing is written to Rekordbox.
 - Button: G: empty. Click to set a hot cue at the playhead (key 7).
 - Button: Generate cues for incoming
 - Button: Generate cues for outgoing
+- Button: Generate this track's cues again. Your own cues are kept.
 - Button: H: empty. Click to set a hot cue at the playhead (key 8).
 - Button: Halve the loop (,)
 - Button: Halve the tempo (fix a double-counted BPM)
-- Button: Hide the track list
 - Button: Intro ends at the playhead (Shift+I)
 - Button: Loop in at the playhead (I)
 - Button: Loop out at the playhead (O)
@@ -126,10 +131,9 @@ The track list on the left starts closed and is remembered as you leave it.
 - Button: More incoming track actions
 - Button: More outgoing track actions
 - Button: More: cue template, revert
-- Button: More: re-analyse, clear all cues, load from Rekordbox, mix bounds, revert, shortcuts
+- Button: More: re-analyse, load from Rekordbox, mix bounds, revert, shortcuts
 - Button: Next cue (Down)
 - Button: Next track in the playlist
-- Button: One click: remove every cue and reset the waveform to the whole-track view. Ctrl+Z undoes.
 - Button: Open Settings → Advanced → Components to download optional AI models
 - Button: Open this track with every cue tool. Back returns to this transition.
 - Button: Outro starts at the playhead (Shift+O)
@@ -142,6 +146,8 @@ The track list on the left starts closed and is remembered as you leave it.
 - Button: Redo (Ctrl+Y)
 - Button: Refresh full analysis
 - Button: Regenerate this track's cues, same as the library's right-click 'Regenerate Cues'. Your own placed/edited cues are kept.
+- Button: Remove every cue of this track, your own too, and show the whole waveform. Ctrl+Z puts them back.
+- Button: Remove every cue of this track, your own too. Ctrl+Z puts them back.
 - Button: Revert to saved cues…
 - Button: Save this track's cues now (they also save automatically when you move to another transition or close)
 - Button: Section markers: where the intro ends and the outro starts (Shift+I / Shift+O where you're listening). Drawn as tinted regions on the waveform; the Auto plan mixes out in A's outro and in over B's intro.
@@ -193,7 +199,6 @@ The track list on the left starts closed and is remembered as you leave it.
 - MenuItem: Analyse again in Cue Forge
 - MenuItem: CUE-DETR only
 - MenuItem: Forget saved transition (use the Auto plan)
-- MenuItem: Generate cues
 - MenuItem: Intro ends here (Shift+I)
 - MenuItem: Open this playlist in Auto-Mix
 - MenuItem: ORBIT + CUE-DETR (compare)
@@ -211,7 +216,6 @@ The track list on the left starts closed and is remembered as you leave it.
 - Slider: Scrub the preview
 - TextBox: Bars before the drop, e.g. 32,16,8
 - TextBox: BPM
-- TextBox: Filter by title or artist
 - TextBox: Optional bar offsets after each drop, placed as memory cues (16,32 → [D1 +16], [D1 +32]). Leave empty for none.
 - ToggleButton: A countdown cue 16 bars before each drop
 - ToggleButton: A countdown cue 32 bars before each drop
@@ -225,6 +229,7 @@ The track list on the left starts closed and is remembered as you leave it.
 - ToggleButton: Preview: play the loop over and over
 - ToggleButton: Show or hide the pads, cue list and side panel
 - ToggleButton: Show the lyrics under the waveform, in time. Right-click a line to put a cue on it.
+- ToggleButton: Show the track list (playlist and its tracks)
 - ToggleButton: Show where the singing is, under the waveform
 - ToggleButton: Snap (quantise): put new and dragged cues on the beat grid (Q; hold Shift while dragging to place freely)
 - ToggleButton: The new Cue Forge: this track with the mix before or after it on one page. Off brings the classic Cues and Mix views back.

@@ -308,6 +308,62 @@ public sealed class CueForgeStageHeadlessTests
     });
 
     [Fact]
+    public void RegenerateClearAndTheCueSpots_AreInSight_WithOneTrackAndWithTwo() => InStage(m =>
+    {
+        void Sections()
+        {
+            m.Vm.PhraseSegments.Clear();
+            foreach (var (label, start) in new[] { ("Intro", 0f), ("Drop", 88f), ("Breakdown", 132f) })
+                m.Vm.PhraseSegments.Add(new PhraseSegment { Label = label, Start = start, Duration = 44 });
+            m.S.PumpUi(5);
+        }
+        foreach (var view in new[] { "BothButton", "FirstOnlyButton" })
+        {
+            m.Click(view);
+            m.S.PumpUi(10);
+            Sections();
+            foreach (var name in new[] { "RegenerateButton", "ClearCuesButton" })
+            {
+                var button = m.Page.FindControl<Button>(name)!;
+                Assert.True(button.IsEffectivelyVisible, $"{name} in {view}");
+                Assert.InRange(button.TranslatePoint(new Point(button.Bounds.Width, 0), m.Page)!.Value.X, 0, m.Page.Bounds.Width);
+            }
+
+            // N steps from spot to spot and scrolls the next one into view.
+            var lane = m.Page.FindControl<CueSpotLaneControl>("CueSpotLane")!;
+            Assert.True(lane.IsEffectivelyVisible && lane.Bounds.Height > 0, view);
+            var drop = m.Vm.CueSpots.Single(s => s.IsDrop);
+            m.Vm.SeekPlayheadCommand.Execute(0).Subscribe();
+            m.Page.Focus();
+            for (int i = 0; i < 10 && m.Vm.CurrentPlayPosition < drop.Seconds; i++) m.S.PressKey(Key.N);
+            m.S.PumpUi(3);
+            Assert.Equal(drop.Seconds, m.Vm.CurrentPlayPosition, 3);
+            Assert.InRange(lane.X(drop.Seconds), 0, lane.Bounds.Width);
+
+            // A click on a spot goes exactly there; a double-click puts the cue there too.
+            m.Vm.SeekPlayheadCommand.Execute(1).Subscribe();
+            var at = lane.TranslatePoint(new Point(lane.X(drop.Seconds) + 3, lane.Bounds.Height / 2), m.S.Window)!.Value;
+            m.S.Window.MouseDown(at, MouseButton.Left);
+            m.S.Window.MouseUp(at, MouseButton.Left);
+            m.S.PumpUi(3);
+            Assert.Equal(drop.Seconds, m.Vm.CurrentPlayPosition, 3);
+            m.S.Window.MouseDown(at, MouseButton.Left);
+            m.S.Window.MouseUp(at, MouseButton.Left);
+            m.S.PumpUi(3);
+            Assert.Contains(m.Vm.Session.Cues, c => Math.Abs(c.Timestamp - drop.Seconds) < 0.01);
+
+            m.Click("ClearCuesButton");
+            m.S.PumpUi(3);
+            Assert.Empty(m.Vm.Session.Cues);
+            m.Click("StageUndoButton");
+            m.S.PumpUi(3);
+            Assert.NotEmpty(m.Vm.Session.Cues);
+            m.Click("ClearCuesButton");
+            m.S.PumpUi(3);
+        }
+    });
+
+    [Fact]
     public void TheTrackList_StaysClosed_UntilYouOpenIt() => InStage(m =>
     {
         var config = m.S.Provider.GetRequiredService<SLSKDONET.Configuration.AppConfig>();
