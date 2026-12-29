@@ -71,20 +71,18 @@ public class ConfigManagerPersistenceGapTests
     }
 
     [Fact]
-    public void SaveLoad_RoundTripsThePlayerDeck_AndIsOnByDefault()
+    public void SaveLoad_RoundTripsTheMixViewAndMenuWidth()
     {
         var tempPath = Path.Combine(Path.GetTempPath(), $"orbit-config-deck-{Guid.NewGuid():N}.ini");
         try
         {
             var manager = new ConfigManager(tempPath);
-            manager.Save(new AppConfig { PlayerDeckEnabled = false, PlayerDeckLanes = true, NavMenuWidth = 210 });
+            manager.Save(new AppConfig { PlayerDeckLanes = true, NavMenuWidth = 210 });
             var loaded = manager.Load();
-            Assert.False(loaded.PlayerDeckEnabled);
             Assert.Equal(210, loaded.NavMenuWidth);
             Assert.True(loaded.PlayerDeckLanes);
             manager.Save(new AppConfig());
-            Assert.True(manager.Load().PlayerDeckEnabled);
-            Assert.True(new ConfigManager(tempPath + ".none").Load().PlayerDeckEnabled);
+            Assert.False(manager.Load().PlayerDeckLanes);
         }
         finally
         {

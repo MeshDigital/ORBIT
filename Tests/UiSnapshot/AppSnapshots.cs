@@ -400,7 +400,7 @@ static partial class AppSnapshots
         yield return ("playlist", () => library.Projects.SelectedProject = library.Projects.AllProjects.First(p => p.Id == playlist));
         yield return ("coming-up", () =>
         {
-            events.Publish(new PlayerDeckChangedEvent(true, false));
+            events.Publish(new PlayerDeckChangedEvent(false));
             player.ClearQueueCommand.Execute(null);
             foreach (var track in library.Tracks.FilteredTracks.Cast<PlaylistTrackViewModel>().Take(8)) player.Queue.Add(track);
             player.CurrentTrack = player.Queue[0];
@@ -452,13 +452,12 @@ static partial class AppSnapshots
         yield return ("mini", () => _mini!.IsShade = false);
         _mini?.Close();
         _mini = null;
-        yield return ("classic-mixing", () => { At(16); events.Publish(new PlayerDeckChangedEvent(false, false)); });
-        yield return ("lanes", () => { At(16);  events.Publish(new PlayerDeckChangedEvent(true, true)); });
+        yield return ("lanes", () => { At(16); events.Publish(new PlayerDeckChangedEvent(true)); });
         var width = window.Width;
         yield return ("narrow", () => window.Width = 900);
         window.Width = width;
         yield return ("settings", () => provider.GetRequiredService<INavigationService>().NavigateTo("Settings"));
-        events.Publish(new PlayerDeckChangedEvent(true, false));
+        events.Publish(new PlayerDeckChangedEvent(false));
     }
 
     /// <summary>The windows DialogService opens, with the same view models.</summary>

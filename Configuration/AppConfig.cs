@@ -62,8 +62,6 @@ public class AppConfig
     public AppThemeChoice Theme { get; set; } = AppThemeChoice.Dark;
     /// <summary>No animations (Settings → Appearance). Off still follows Windows' own switch.</summary>
     public bool ReduceMotion { get; set; }
-    /// <summary>The player deck; off brings back the top transport and bottom bar (Settings → Appearance).</summary>
-    public bool PlayerDeckEnabled { get; set; } = true;
     /// <summary>The deck draws a mix as two lanes instead of overlapping waveforms.</summary>
     public bool PlayerDeckLanes { get; set; }
     // Epic #517 (#536): Labs features (Sets, Workstation, Edit Lab, and background knowledge agents).

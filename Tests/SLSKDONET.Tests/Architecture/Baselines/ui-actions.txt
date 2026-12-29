@@ -791,7 +791,6 @@ PlayPauseAllCommand
 PlayPauseCommand
 PlayQueueItemCommand
 PlayTrackCommand
-PlayerDeckEnabled
 PlayerDeckMixView
 PlaylistName
 PlaylistUpgradeCandidateCommand

@@ -295,8 +295,7 @@
                         </Button.Flyout>
                     </Button>
 
-                    <!-- Always-visible transport: the full player lives in the sidepanel/bottom
-                         drawer, which are often closed, leaving no way to pause from anywhere. -->
+                    <!-- Small transport while the player deck is hidden (Ctrl+P), so music can always be paused. -->
                     <Rectangle Classes="sep" IsVisible="{Binding ShowTopTransport}"/>
                     <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center" IsVisible="{Binding ShowTopTransport}">
                         <Button Classes="icon small" Command="{Binding PlayerViewModel.PreviousTrackCommand}"
@@ -737,32 +736,10 @@
         <!-- Sign in to Soulseek -->
         <controls:SignInView Grid.RowSpan="4" ZIndex="1000" IsVisible="{Binding ConnectionViewModel.IsLoginOverlayVisible}"/>
 
-        <!-- Bottom Player Drawer -->
-        <Border x:Name="BottomPlayerDrawer"
-                Grid.Row="2"
-                Background="{StaticResource BrushBg2}"
-                BorderBrush="{StaticResource BrushBorder0}"
-                BorderThickness="0,1,0,0"
-                Height="100"
-                IsVisible="{Binding ShowClassicPlayerBar}">
-             <Grid>
-                 <views:HorizontalPlayerControl DataContext="{Binding PlayerViewModel}"/>
-                 <!-- Spectrum visualizer — overlays right edge of player bar during library preview -->
-                 <controls:SpectrumBarVisualizer
-                     Width="220" Height="84"
-                     HorizontalAlignment="Right"
-                     VerticalAlignment="Center"
-                     Margin="0,0,12,0"
-                     Opacity="0.9"
-                     IsHitTestVisible="False"/>
-             </Grid>
-        </Border>
-
-        <!-- Player deck (Settings > Advanced > Appearance). Its own row, so it never covers the page or
-             the tablet sheet. MainWindow.axaml.cs creates it when it is first switched on. -->
-        <ContentControl x:Name="PlayerDeckHost" Grid.Row="3"
-                        IsVisible="{Binding ShowPlayerDeck}"
-                        IsEnabled="{Binding !Import.IsOpen, FallbackValue=True}"/>
+        <!-- Player deck. Its own row, so it never covers the page or the tablet sheet. -->
+        <Panel Grid.Row="3" IsVisible="{Binding ShowPlayerDeck}" IsEnabled="{Binding !Import.IsOpen, FallbackValue=True}">
+            <views:PlayerDeck DataContext="{Binding PlayerViewModel}"/>
+        </Panel>
 
         <Grid Grid.RowSpan="4"
               IsVisible="{Binding PlayerViewModel.IsExpandedPlayerOpen}"
