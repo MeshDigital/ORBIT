@@ -1507,20 +1507,11 @@
                                     <Border Classes="divider"/>
                                     <Grid Classes="row" ColumnDefinitions="*,Auto">
                                         <StackPanel Classes="label">
-                                            <TextBlock Classes="body" Text="Player deck"/>
-                                            <TextBlock Classes="caption" Text="One bar with all player controls. It grows during a mix and shows both tracks sliding over each other. Off: the old top and bottom bars."/>
-                                        </StackPanel>
-                                        <ToggleSwitch Grid.Column="1" IsChecked="{Binding PlayerDeckEnabled, Mode=TwoWay}"
-                                                      AutomationProperties.Name="Player deck"/>
-                                    </Grid>
-                                    <Border Classes="divider"/>
-                                    <Grid Classes="row" ColumnDefinitions="*,Auto" IsEnabled="{Binding PlayerDeckEnabled}">
-                                        <StackPanel Classes="label">
-                                            <TextBlock Classes="body" Text="Mix view on the deck"/>
+                                            <TextBlock Classes="body" Text="Mix view in the player"/>
                                             <TextBlock Classes="caption" Text="Overlap draws both waveforms on one line. Lanes puts the outgoing track above the incoming one."/>
                                         </StackPanel>
                                         <ComboBox Grid.Column="1" SelectedIndex="{Binding PlayerDeckMixView, Mode=TwoWay}" MinWidth="120"
-                                                  AutomationProperties.Name="Mix view on the deck">
+                                                  AutomationProperties.Name="Mix view in the player">
                                             <ComboBoxItem Content="Overlap"/>
                                             <ComboBoxItem Content="Lanes"/>
                                         </ComboBox>

@@ -19,22 +19,22 @@ using Xunit;
 
 namespace SLSKDONET.HeadlessTests;
 
-/// <summary>UI uplift U3b in the real main window: the deck replaces both old transports at once, takes its
-/// height from the page, and gives everything back when it is switched off.</summary>
+/// <summary>UI uplift U3b in the real main window: the deck is the one transport on screen and takes its
+/// height from the page.</summary>
 [Collection("HeadlessMainWindow")]
 public sealed class PlayerDeckHeadlessTests
 {
     [Fact]
-    public void SwitchingTheDeckOn_LeavesOneTransport_AndTheMixStageTakesItsHeightFromThePage()
+    public void TheDeck_IsTheOnlyTransport_AndTheMixStageTakesItsHeightFromThePage()
     {
         HeadlessUiHost.Run(s =>
         {
             s.Reset();
             var player = s.MainVm.PlayerViewModel;
-            var events = s.Provider.GetRequiredService<IEventBus>();
+            Border? stage = null;
+            global::Avalonia.Animation.Transitions? transitions = null;
             try
             {
-                events.Publish(new PlayerDeckChangedEvent(false, false));
                 player.ClearQueue();
                 s.PumpUi(10); // clears the current track a moment later
                 s.Navigation.NavigateTo("Library");
@@ -42,15 +42,14 @@ public sealed class PlayerDeckHeadlessTests
                 player.IsPlayerVisible = true; // as pressing Play does
                 s.PumpUi(15);
                 Assert.True(s.MainVm.ShowBottomPlayerDrawer, $"page {s.MainVm.CurrentPageType}, zen {s.MainVm.IsZenMode}, visible {player.IsPlayerVisible}, track {player.HasCurrentTrack}");
-                Assert.Equal(2, PlayButtons(s)); // top bar and bottom bar, as before
-                Assert.Null(Find<PlayerDeck>(s));
-
-                events.Publish(new PlayerDeckChangedEvent(true, false));
-                s.PumpUi(15);
                 var deck = Find<PlayerDeck>(s);
                 Assert.NotNull(deck);
-                Assert.Null(Find<HorizontalPlayerControl>(s));
                 Assert.Equal(1, PlayButtons(s));
+
+                // One deck lives as long as the window: stop a closing animation an earlier test left on it.
+                stage = deck!.GetVisualDescendants().OfType<Border>().First(b => b.Name == "MixStage");
+                transitions = stage.Transitions;
+                stage.Transitions = null;
 
                 // Restored but not opened yet: one row, and every button inside it. Opened: the seek row joins in.
                 Set(player, nameof(PlayerViewModel.IsTrackOpen), false);
@@ -77,8 +76,6 @@ public sealed class PlayerDeckHeadlessTests
                 player.IsSyncEnabled = false;
                 s.PumpUi(5);
 
-                var stage = deck!.GetVisualDescendants().OfType<Border>().First(b => b.Name == "MixStage");
-                stage.Transitions = null;
                 var page = (Control)s.MainVm.CurrentPage!;
                 s.PumpUi(5);
                 double before = page.Bounds.Height, deckBefore = deck.Bounds.Height;
@@ -129,7 +126,8 @@ public sealed class PlayerDeckHeadlessTests
             finally
             {
                 Set(player, nameof(PlayerViewModel.IsDeckMixOpen), false);
-                events.Publish(new PlayerDeckChangedEvent(true, false));
+                s.PumpUi(2);
+                if (stage != null) stage.Transitions = transitions;
                 player.CurrentTrack = null;
                 s.PumpUi(5);
                 s.Reset();
