@@ -369,8 +369,8 @@ public static class TransitionPlanner
         double bar = o.BarSeconds;
         int bars = QuantiseDown(Math.Min((inDrop - i.IntroStart) / bar, maxBars));
         if (bars < 8) return null;
-        double source = outDrop - bars * bar;
-        double target = inDrop - bars * bar;
+        double source = BeatLinesBefore(outDrop, out_, bars);
+        double target = EntryForDrop(inDrop, out_, in_, bars);
         if (source < 0 || target < 0 || outDrop > o.OutroEnd + 1e-6) return null;
         return Build(PlannedTransitionKind.DropHandover, out_, in_, source, target, bars, bar,
             $"Drop Handover · exits cleanly on Drop 2 ({bars} bars in)") with { RunUpBars = bars };
@@ -387,8 +387,8 @@ public static class TransitionPlanner
         double bar = o.BarSeconds;
         int bars = QuantiseDown(Math.Min((inDrop - i.IntroStart) / bar, maxBars));
         if (bars < 8) return null;
-        double source = o.OutroStart - bars * bar;
-        double target = inDrop - bars * bar;
+        double source = SnapToBarGrid(o.OutroStart - bars * bar, out_, bar);
+        double target = EntryForDrop(inDrop, out_, in_, bars);
         if (source < 0 || target < 0 || o.OutroStart > o.OutroEnd + 1e-6) return null;
         return Build(PlannedTransitionKind.OutroHandover, out_, in_, source, target, bars, bar,
             $"Drop Handover · exits cleanly as main section ends ({bars} bars in)") with { RunUpBars = bars };
@@ -403,8 +403,8 @@ public static class TransitionPlanner
         int after = QuantiseDown(Math.Min(Math.Min((inDrop - i.IntroStart) / bar, o.OutroBars), 16));
         if (after < 8) return null;
         int before = maxRunUp > 16 ? Math.Max(after, QuantiseDown(Math.Min((inDrop - i.IntroStart) / bar, maxRunUp))) : after;
-        double source = o.OutroStart - before * bar;
-        double target = inDrop - before * bar;
+        double source = SnapToBarGrid(o.OutroStart - before * bar, out_, bar);
+        double target = EntryForDrop(inDrop, out_, in_, before);
         if (source < 0 || target < 0) return null;
         return HoldForVocal(Build(PlannedTransitionKind.Rolling, out_, in_, source, target, before + after, bar,
             $"Rolling · drop lands as the outgoing main section ends ({before}+{after} bars)") with { RunUpBars = before }, out_, in_, o);
@@ -417,8 +417,8 @@ public static class TransitionPlanner
         int after = QuantiseDown(Math.Min((inDrop - i.IntroStart) / bar, 16));
         if (after < 8) return null;
         int before = maxRunUp > 16 ? Math.Max(after, QuantiseDown(Math.Min((inDrop - i.IntroStart) / bar, maxRunUp))) : after;
-        double source = outDrop - before * bar;
-        double target = inDrop - before * bar;
+        double source = BeatLinesBefore(outDrop, out_, before);
+        double target = EntryForDrop(inDrop, out_, in_, before);
         // The outgoing track must still be playing through the part after the drops.
         if (source < 0 || target < 0 || outDrop + after * bar > o.OutroEnd) return null;
         return HoldForVocal(Build(PlannedTransitionKind.DropSync, out_, in_, source, target, before + after, bar,
@@ -531,15 +531,38 @@ public static class TransitionPlanner
         return plan with { SourceTriggerSeconds = source, TargetTriggerSeconds = target };
     }
 
+    /// <summary>The moment <paramref name="bars"/> bars before a drop, on the track's own beats. Counted from
+    /// the drop cue, not from the nearest bar line: a drop cue that isn't on the first beat of a grid bar was
+    /// moved by up to two beats that way, so the bass swapped beside the drop.</summary>
+    private static double BeatLinesBefore(double drop, TrackStructure t, double bars) =>
+        SnapToBeatGrid(SnapToBeatGrid(drop, t) - bars * BarSeconds(t.Bpm), t);
+
+    /// <summary>Where the incoming track enters so its drop is heard exactly on the swap, <paramref name="runUp"/>
+    /// of the outgoing track's bars later. The incoming track plays tempo-matched, so more or less of its own
+    /// time passes: at 4 % apart, 32 bars are more than a bar off without this.</summary>
+    private static double EntryForDrop(double inDrop, TrackStructure out_, TrackStructure in_, int runUp) =>
+        SnapToBeatGrid(SnapToBeatGrid(inDrop, in_) - runUp * BarSeconds(out_.Bpm) * SLSKDONET.Services.AudioPlayerService.TempoSyncRatio(out_.Bpm, in_.Bpm), in_);
+
+    /// <summary>Nearest beat of the track: a stored tick, or the constant grid where there is none.</summary>
+    private static double SnapToBeatGrid(double seconds, TrackStructure t)
+    {
+        double beat = BarSeconds(t.Bpm) / BeatsPerBar;
+        return t.BeatGrid is { Count: >= 4 } ticks && seconds >= ticks[0] - beat / 2 && seconds <= ticks[^1] + beat / 2
+            ? ticks[NearestTickIndex(ticks, seconds)]
+            : SnapToGrid(seconds, t.FirstDownbeat, beat);
+    }
+
     private static TransitionPlan Build(PlannedTransitionKind kind, TrackStructure out_, TrackStructure in_,
         double source, double target, int bars, double bar, string reason)
     {
-        source = SnapToBarGrid(source, out_, bar);
+        // A mix that is timed on drops arrives here on both tracks' beats already, counted from the drops.
+        bool onDrops = kind is not PlannedTransitionKind.Relaxed and not PlannedTransitionKind.OneBarDropSwap;
+        if (!onDrops) source = SnapToBarGrid(source, out_, bar);
         // The first bar line at or after 0, never a clamp to 0: an Intro cue at 0:00 on a track whose
         // first downbeat is at 2.41 s snaps to the bar line at -0.35 s, and clamping that to 0 entered
         // the incoming track half a beat off its grid (MixBenchmark #599: 340–390 ms flams).
         double inBar = BarSeconds(in_.Bpm);
-        target = SnapToBarGrid(target, in_, inBar);
+        if (!onDrops) target = SnapToBarGrid(target, in_, inBar);
         if (target < 0) target += Math.Ceiling(-target / inBar - 1e-9) * inBar;
         // A shared mix cue is an explicit DJ decision, not another structural hint. It wins over
         // the planner's estimate while the pair-specific saved transition can still override it.

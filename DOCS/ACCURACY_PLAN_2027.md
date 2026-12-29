@@ -101,3 +101,20 @@ confirmed or only renamed. Genre needs about 300 tracks to be reliable.
 [Discogs dumps](https://data.discogs.com/) ·
 [Deezer terms](https://developers.deezer.com/termsofuse) ·
 [MusicBrainz licences](https://musicbrainz.org/doc/MusicBrainz_Database)
+
+## Drops land on the swap (2026-12-28)
+
+The planner moved every mix point to the nearest grid bar line. When a drop cue isn't on one, the bass swapped beside the
+drop. A drop mix is now counted from the two drop cues, on each track's beats, with the incoming track's tempo match
+included.
+
+| Library copy, 3,659 planned pairs | Before | After |
+|---|---|---|
+| Incoming drop half a beat or more off the swap | 16.7 % | 0 % |
+| "Both drops together" mixes with the drops apart | 23.2 % | 0 % |
+| Beat alignment more than 20 ms off | 0.2 % | 0.2 % |
+
+"Bars aligned" in MixBenchmark falls from 99.8 % to 85.2 %. That is this change itself: it compares grid bar lines, and
+where cue and grid disagree the cue is followed. The audio supports the cue: of 201 off-bar drop cues with a clear jump in
+the low end, the jump is exactly at the cue in 82 and at the nearest grid bar line in 22 (cues on a bar line: 43 of 100).
+Those grids probably have their first beat of the bar in the wrong place, which is worth repairing separately.
