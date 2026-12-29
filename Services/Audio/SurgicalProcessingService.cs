@@ -264,6 +264,14 @@ namespace SLSKDONET.Services.Audio
                 NAudio.Wave.ISampleProvider incoming = NormalizeFormat(
                     ApplyPlaybackRate(readerB, incomingPlaybackRate), target);
 
+                double windowSeconds = model.DurationBeats * 60.0 / Math.Max(1, projectBpm);
+                if (model.HoldLoop?.Resolve(trackATailStartSeconds, windowSeconds, projectBpm, readerA.TotalTime.TotalSeconds) is { } loop)
+                {
+                    RenderWithLoop(outputPath, readerA, ApplyPlaybackRate(readerB, incomingPlaybackRate), model, loop,
+                        trackATailStartSeconds, leadStart, windowSeconds, Math.Max(0, tailSeconds), projectBpm, ct);
+                    return outputPath;
+                }
+
                 using var writer = new NAudio.Wave.WaveFileWriter(outputPath, target);
                 var buffer = new float[target.Channels * 4096];
 
@@ -289,6 +297,53 @@ namespace SLSKDONET.Services.Audio
 
                 return outputPath;
             }, ct);
+        }
+
+        /// <summary>
+        /// A transition with a loop runs through the player's own mix bus and loop, so the preview can't differ
+        /// from playback. The lead-in plays the whole loop, however long it is.
+        /// </summary>
+        private static void RenderWithLoop(string outputPath, NAudio.Wave.AudioFileReader outgoing, NAudio.Wave.ISampleProvider incoming,
+            SLSKDONET.Models.Timeline.TransitionModel model, SLSKDONET.Engine.Transitions.HoldLoopSpan loop,
+            double mixOut, double leadStart, double windowSeconds, double tailSeconds, double projectBpm, CancellationToken ct)
+        {
+            leadStart = loop.PreviewStart(leadStart, projectBpm);
+            if (outgoing.CurrentTime.TotalSeconds > leadStart + 0.001) ExactSeek.Seek(outgoing, outgoing.FileName, leadStart);
+            var bus = new AutoMixBusSampleProvider(outgoing.WaveFormat.SampleRate);
+            var hold = new HoldLoopSampleProvider(outgoing, () => outgoing.CurrentTime.TotalSeconds);
+            hold.Set(loop);
+            MixBusDeck Deck(NAudio.Wave.ISampleProvider source)
+            {
+                var eq = new AudioPlayerService.ThreeBandGainProvider(source);
+                var fx = new TransitionFxSampleProvider(eq);
+                var gain = new NAudio.Wave.SampleProviders.VolumeSampleProvider(fx);
+                return new MixBusDeck { Source = bus.AdaptToBusFormat(gain), Gain = gain, Eq = eq, Fx = fx };
+            }
+
+            int rate = bus.WaveFormat.SampleRate;
+            bool during = loop.Start >= mixOut - 0.02;
+            long held = during ? (long)Math.Round(loop.Extra * rate) : 0;
+            long window = Math.Max(1, (long)Math.Round(windowSeconds * rate)) + held;
+            double start = hold.PlayedTimeOf(mixOut);
+            bus.SetActiveDeck(Deck(hold), (long)Math.Round(leadStart * rate));
+            bus.ScheduleTransition(new ScheduledMixTransition
+            {
+                Incoming = Deck(incoming),
+                StartFrame = (long)Math.Round(start * rate),
+                StartSourceSeconds = start,
+                DurationFrames = window,
+                HeldFrames = held,
+                DurationSeconds = window / (double)rate,
+                Region = AutoMixBusSampleProvider.BuildRegion(model, window),
+                FilterStartHz = model.FilterStartFrequency,
+                FilterEndHz = model.FilterEndFrequency,
+                FilterSweepRising = model.FilterSweepRising,
+                BeatDurationSeconds = 60.0 / Math.Max(1, projectBpm),
+            });
+
+            using var writer = new NAudio.Wave.WaveFileWriter(outputPath, bus.WaveFormat);
+            long total = (long)Math.Round((start - leadStart + tailSeconds) * rate) + window;
+            CopyFrames(bus, writer, new float[bus.WaveFormat.Channels * 4096], total, bus.WaveFormat.Channels, ct);
         }
 
         private static void CopyFrames(NAudio.Wave.ISampleProvider source, NAudio.Wave.WaveFileWriter writer, float[] buffer, long frames, int channels, CancellationToken ct)

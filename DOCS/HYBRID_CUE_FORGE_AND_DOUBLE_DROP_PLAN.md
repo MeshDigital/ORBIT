@@ -57,6 +57,13 @@ loop runs before the next track takes over.
    or 16 bars at the mix-out. "Loop for" sets how many bars pass before the next track takes over, and whether
    that track comes in during the loop or after it. Preview and playback must be measured to match. The
    later end is passed on to the next mix, in planning and in live playback, tested with three tracks in a row.
+   *Built.* The Mix view has **Loop** (none, before the mix, during the mix, or a saved loop that lies before or
+   inside it), its length, and **Loop for**. Before the mix, the next track comes in later on the same music.
+   During the mix, the next track, the bass swap and the drops keep their moment and the outgoing track stops
+   later. The overlay and the outgoing deck show where the loop starts, repeats and stops. A preview with a loop
+   runs through the player's own mix bus (`HoldLoopTests.ThePreview_SoundsLikePlayback`). When a mix runs into
+   the one before or after it, the Mix view says so and offers the next cue; it moves nothing itself. In
+   playback the next mix then waits a whole phrase, and echoes out on the last phrase when it no longer fits.
 4. **CM4: try alternatives quickly.** Step through other out and in cues and loops and hear each one, without
    saving; compare with the saved version; keep or go back.
 5. **CM5: retire the Auto-Mix page.** Suggest order, bridge tracks, combining and reordering move to Cue Forge's

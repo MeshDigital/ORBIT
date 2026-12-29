@@ -196,6 +196,8 @@ public sealed class CueForgeTransitionsViewModel : ReactiveObject, IDisposable
         switch (decision.Path)
         {
             case PlaybackTransitionPath.Saved:
+                if (decision.Model.HoldLoop is { } loop) length += loop.CueStart is null
+                    ? string.Create(CultureInfo.InvariantCulture, $" · loop +{loop.Bars * loop.Repeats} bars") : " · loop";
                 bool earlier = decision.ResolvedSource == ResolvedTransitionSource.PairDefault;
                 return (earlier ? $"Earlier mix · {name}{length}" : $"Yours · {name}{length}",
                         earlier ? "Saved in another playlist for this pair; save here to change it."
@@ -355,6 +357,7 @@ public sealed class CueForgeTransitionsViewModel : ReactiveObject, IDisposable
             {
                 Inspector = _inspectorFactory();
                 Inspector.IsInCueForge = true;
+                Inspector.OpenNextTransition = () => _ = OpenAtAsync(PairIndex + 1);
                 Inspector.Closed += OnInspectorClosed;
                 Inspector.SavedStateChanged += OnInspectorSaved;
                 this.RaisePropertyChanged(nameof(Inspector));
@@ -372,6 +375,7 @@ public sealed class CueForgeTransitionsViewModel : ReactiveObject, IDisposable
             // The same pair with unsaved changes is still loaded: reading it again would drop them.
             if (!same || !Inspector.IsDirty) await Inspector.LoadPairAsync(_playlistId, outId, inId);
             if (openVersion == _openVersion) PairOpened?.Invoke(outgoing, incoming);
+            await RefreshNeighboursAsync(openVersion);
         }
         catch (Exception ex)
         {
@@ -381,6 +385,21 @@ public sealed class CueForgeTransitionsViewModel : ReactiveObject, IDisposable
             RaisePair();
             IsInspectorOpen = true;
         }
+    }
+
+    /// <summary>Tells the editor where the mixes on both sides end and start: a longer mix may run into them.</summary>
+    private async Task RefreshNeighboursAsync(int openVersion)
+    {
+        if (Inspector is not { } inspector || PairIndex is not (var i and >= 0)) return;
+        double? previousEnd = null, nextStart = null;
+        try
+        {
+            using var scope = _beginPlanScope?.Invoke();
+            if (i > 0) previousEnd = MixChain.EndInIncoming(await _decide(ToPair(_items[i - 1]), ToPair(_items[i]), CancellationToken.None));
+            if (PairIndex == i && i + 2 < _items.Count) nextStart = MixChain.StartInOutgoing(await _decide(ToPair(_items[i + 1]), ToPair(_items[i + 2]), CancellationToken.None));
+        }
+        catch (Exception ex) { _logger.LogWarning(ex, "CueForge: couldn't check the transitions next to this one"); }
+        await _ui(() => { if (openVersion == _openVersion && PairIndex == i) inspector.SetNeighbours(new MixNeighbours(previousEnd, nextStart)); });
     }
 
     private void OnInspectorClosed(object? sender, EventArgs e) => IsInspectorOpen = false;

@@ -46,6 +46,13 @@ public sealed record TransitionOverlayModel
     /// <summary>Mix-in point in B (seconds).</summary>
     public double TargetTrigger { get; init; }
     public double WindowSeconds { get; init; }
+    /// <summary>The loop the outgoing track is held in (its own seconds); null without one.</summary>
+    public HoldLoopSpan? Loop { get; init; }
+    /// <summary>The part of <see cref="WindowSeconds"/> a loop during the mix adds; 0 for a loop before it.</summary>
+    public double HeldSeconds => Loop is { } l && l.Start >= SourceTrigger - HoldLoopSpan.Tolerance ? l.Extra / Math.Max(1e-6, OutgoingRate) : 0;
+    /// <summary>The mix as long as its bars say: what the points of a cue-timed fader shape are shares of.</summary>
+    public double ShapeSeconds => Math.Max(0, WindowSeconds - HeldSeconds);
+    public int ShapeBars => (int)Math.Round(ShapeSeconds / BarSeconds);
     public double PreSeconds { get; init; }
     public double PostSeconds { get; init; }
     public double OutgoingDuration { get; init; }
@@ -87,7 +94,27 @@ public sealed record TransitionOverlayModel
     public double IncomingRate => IncomingPlaybackRate ?? (IncomingBpm > 0 && ProjectBpm > 0 ? ProjectBpm / IncomingBpm : 1.0);
 
     /// <summary>Where A is (its own seconds) at shared time <paramref name="t"/>.</summary>
-    public double OutgoingTrackTime(double t) => SourceTrigger + t * OutgoingRate;
+    public double OutgoingTrackTime(double t) => Loop is { } loop
+        ? loop.TrackTime(loop.PlayedTime(SourceTrigger) + t * OutgoingRate)
+        : SourceTrigger + t * OutgoingRate;
+    /// <summary>When a moment of A sounds on the shared timeline (the first time, inside a loop).
+    /// <paramref name="looped"/>: seconds the loop has already added there.</summary>
+    public double OutgoingSharedTime(double track, double looped = 0)
+    {
+        double played = track, start = SourceTrigger;
+        if (Loop is { } loop) (played, start) = (Math.Max(loop.PlayedTime(track), track + looped), loop.PlayedTime(SourceTrigger));
+        return (played - start) / Math.Max(1e-6, OutgoingRate);
+    }
+    /// <summary>Where the loop starts, stops and how long one pass is, on the shared timeline.</summary>
+    public (double Start, double End, double Pass)? LoopRegion => Loop is not { } l ? null
+        : (OutgoingSharedTime(l.Start), OutgoingSharedTime(l.Start) + (l.Length + l.Extra) / OutgoingRate, l.Length / OutgoingRate);
+    /// <summary>"Loop · 4 bars · +12 bars".</summary>
+    public string LoopLabel => Loop is not { } l ? string.Empty
+        : $"Loop · {DescribeBars(l.Length / OutgoingRate / BarSeconds)} · +{DescribeBars(l.Extra / OutgoingRate / BarSeconds)}";
+
+    internal static string DescribeBars(double bars) =>
+        SLSKDONET.Utils.NumFormat.F(Math.Round(bars * 4) / 4, 2).TrimEnd('0').TrimEnd('.', ',') is "1" ? "1 bar"
+            : SLSKDONET.Utils.NumFormat.F(Math.Round(bars * 4) / 4, 2).TrimEnd('0').TrimEnd('.', ',') + " bars";
     /// <summary>Where B is (its own seconds) at shared time <paramref name="t"/>.</summary>
     public double IncomingTrackTime(double t) => TargetTrigger + t * IncomingRate;
 
@@ -114,8 +141,8 @@ public sealed record TransitionOverlayModel
         if (rate <= 0) return placed;
         foreach (var cue in cues)
         {
-            double at = (cue.Timestamp - trigger) / rate;
-            double? end = cue.IsLoop && cue.LoopEndSeconds > cue.Timestamp ? (cue.LoopEndSeconds - trigger) / rate : null;
+            double at = outgoing ? OutgoingSharedTime(cue.Timestamp) : (cue.Timestamp - trigger) / rate;
+            double? end = cue.IsLoop && cue.LoopEndSeconds > cue.Timestamp ? at + (cue.LoopEndSeconds - cue.Timestamp) / rate : null;
             if ((end ?? at) < first - 1e-6 || at > last + 1e-6) continue;
             placed.Add(new OverlayCue(Math.Max(at, first), cue.Name, cue.Color, end is { } e ? Math.Min(e, last) : null));
         }
@@ -158,7 +185,7 @@ public sealed record TransitionOverlayModel
     /// <summary>Snaps a share of the blend window (0–1) to the nearest bar line (0 = mix-out).</summary>
     public double SnapFaderShare(double share)
     {
-        int bars = Math.Max(1, WindowBars);
+        int bars = Math.Max(1, ShapeBars);
         return Math.Clamp(Math.Round(Math.Clamp(share, 0, 1) * bars, MidpointRounding.AwayFromZero), 0, bars) / bars;
     }
 
@@ -224,6 +251,7 @@ public sealed record TransitionOverlayModel
             SourceTrigger = mix.OutgoingStartSeconds,
             TargetTrigger = mix.IncomingStartSeconds,
             WindowSeconds = Math.Max(0, mix.DurationSeconds),
+            Loop = mix.Loop,
             PreSeconds = LiveContextBars * 4 * beat,
             PostSeconds = LiveContextBars * 4 * beat,
             OutgoingDuration = mix.OutgoingDuration,
@@ -236,8 +264,8 @@ public sealed record TransitionOverlayModel
 
         var markers = new List<OverlayMarker>();
         foreach (var h in mix.Shape.Handovers) markers.Add(new OverlayMarker(h.Share * model.WindowSeconds, h.Label));
-        double? dropA = DropInWindow(outgoing, model.SourceTrigger, model.OutgoingRate, model.WindowSeconds, beat);
-        double? dropB = DropInWindow(incoming, model.TargetTrigger, model.IncomingRate, model.WindowSeconds, beat);
+        double? dropA = DropInWindow(outgoing, d => model.OutgoingSharedTime(d), model.WindowSeconds, beat);
+        double? dropB = DropInWindow(incoming, d => (d - model.TargetTrigger) / model.IncomingRate, model.WindowSeconds, beat);
         if (dropA is double a && dropB is double b && Math.Abs(a - b) < beat / 2)
             markers.Add(new OverlayMarker(b, "Double drop"));
         else
@@ -250,10 +278,10 @@ public sealed record TransitionOverlayModel
     }
 
     /// <summary>When a track's first drop inside the blend lands (shared seconds); half a beat of slack at both ends.</summary>
-    private static double? DropInWindow(TrackStructure? track, double start, double rate, double window, double beat)
+    private static double? DropInWindow(TrackStructure? track, Func<double, double> at, double window, double beat)
     {
         foreach (var drop in new[] { track?.Drop1, track?.Drop2 })
-            if (drop is double d && (d - start) / rate is var t && t >= -beat / 2 && t <= window + beat / 2)
+            if (drop is double d && at(d) is var t && t >= -beat / 2 && t <= window + beat / 2)
                 return Math.Clamp(t, 0, window);
         return null;
     }
@@ -264,10 +292,10 @@ public sealed record TransitionOverlayModel
         double contextSeconds, double outgoingDuration, double incomingDuration, double incomingDownbeat,
         IReadOnlyList<float>? outgoingGain, IReadOnlyList<float>? incomingGain, IReadOnlyList<OverlayMarker>? markers,
         double? incomingPlaybackRate = null, IReadOnlyList<SnapCandidate>? incomingSnapCandidates = null,
-        DjFaderShape? faderShape = null)
+        DjFaderShape? faderShape = null, HoldLoopSpan? loop = null)
     {
         double project = outgoingBpm > 0 ? outgoingBpm : 128.0;
-        return new TransitionOverlayModel
+        var model = new TransitionOverlayModel
         {
             ProjectBpm = project,
             OutgoingBpm = outgoingBpm,
@@ -276,6 +304,7 @@ public sealed record TransitionOverlayModel
             SourceTrigger = sourceTrigger,
             TargetTrigger = targetTrigger,
             WindowSeconds = Math.Max(0, windowSeconds),
+            Loop = loop,
             PreSeconds = Math.Max(0, contextSeconds),
             PostSeconds = Math.Max(0, contextSeconds),
             OutgoingDuration = outgoingDuration,
@@ -287,5 +316,7 @@ public sealed record TransitionOverlayModel
             IncomingSnapCandidates = incomingSnapCandidates ?? Array.Empty<SnapCandidate>(),
             FaderShape = faderShape,
         };
+        // The whole loop is shown, with the bar before it (as the preview plays it).
+        return model.LoopRegion is { } region ? model with { PreSeconds = Math.Max(model.PreSeconds, model.BarSeconds - region.Start) } : model;
     }
 }

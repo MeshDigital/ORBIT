@@ -722,7 +722,7 @@ CREATE TABLE "Transitions" (
                         "DjFaderRiseEnd"            REAL NULL,
                         "DjFaderBassSwap"           REAL NULL,
                         "DjFaderOutgoingFadeStart"  REAL NULL
-                    );
+                    , "LoopPlacement" TEXT NULL, "LoopStartSeconds" REAL NULL, "LoopEndSeconds" REAL NULL);
 CREATE TABLE "UploadHistory" (
                         "Id"              TEXT NOT NULL CONSTRAINT "PK_UploadHistory" PRIMARY KEY,
                         "PeerUsername"    TEXT NOT NULL,

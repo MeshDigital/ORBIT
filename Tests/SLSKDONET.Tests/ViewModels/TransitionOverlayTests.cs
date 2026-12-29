@@ -486,6 +486,122 @@ public class TransitionOverlayTests
         Assert.Equal(reloaded.Overlay.WindowSeconds * 0.5, Assert.Single(reloaded.Overlay.Markers).Seconds, 6);
     }
 
+    // ── Loops (CM3) ──────────────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task ALoopBeforeTheMix_ShowsWhereItStartsAndStops_AndLeavesTheBlendAlone()
+    {
+        var vm = await LoadedEditorAsync();
+        vm.SelectedPreset = "Drop Handover";
+        double window = vm.Overlay!.WindowSeconds, out0 = vm.Overlay.SourceTrigger, bar = vm.Overlay.BarSeconds;
+        vm.SelectedLoopOption = vm.LoopOptions.Single(o => o.Label == "Before the mix");
+        vm.LoopLengthBars = 8;
+        vm.SelectedLoopHold = vm.LoopHoldOptions.Single(o => o.Label == "+16 bars");
+
+        var o = vm.Overlay!;
+        Assert.Equal(window, o.WindowSeconds, 6);
+        Assert.Equal((-24 * bar, 0, 8 * bar), (Math.Round(o.LoopRegion!.Value.Start, 6), Math.Round(o.LoopRegion.Value.End, 6), o.LoopRegion.Value.Pass));
+        Assert.True(o.StartTime <= -25 * bar + 1e-6);               // the whole loop is in view
+        Assert.Equal(out0, o.OutgoingTrackTime(0), 6);              // B still comes in on the same music
+        Assert.Equal(out0 - 4 * bar, o.OutgoingTrackTime(-4 * bar), 6);
+        Assert.Equal(out0 - 4 * bar, o.OutgoingTrackTime(-12 * bar), 6); // the pass before it
+        Assert.Contains("Loop · 8 bars · +16 bars", vm.OverlaySummary);
+        Assert.True(vm.IsDirty);
+    }
+
+    [Fact]
+    public async Task ALoopDuringTheMix_MakesTheOutgoingTrackStopLater_NotTheDrop()
+    {
+        var vm = await LoadedEditorAsync();
+        vm.SelectedPreset = "Drop Sync";
+        var plain = vm.Overlay!;
+        double swap = plain.Markers.Single().Seconds, end = vm.IncomingRegionEndSeconds, outEnd = vm.OutgoingRegionEndSeconds;
+        vm.SelectedLoopOption = vm.LoopOptions.Single(o => o.Label == "During the mix");
+        vm.LoopLengthBars = 4;
+        vm.SelectedLoopHold = vm.LoopHoldOptions.Single(o => o.Label == "+8 bars");
+
+        var o = vm.Overlay!;
+        double extra = 8 * o.BarSeconds;
+        Assert.Equal(plain.WindowSeconds + extra, o.WindowSeconds, 6);
+        Assert.Equal(swap, o.Markers.Single().Seconds, 6);
+        Assert.Equal(end + extra, vm.IncomingRegionEndSeconds, 6); // where a third track can start
+        Assert.Equal(outEnd, vm.OutgoingRegionEndSeconds, 6);      // its own file doesn't get longer
+        Assert.Equal(plain.ShapeBars, o.ShapeBars);
+        Assert.True(o.OutgoingGainAt(swap + extra * 0.9) > 0.95);
+        Assert.True(o.OutgoingGainAt(o.WindowSeconds * 0.999) < 0.15);
+    }
+
+    [Fact]
+    public async Task TheLoop_IsSaved_ReadBack_AndUndone()
+    {
+        PlaylistTrackTransition? saved = null;
+        var repo = new Mock<ITransitionRepository>();
+        repo.Setup(r => r.GetTransitionAsync(It.IsAny<Guid>(), It.IsAny<Guid>())).ReturnsAsync(() => saved);
+        repo.Setup(r => r.UpsertTransitionAsync(It.IsAny<PlaylistTrackTransition>()))
+            .Callback<PlaylistTrackTransition>(t => saved = t).Returns(Task.CompletedTask);
+        var vm = await LoadedEditorAsync(transitionRepository: repo.Object);
+        vm.SelectedLoopOption = vm.LoopOptions.Single(o => o.Label == "Before the mix");
+        vm.LoopLengthBars = 2;
+        await vm.SaveCommand.Execute().ToTask();
+        var loop = new SLSKDONET.Engine.Transitions.HoldLoopSettings(SLSKDONET.Engine.Transitions.HoldLoopPlacement.Before, 2, 4);
+        Assert.Equal(loop, saved!.HoldLoop);
+        Assert.Equal(loop, saved.ToTransitionModel().HoldLoop);
+
+        var reloaded = await LoadedEditorAsync(transitionRepository: repo.Object);
+        Assert.Equal(loop, reloaded.HoldLoop);
+        Assert.False(reloaded.IsDirty);
+        Assert.Equal("+8 bars", reloaded.SelectedLoopHold!.Label);
+
+        reloaded.SelectedLoopOption = reloaded.LoopOptions[0];
+        Assert.Null(reloaded.Overlay!.Loop);
+        reloaded.UndoMixPointCommand.Execute().Subscribe();
+        Assert.Equal(loop, reloaded.HoldLoop);
+        Assert.False(reloaded.IsDirty);
+    }
+
+    [Fact]
+    public async Task ASavedLoop_IsOfferedWhereItFits_AndSaysSoWhenTheMixPointLeavesIt()
+    {
+        var vm = await LoadedEditorAsync(cueRows: new List<CuePointEntity>
+        {
+            new() { TrackUniqueHash = "hash-A", TimestampInSeconds = 60, IsLoop = true, LoopEndSeconds = 67.5, Label = "Groove" },
+        });
+        vm.SourceTriggerSeconds = 90;
+        var groove = vm.LoopOptions.Single(o => o.Label.StartsWith("Groove"));
+        vm.SelectedLoopOption = groove;
+        Assert.False(vm.CanChooseLoopLength);
+        Assert.Equal(60, vm.Overlay!.Loop!.Value.Start);
+        Assert.Empty(vm.LoopMessage);
+
+        vm.SourceTriggerSeconds = 64; // in the middle of the loop
+        Assert.Null(vm.Overlay!.Loop);
+        Assert.Contains("won't play", vm.LoopMessage);
+    }
+
+    /// <summary>A longer mix takes time off the track in the middle; the mix after it has to know.</summary>
+    [Fact]
+    public async Task AMixThatRunsIntoItsNeighbour_SaysSo_AndOffersTheNextCue_ButMovesNothingItself()
+    {
+        var vm = await LoadedEditorAsync(cueRows: new List<CuePointEntity>
+        {
+            new() { TrackUniqueHash = "hash-A", TimestampInSeconds = 100, Label = "Early" },
+            new() { TrackUniqueHash = "hash-A", TimestampInSeconds = 150, Label = "Later" },
+        });
+        vm.SourceTriggerSeconds = 100;
+        vm.SetNeighbours(new SLSKDONET.Services.Transitions.MixNeighbours(120, null));
+        Assert.Contains("still being mixed in", vm.ChainMessage);
+        Assert.Equal(100, vm.SourceTriggerSeconds);
+        Assert.StartsWith("Mix out at Later", vm.NextFittingCueText);
+        vm.UseNextFittingCueCommand.Execute().Subscribe();
+        Assert.Equal(150, vm.SourceTriggerSeconds);
+        Assert.Empty(vm.ChainMessage);
+
+        vm.SetNeighbours(new SLSKDONET.Services.Transitions.MixNeighbours(null, vm.IncomingRegionEndSeconds + 1));
+        Assert.Empty(vm.ChainMessage);
+        vm.SelectedLoopOption = vm.LoopOptions.Single(o => o.Label == "During the mix");
+        Assert.Contains("after the next mix has started", vm.ChainMessage);
+    }
+
     // ── helpers ─────────────────────────────────────────────────────────────────────
 
     /// <summary>

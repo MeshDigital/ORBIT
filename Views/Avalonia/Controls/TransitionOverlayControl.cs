@@ -273,6 +273,8 @@ public sealed class TransitionOverlayControl : Control, global::Avalonia.Renderi
         using (ctx.PushTransform(toUpper))
             if (_outgoingCurve != null && _outCurvePen != null) ctx.DrawGeometry(null, _outCurvePen, _outgoingCurve);
 
+        if (model.LoopRegion is { } loop) DrawLoop(ctx, model, loop, w, h, toUpper);
+
         // Window edges.
         if (_edgePen != null)
         {
@@ -340,12 +342,33 @@ public sealed class TransitionOverlayControl : Control, global::Avalonia.Renderi
         }
     }
 
+    private IBrush? _loopFill;
     private readonly PlayerPen _playerPen = new();
     // Made on first use: loading the class must not need a graphics platform.
     private static Geometry? _playerBefore;
     private static Geometry PlayerBefore => _playerBefore ??= Geometry.Parse("M 0 0 L 7 -5 L 7 5 Z");
     private static Geometry? _playerAfter;
     private static Geometry PlayerAfter => _playerAfter ??= Geometry.Parse("M 0 0 L -7 -5 L -7 5 Z");
+
+    /// <summary>The loop A is held in: a band from where it starts to where it stops, with a line where each
+    /// repeat begins, and how long it lasts.</summary>
+    private void DrawLoop(DrawingContext ctx, TransitionOverlayModel model, (double Start, double End, double Pass) loop, double w, double h, Matrix lane)
+    {
+        if (_loopFill is null || _outCurvePen is null || _outStemPen is null) return;
+        double x0 = TimeToX(loop.Start, model, w), x1 = TimeToX(loop.End, model, w), pass = loop.Pass / model.SpanSeconds * w;
+        using (ctx.PushTransform(lane))
+        {
+            ctx.FillRectangle(_loopFill, new Rect(x0, RulerHeight, Math.Max(1, x1 - x0), h - RulerHeight));
+            ctx.DrawLine(_outCurvePen, new Point(x0, RulerHeight), new Point(x0, h));
+            ctx.DrawLine(_outCurvePen, new Point(x1, RulerHeight), new Point(x1, h));
+            if (pass >= 6)
+                for (double x = x0 + pass; x < x1 - 1; x += pass) ctx.DrawLine(_outStemPen, new Point(x, RulerHeight), new Point(x, h));
+        }
+        if (Label(model.LoopLabel) is not { } name) return;
+        double x2 = Math.Clamp(x0 + 5, 0, Math.Max(0, w - name.Width - 6)), y = RulerHeight + CueLabelHeight + 2;
+        ctx.FillRectangle(CueForgeWaveformControl.LabelBgBrush, new Rect(x2, y, name.Width + 6, name.Height + 2), 2);
+        ctx.DrawText(name, new Point(x2 + 3, y + 1));
+    }
 
     private const double CueLabelHeight = 13, CueTick = 18;
 
@@ -431,7 +454,7 @@ public sealed class TransitionOverlayControl : Control, global::Avalonia.Renderi
 
     private static Point FaderHandleAt(OverlayFaderPoint point, double share, TransitionOverlayModel model, double width, double height)
     {
-        double x = TimeToX(share * model.WindowSeconds, model, width);
+        double x = TimeToX(share * model.ShapeSeconds, model, width);
         double y = point switch
         {
             OverlayFaderPoint.IncomingFullLevel => RulerHeight + IncomingFullLaneOffset,
@@ -512,7 +535,7 @@ public sealed class TransitionOverlayControl : Control, global::Avalonia.Renderi
 
     private FormattedText? GhostFaderText(TransitionOverlayModel model, OverlayFaderPoint point)
     {
-        int bars = Math.Max(1, model.WindowBars);
+        int bars = Math.Max(1, model.ShapeBars);
         int bar = (int)Math.Round(_faderGhostShare * bars, MidpointRounding.AwayFromZero) + 1;
         return Label($"{FaderPointLabel(point)} · bar {bar}");
     }
@@ -529,6 +552,7 @@ public sealed class TransitionOverlayControl : Control, global::Avalonia.Renderi
         _inCurvePen = IncomingCurveBrush != null ? new Pen(IncomingCurveBrush, 1.5).ToImmutable() : null;
         _inStemPen = IncomingCurveBrush != null ? new Pen(IncomingCurveBrush, 1, dashStyle: new DashStyle(new double[] { 2, 2 }, 0)).ToImmutable() : null;
         _outStemPen = OutgoingCurveBrush != null ? new Pen(OutgoingCurveBrush, 1, dashStyle: new DashStyle(new double[] { 2, 2 }, 0)).ToImmutable() : null;
+        _loopFill = OutgoingCurveBrush is ISolidColorBrush loop ? new SolidColorBrush(loop.Color, 0.16).ToImmutable() : null;
         _faderOutlinePen = LabelBrush != null ? new Pen(LabelBrush, 1).ToImmutable() : null;
     }
 
@@ -695,7 +719,7 @@ public sealed class TransitionOverlayControl : Control, global::Avalonia.Renderi
             if (!_faderDragging && Math.Abs(handleX - _faderPressX) < MarkerGesture<object>.DragThresholdPixels) return;
             _faderDragging = true;
             // The handles snap to the blend window's bar lines (the same bars the grid draws).
-            double share = XToTime(handleX, model, Bounds.Width) / model.WindowSeconds;
+            double share = XToTime(handleX, model, Bounds.Width) / Math.Max(1e-6, model.ShapeSeconds);
             double snapped = model.SnapFaderShare(share);
             if (Math.Abs(snapped - _faderGhostShare) > 1e-9)
             {

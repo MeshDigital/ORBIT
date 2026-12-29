@@ -47,6 +47,7 @@
                 CueClickedCommand="{Binding Session.PrelistenCueCommand}"
                 MixPointSeconds="{Binding MixPointSeconds}"
                 MixRegionEndSeconds="{Binding MixRegionEndSeconds}"
+                MixLoop="{Binding MixLoop}"
                 MixPointLabel="{Binding MixPointLabel}"
                 MixPointMovedCommand="{Binding MoveMixPointCommand}"
                 IntroRegionFill="{StaticResource BrushSectionIntroFill}"

@@ -48,6 +48,22 @@ public class CueForgeTransitionsViewModelTests
         Assert.False(saved);
     }
 
+    /// <summary>CM3: a loop shifts what the track in the middle has left for the mix after it.</summary>
+    [Theory]
+    [InlineData(HoldLoopPlacement.Before, 50 + 32.0, 100 - 16.0)]
+    [InlineData(HoldLoopPlacement.During, 50 + 32 + 24.0, 100.0)]
+    public void MixChain_CountsTheLoop(HoldLoopPlacement where, double end, double start)
+    {
+        var model = TransitionPresetLibrary.Build("Drop Handover", null, 16);
+        model.HoldLoop = new HoldLoopSettings(where, 8, 1);
+        if (where == HoldLoopPlacement.During) model.HoldLoop = new HoldLoopSettings(where, 4, 3);
+        var decision = new PlaybackTransitionDecision(PlaybackTransitionPath.Saved, model, "Drop Handover", 100, 50, 120, 120,
+            ResolvedTransitionSource.Container, null, null, null);
+        Assert.Equal(end, MixChain.EndInIncoming(decision)!.Value, 6);
+        Assert.Equal(start, MixChain.StartInOutgoing(decision)!.Value, 6);
+        Assert.EndsWith(where == HoldLoopPlacement.Before ? "loop +8 bars" : "loop +12 bars", CueForgeTransitionsViewModel.Describe(decision).Label);
+    }
+
     [Fact]
     public void Describe_AVocalClash_IsInTheReason()
     {

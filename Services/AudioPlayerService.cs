@@ -32,6 +32,14 @@ namespace SLSKDONET.Services
             public MeteringSampleProvider? Metering;
             public MixBusDeck? BusDeck;
             public VariSpeedSampleProvider? VariSpeed;
+            /// <summary>Holds this deck in a loop around the mix out of it. Pass-through without one.</summary>
+            public SLSKDONET.Services.Audio.HoldLoopSampleProvider? Hold;
+            /// <summary>Where this deck is in its file; goes round with a loop, where the reader itself waits.</summary>
+            public double PlayedSeconds => Hold?.PlayedSeconds ?? TrackSeconds;
+            /// <summary>Where the mix that brought this track in ended, in its own seconds; null once it was seeked.
+            /// The mix out of it can't start before.</summary>
+            public double? MixedInUntil;
+            public double TrackSeconds => Hold?.TrackSeconds ?? AudioFile?.CurrentTime.TotalSeconds ?? 0;
             public ThreeBandGainProvider? Eq;
             public TransitionFxSampleProvider? Fx;
             /// <summary>Optional metronome click mixed in before the gain stage (Cue Forge audition).
@@ -103,7 +111,7 @@ namespace SLSKDONET.Services
             public double DisplayAnchorSeconds;
 
             /// <summary>Marks "playback (re)starts from here" for the output-delay playhead.</summary>
-            public void AnchorDisplayHere() => DisplayAnchorSeconds = AudioFile?.CurrentTime.TotalSeconds ?? 0;
+            public void AnchorDisplayHere() => DisplayAnchorSeconds = PlayedSeconds;
 
             /// <summary>Set by <see cref="Dispose"/> before the output is stopped. WASAPI raises
             /// <c>PlaybackStopped</c> synchronously from <c>Stop()</c> (verified on NAudio 2.2.1,
@@ -145,6 +153,8 @@ namespace SLSKDONET.Services
                     WaitForSeek();
                     if (IsDisposed) return;
                     file.CurrentTime = TimeSpan.FromSeconds(seconds);
+                    Hold?.Reset();
+                    MixedInUntil = null;
                     VariSpeed?.Reset();
                     Metronome?.Seek(seconds);
                     return;
@@ -163,6 +173,8 @@ namespace SLSKDONET.Services
                     {
                         seekFn(file, FilePath, seconds);
                         if (IsDisposed) return;
+                        Hold?.Reset();
+                        MixedInUntil = null;
                         VariSpeed?.Reset();
                         Metronome?.Seek(seconds);
                     }
@@ -362,9 +374,22 @@ namespace SLSKDONET.Services
         /// <summary>File seconds to show for <paramref name="deck"/>: what is being heard now.</summary>
         private double DisplaySeconds(Deck deck, bool playing)
         {
-            double decoder = deck.AudioFile?.CurrentTime.TotalSeconds ?? 0;
-            return SLSKDONET.Services.Audio.OutputDelayClock.DisplaySeconds(
-                decoder, deck.DisplayAnchorSeconds, _outputDelaySeconds, deck.VariSpeed?.Speed ?? 1.0, playing);
+            double played = DisplayPlayedSeconds(deck, playing);
+            return deck.Hold?.TrackTimeAt(played) ?? played;
+        }
+
+        /// <summary>The same in played time, which runs on while a loop goes round.</summary>
+        private double DisplayPlayedSeconds(Deck deck, bool playing) => SLSKDONET.Services.Audio.OutputDelayClock.DisplaySeconds(
+            deck.PlayedSeconds, deck.DisplayAnchorSeconds, _outputDelaySeconds, deck.VariSpeed?.Speed ?? 1.0, playing);
+
+        public double LoopedSeconds
+        {
+            get
+            {
+                if (_current is not { Hold: { } hold } deck) return 0;
+                double played = DisplayPlayedSeconds(deck, IsPlaying);
+                return played - hold.TrackTimeAt(played);
+            }
         }
 
         private static float FractionOf(Deck deck, double seconds)
@@ -595,7 +620,7 @@ namespace SLSKDONET.Services
                         IsRunning = true,
                         DurationSeconds = plan.DurationSeconds,
                         BeatSeconds = plan.BeatDurationSeconds,
-                        OutgoingStartSeconds = _current?.AudioFile?.CurrentTime.TotalSeconds ?? armed.OutgoingStartSeconds,
+                        OutgoingStartSeconds = armed.Loop is null && _current is { } cur ? cur.TrackSeconds : armed.OutgoingStartSeconds,
                         IncomingStartSeconds = plan.Incoming.InitialFrameOffset * inSpeed / _mixBus.WaveFormat.SampleRate,
                         OutgoingSpeed = Math.Max(0.01, _current?.VariSpeed?.Speed ?? armed.OutgoingSpeed),
                         IncomingSpeed = inSpeed,
@@ -626,6 +651,7 @@ namespace SLSKDONET.Services
                 _crossfadeProgress = 0;
                 LiveMix = null;
                 _current = incoming;
+                incoming.MixedInUntil = incoming.PlayedSeconds;
                 if (ReferenceEquals(_next, incoming))
                 {
                     _next = null;
@@ -699,6 +725,7 @@ namespace SLSKDONET.Services
             if (current?.AudioFile == null || next?.BusDeck == null)
             {
                 _mixBus.CancelScheduledTransition();
+                current?.Hold?.Set(null);
                 ScheduledMixStartSeconds = ScheduledMixDurationSeconds = null;
                 SetLiveMix(null);
                 return;
@@ -708,6 +735,7 @@ namespace SLSKDONET.Services
             if (!CrossfadeEnabled && pendingTransition == null)
             {
                 _mixBus.CancelScheduledTransition();
+                current?.Hold?.Set(null);
                 ScheduledMixStartSeconds = ScheduledMixDurationSeconds = null;
                 SetLiveMix(null);
                 return;
@@ -719,10 +747,38 @@ namespace SLSKDONET.Services
                 ? LatestMixStart(sourceTrigger, totalSeconds, effectiveSeconds)
                 : Math.Max(0, totalSeconds - effectiveSeconds);
 
+            double speed = Math.Max(0.01, current.VariSpeed?.Speed ?? 1.0);
+            string? presetName = next.PendingTransitionPresetName;
+            var enhanced = next.PendingEnhancedPlan;
+            SLSKDONET.Engine.Transitions.HoldLoopSpan? LoopAt(double mixOut) =>
+                pendingTransition?.HoldLoop?.Resolve(mixOut, effectiveSeconds * speed, next.PendingSourceBpm ?? 0, totalSeconds);
+            if (current.MixedInUntil is { } mixedIn && next.PendingSourceBpm is > 0)
+            {
+                double bpm = next.PendingSourceBpm.Value, planned = plannedStartSeconds;
+                if (StartAfterPreviousMix(planned, mixedIn, bpm, LatestMixStart(double.MaxValue, totalSeconds, effectiveSeconds * speed),
+                        at => LoopAt(at)?.Start ?? at) is { } start)
+                    plannedStartSeconds = start;
+                else if (pendingTransition != null)
+                {
+                    // The planned mix is longer than what is left of this track, which would run out halfway:
+                    // echo out on the last phrase instead.
+                    pendingTransition = SLSKDONET.Services.Timeline.TransitionPresetLibrary.BuildUnreadyFallback();
+                    (presetName, enhanced) = ("EchoOut", null);
+                    effectiveSeconds = pendingTransition.DurationBeats * 60.0 / Math.Max(1, bpm * speed);
+                    plannedStartSeconds = LastPhraseStart(planned, mixedIn, bpm, LatestMixStart(double.MaxValue, totalSeconds, effectiveSeconds * speed));
+                }
+            }
+            // The loop is set first: what it really adds (nothing, once playback is past its start) moves the mix.
+            current.Hold?.Set(LoopAt(plannedStartSeconds));
+            var loop = current.Hold?.Active;
+            double heldSeconds = loop is { } during && during.Start >= plannedStartSeconds - SLSKDONET.Engine.Transitions.HoldLoopSpan.Tolerance
+                ? during.Extra / speed : 0;
+            effectiveSeconds += heldSeconds;
+            double playedStart = current.Hold?.PlayedTimeOf(plannedStartSeconds) ?? plannedStartSeconds;
+
             ScheduledMixStartSeconds = plannedStartSeconds;
             ScheduledMixDurationSeconds = effectiveSeconds;
-            double speed = Math.Max(0.01, current.VariSpeed?.Speed ?? 1.0);
-            long startFrame = (long)Math.Round((plannedStartSeconds / speed) * _mixBus.WaveFormat.SampleRate);
+            long startFrame = (long)Math.Round((playedStart / speed) * _mixBus.WaveFormat.SampleRate);
             long durationFrames = Math.Max(1, (long)Math.Round(effectiveSeconds * _mixBus.WaveFormat.SampleRate));
 
             var region = pendingTransition != null
@@ -736,13 +792,14 @@ namespace SLSKDONET.Services
             {
                 Incoming = next.BusDeck,
                 StartFrame = startFrame,
-                StartSourceSeconds = plannedStartSeconds,
+                StartSourceSeconds = playedStart,
+                HeldFrames = (long)Math.Round(heldSeconds * _mixBus.WaveFormat.SampleRate),
                 // Bars of the outgoing track take longer or shorter as its speed changes; plain seconds don't.
                 PlannedSpeed = pendingTransition != null && next.PendingSourceBpm is > 0 ? speed : null,
                 DurationFrames = durationFrames,
                 Region = region,
-                PresetName = next.PendingTransitionPresetName,
-                Enhanced = next.PendingEnhancedPlan,
+                PresetName = presetName,
+                Enhanced = enhanced,
                 DurationSeconds = effectiveSeconds,
                 FilterStartHz = pendingTransition?.FilterStartFrequency ?? 20_000f,
                 FilterEndHz = pendingTransition?.FilterEndFrequency ?? 300f,
@@ -750,7 +807,7 @@ namespace SLSKDONET.Services
                 BeatDurationSeconds = 60.0 / Math.Max(1.0, beatBpm),
             };
             // Before the bus gets it: a mix that is already due starts on the very next audio block.
-            SetLiveMix(DescribeMix(current, next, scheduled, plannedStartSeconds));
+            SetLiveMix(DescribeMix(current, next, scheduled, plannedStartSeconds) with { Loop = loop });
             _mixBus.ScheduleTransition(scheduled);
         }
 
@@ -885,6 +942,30 @@ namespace SLSKDONET.Services
             return Math.Min(mixOutSeconds, latest);
         }
 
+        /// <summary>
+        /// The mix into this track ran on past the point where the mix out of it was planned (a loop made it
+        /// longer): the next one waits for the same place in a later phrase, so it isn't started halfway or
+        /// on top of the last one. Null when it no longer fits in the track.
+        /// </summary>
+        internal static double? StartAfterPreviousMix(double planned, double mixedInUntil, double bpm, double latest, Func<double, double> firstMoment)
+        {
+            if (firstMoment(planned) >= mixedInUntil - 0.05) return planned;
+            double bar = 240.0 / bpm;
+            foreach (int bars in new[] { 8, 4, 1 })
+                for (double at = planned + bars * bar; at <= latest; at += bars * bar)
+                    if (firstMoment(at) >= mixedInUntil) return at;
+            return null;
+        }
+
+        /// <summary>The last start, whole phrases (else bars) after <paramref name="planned"/>, that still fits.</summary>
+        internal static double LastPhraseStart(double planned, double mixedInUntil, double bpm, double latest)
+        {
+            double bar = 240.0 / bpm;
+            foreach (int bars in new[] { 8, 1 })
+                if (planned + Math.Floor((latest - planned) / (bars * bar)) * bars * bar is var at && at >= mixedInUntil && at <= latest) return at;
+            return latest;
+        }
+
         /// <summary>Largest tempo change applied to match an incoming track (6 % ≈ one semitone).</summary>
         public const double MaxTempoSyncRatio = 0.06;
 
@@ -943,13 +1024,13 @@ namespace SLSKDONET.Services
             || (_current?.Output?.PlaybackState == PlaybackState.Playing);
         public long Length => (long)(_current?.AudioFile?.TotalTime.TotalMilliseconds ?? 0);
         public double Duration => _current?.AudioFile?.TotalTime.TotalSeconds ?? 0;
-        public long Time => (long)(_current?.AudioFile?.CurrentTime.TotalMilliseconds ?? 0);
+        public long Time => (long)((_current?.TrackSeconds ?? 0) * 1000);
 
         public float Position
         {
             // Clamped: Media Foundation rounds FLAC lengths down to the second, so the raw ratio
             // can run a little past 1 at the very end of a track.
-            get => (float)(_current?.AudioFile is { Length: > 0 } file ? Math.Clamp(file.Position / (double)file.Length, 0, 1) : 0);
+            get => _current is { AudioFile.Length: > 0 } deck ? FractionOf(deck, deck.TrackSeconds) : 0f;
             set
             {
                 var deck = _current;
@@ -959,6 +1040,8 @@ namespace SLSKDONET.Services
                 if (!SLSKDONET.Services.Audio.ExactSeek.NeedsDecodeForward(deck.FilePath))
                 {
                     deck.AudioFile.Position = (long)(value * deck.AudioFile.Length);
+                    deck.Hold?.Reset();
+                    deck.MixedInUntil = null;
                     deck.VariSpeed?.Reset(); // discard stale buffered samples from before the seek
                     deck.Metronome?.Seek(deck.AudioFile.CurrentTime.TotalSeconds);
                     SyncBusFramesToDeck(deck);
@@ -1001,6 +1084,8 @@ namespace SLSKDONET.Services
                             {
                                 seekFn(file, deck.FilePath, seconds);
                                 if (deck.IsDisposed) break;
+                                deck.Hold?.Reset();
+                                deck.MixedInUntil = null;
                                 deck.VariSpeed?.Reset();
                                 deck.Metronome?.Seek(seconds);
                                 SyncBusFramesToDeck(deck);
@@ -1025,7 +1110,7 @@ namespace SLSKDONET.Services
         {
             if (deck.AudioFile == null) return;
             double speed = Math.Max(0.01, deck.VariSpeed?.Speed ?? 1.0);
-            long frames = (long)Math.Round((deck.AudioFile.CurrentTime.TotalSeconds / speed) * _mixBus.WaveFormat.SampleRate);
+            long frames = (long)Math.Round(((deck.Hold?.PlayedSeconds ?? deck.TrackSeconds) / speed) * _mixBus.WaveFormat.SampleRate);
             _mixBus.SetRenderedFrames(frames);
         }
 
@@ -1293,6 +1378,7 @@ namespace SLSKDONET.Services
             if (remainingSeconds < 0.5)
                 return false;
 
+            current.Hold?.Set(null); // the loop belongs to the planned mix point
             double desired = durationSeconds ?? Math.Clamp(TransitionSeconds(current, next), 2.0, 16.0);
             double effectiveSeconds = Math.Min(desired, remainingSeconds);
             if (effectiveSeconds < 0.5)
@@ -1510,7 +1596,7 @@ namespace SLSKDONET.Services
                     {
                         current.BusDeck = BuildBusDeck(current, newBus);
                         double speed = Math.Max(0.01, current.VariSpeed?.Speed ?? 1.0);
-                        long frames = (long)Math.Round(((current.AudioFile?.CurrentTime.TotalSeconds ?? 0) / speed) * newRate);
+                        long frames = (long)Math.Round(((current.Hold?.PlayedSeconds ?? current.TrackSeconds) / speed) * newRate);
                         newBus.SetActiveDeck(current.BusDeck, frames);
                     }
                     if (next?.Metering != null && next.Gain != null)
@@ -1640,7 +1726,8 @@ namespace SLSKDONET.Services
             // 0. Vari-speed for pitch control: reads the channel at a variable rate via linear
             // interpolation, so speeding up/slowing down raises/lowers pitch just like a real
             // turntable/CDJ pitch fader (as opposed to tempo-only time-stretching).
-            deck.VariSpeed = new VariSpeedSampleProvider(sampleChannel) { Speed = _pitch };
+            deck.Hold = new SLSKDONET.Services.Audio.HoldLoopSampleProvider(sampleChannel, () => deck.AudioFile?.CurrentTime.TotalSeconds ?? 0);
+            deck.VariSpeed = new VariSpeedSampleProvider(deck.Hold) { Speed = _pitch };
 
             // 0.5. Live per-band gain stage — inert (Active=false) outside a Mix transition
             // window; AdvanceCrossfade turns it on and drives its gains for presets that need

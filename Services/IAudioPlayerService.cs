@@ -46,6 +46,10 @@ namespace SLSKDONET.Services
         /// decoder's (where playback continues from).</summary>
         double OutputDelaySeconds => 0;
 
+        /// <summary>Seconds a loop has added so far to the time the playing track has been on: the shown position
+        /// goes round with the loop, position plus this runs on. 0 without a loop.</summary>
+        double LoopedSeconds => 0;
+
         /// <summary>Re-reads the delay saved for the configured output device.</summary>
         void RefreshOutputDelay() { }
 
