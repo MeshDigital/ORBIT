@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using SLSKDONET.Models;
@@ -75,13 +76,19 @@ public class SearchNetworkTests
     [Fact]
     public async Task Search_KeepsTheCopyWithAFreeSlot_WhenTwoPeersHaveTheSameFile()
     {
+        var firstResult = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var session = await FakeNetworkSession.StartAsync(
             new FakePeer("waits") { Files = [Flac], QueueLength = 10, FreeSlot = false },
-            new FakePeer("free") { Files = [Flac], QueueLength = 900, ReplyAfter = TimeSpan.FromSeconds(1) });
+            new FakePeer("free") { Files = [Flac], QueueLength = 900, ReplyOnce = firstResult.Task });
 
-        var (tracks, _) = await session.SearchAsync();
+        var users = new List<string?>();
+        await foreach (var track in session.Adapter.StreamResultsAsync("artist track", ["flac"], (null, null), DownloadMode.Normal))
+        {
+            users.Add(track.Username);
+            firstResult.TrySetResult();
+        }
 
-        Assert.Equal(["waits", "free"], tracks.Select(t => t.Username));
+        Assert.Equal(["waits", "free"], users);
     }
 
     [Fact]

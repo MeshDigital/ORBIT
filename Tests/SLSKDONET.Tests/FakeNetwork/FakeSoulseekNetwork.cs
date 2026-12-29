@@ -21,6 +21,9 @@ public sealed record FakePeer(string Name)
     public bool FreeSlot { get; init; } = true;
     public TimeSpan ReplyAfter { get; init; } = TimeSpan.FromMilliseconds(100);
 
+    /// <summary>Replies only once this is done. For an order of replies: a delay alone swaps them on a busy machine.</summary>
+    public Task ReplyOnce { get; init; } = Task.CompletedTask;
+
     /// <summary>How long a request waits in the queue before the file is sent. Null: never sent.</summary>
     public TimeSpan? SendAfter { get; init; }
 
@@ -148,6 +151,7 @@ public sealed class FakeSoulseekNetwork : IAsyncDisposable
         try
         {
             await Task.Delay(peer.ReplyAfter, _stop.Token);
+            await peer.ReplyOnce.WaitAsync(_stop.Token);
             var listener = new TcpListener(IPAddress.Loopback, 0);
             listener.Start();
             await WriteToServerClientAsync(server, new Message(18).Text(peer.Name).Text("P").Bytes(1, 0, 0, 127)
