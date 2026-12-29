@@ -168,6 +168,39 @@ public class CueForgeViewModelEditingTests
         Assert.Equal(43.0, vm.CurrentPlayPosition);
     }
 
+    /// <summary>The open track is mixing in: the player holds the other file, so its position used to show nowhere.</summary>
+    [Fact]
+    public async Task TheIncomingTracksPosition_ShowsOnTheOpenTrack_WithoutMovingThePlayhead()
+    {
+        var (vm, _, _) = await CreateLoaded();
+        double mine = vm.CurrentPlayPosition, length = vm.TrackDuration;
+
+        vm.ApplyNowPlaying(new SLSKDONET.Services.Audio.NowPlayingSample("other", 0.9, 200, Hash, 0.1, true));
+        Assert.Equal(length * 0.1, vm.PlayerSeconds!.Value, 3);
+        Assert.True(vm.IsPlayerPlaying);
+        Assert.Equal(mine, vm.CurrentPlayPosition);
+
+        vm.ApplyNowPlaying(new SLSKDONET.Services.Audio.NowPlayingSample("other", 0.9, 200, null, 0, true));
+        Assert.Null(vm.PlayerSeconds);
+    }
+
+    [Fact]
+    public async Task ListeningHere_MovesThePlayhead_AndThePlayersLineStaysWhereItWasPaused()
+    {
+        var (vm, _, player) = await CreateLoaded();
+        player.CurrentFilePath = $"C:/music/{Hash}.flac"; // the mix is on the open track itself
+        player.IsPlaying = true;
+        vm.CurrentPlayPosition = 30;
+        Assert.Equal(30, vm.PlayerSeconds!.Value, 3); // one line: the player's
+
+        vm.PlaceCursorCommand.Execute(43.0).Subscribe();
+        vm.ApplyNowPlaying(new SLSKDONET.Services.Audio.NowPlayingSample(Hash, 0.1, 300, null, 0, false));
+
+        Assert.Equal(43, vm.CurrentPlayPosition, 3);
+        Assert.Equal(30, vm.PlayerSeconds!.Value, 3);
+        Assert.False(vm.IsPlayerPlaying);
+    }
+
     [Fact]
     public async Task PlacingTheCursor_RemembersThatTheMixWasPlaying_BeforePausingIt()
     {

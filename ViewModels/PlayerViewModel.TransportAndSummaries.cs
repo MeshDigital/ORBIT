@@ -423,6 +423,14 @@ namespace SLSKDONET.ViewModels
             _ = LoadBeatGridAsync(hash);
         }
 
+        /// <summary>The next track's waveform, before it is mixed in (see <see cref="PlaylistTrackViewModel.FillWaveform"/>).</summary>
+        private async System.Threading.Tasks.Task LoadWaveformAsync(PlaylistTrackViewModel? track)
+        {
+            if (track is not { HasWaveformData: false, Model.TrackUniqueHash: { Length: > 0 } hash } || _databaseService is null) return;
+            try { track.FillWaveform(await _databaseService.GetAudioFeaturesByHashAsync(hash).ConfigureAwait(true)); }
+            catch (Exception ex) { Serilog.Log.Warning(ex, "[PlayerViewModel] Could not load the waveform of the next track"); }
+        }
+
         private async System.Threading.Tasks.Task LoadBeatGridAsync(string hash)
         {
             try
@@ -433,6 +441,7 @@ namespace SLSKDONET.ViewModels
                 if (!string.Equals(_beatGridLoadedForHash, hash, StringComparison.Ordinal))
                     return;
 
+                CurrentTrack?.FillWaveform(features);
                 if (features is null || string.IsNullOrWhiteSpace(features.BeatGridJson) || features.BeatGridJson == "[]")
                     return;
 

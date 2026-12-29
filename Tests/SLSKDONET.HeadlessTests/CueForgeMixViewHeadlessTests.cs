@@ -69,6 +69,89 @@ public sealed class CueForgeMixViewHeadlessTests
         Assert.Equal(scroll, deck.ScrollOffset, 9);
     });
 
+    /// <summary>Your playhead and the player's are two lines. A click used to take the player's away for good.</summary>
+    [Fact]
+    public void ThePlayersLineKeepsMoving_AfterYouPlaceYourOwnPlayhead() => InMixView(m =>
+    {
+        var (outgoing, incoming) = (m.Editor.OutgoingDeck, m.Editor.IncomingDeck);
+        string a = m.Vm.BrowserTracks[0].GlobalId, b = m.Vm.BrowserTracks[1].GlobalId;
+        var playing = new SLSKDONET.Services.Audio.NowPlayingSample(a, 0.25, 240, null, 0, IsPlaying: true);
+        void Show(SLSKDONET.Services.Audio.NowPlayingSample s) { m.Editor.ApplyNowPlaying(s); m.Vm.ApplyNowPlaying(s); m.S.PumpUi(5); }
+
+        m.Click(m.Out, 300);
+        double mine = outgoing.PlayPosition;
+        Show(playing);
+        Assert.Equal(60, m.Out.PlayerPosition!.Value, 3);
+        Assert.Null(m.In.PlayerPosition);
+        Show(playing with { CurrentFraction = 0.3 });
+        Assert.Equal(72, m.Out.PlayerPosition!.Value, 3);
+        Assert.True(m.Out.IsPlayerPlaying);
+        Assert.Equal(mine, outgoing.PlayPosition, 6);
+        Assert.True(m.Vm.BrowserTracks[0].IsPlaying);
+        Assert.Equal(30, m.Vm.BrowserTracks[0].PlayingPercent, 3);
+
+        // The next track comes in: both lines move.
+        Show(playing with { CurrentFraction = 0.8, IncomingHash = b, IncomingFraction = 0.1 });
+        Assert.Equal(incoming.TrackDuration * 0.1, m.In.PlayerPosition!.Value, 3);
+        Assert.NotNull(m.Out.PlayerPosition);
+        Assert.True(m.Vm.BrowserTracks[1].IsPlaying);
+
+        // It took over, and is paused: its line waits there, and yours hasn't moved.
+        Show(new SLSKDONET.Services.Audio.NowPlayingSample(b, 0.2, 240, null, 0, IsPlaying: false));
+        Assert.Null(m.Out.PlayerPosition);
+        Assert.Equal(48, m.In.PlayerPosition!.Value, 3);
+        Assert.False(m.In.IsPlayerPlaying);
+        Assert.Equal(mine, outgoing.PlayPosition, 6);
+        Assert.DoesNotContain(m.Vm.BrowserTracks, t => t.IsPlaying);
+    });
+
+    /// <summary>The next track starting moved the list to it, while the view stayed on the old transition.</summary>
+    [Fact]
+    public void TheListStaysOnTheOpenTransition_WhenThePlayerGoesToTheNextTrack() => InMixView(m =>
+    {
+        var player = m.S.Provider.GetRequiredService<PlayerViewModel>();
+        var before = player.CurrentTrack;
+        string open = m.Vm.TrackHash!;
+        var next = m.Vm.BrowserTracks[1];
+        try
+        {
+            // Opened while the player has it, so Cue Forge follows the player.
+            player.CurrentTrack = new PlaylistTrackViewModel(new PlaylistTrack { Title = "Mix 1", Artist = "x", TrackUniqueHash = open });
+            m.S.WaitFor(m.Vm.LoadTrackAsync(open, "Mix 1", "x"));
+            m.S.PumpUi(10);
+            player.CurrentTrack = new PlaylistTrackViewModel(new PlaylistTrack { Title = next.Title, Artist = next.Artist, TrackUniqueHash = next.GlobalId });
+            m.S.PumpUi(40);
+            Assert.Equal(open, m.Vm.TrackHash);
+            Assert.Equal("Transition 1 of 2", m.Mix.PairPosition);
+        }
+        finally { player.CurrentTrack = before; }
+    });
+
+    [Fact]
+    public void ThePageTurnsWithThePlayer_UntilYouPlaceThePlayhead() => InMixView(m =>
+    {
+        var deck = m.Editor.OutgoingDeck;
+        void PlayerAt(double seconds)
+        {
+            m.Editor.ApplyNowPlaying(new SLSKDONET.Services.Audio.NowPlayingSample(m.Vm.BrowserTracks[0].GlobalId, seconds / 240, 240, null, 0, IsPlaying: true));
+            deck.Tick();
+        }
+        double RightEdge() => (deck.ScrollOffset + 1 / deck.ZoomLevel) * deck.TrackDuration;
+
+        deck.ZoomLevel = 8;
+        deck.ScrollOffset = 0.25;
+        PlayerAt(RightEdge() - 0.5);
+        double page = deck.ScrollOffset;
+        PlayerAt(RightEdge() + 0.5);
+        Assert.True(deck.ScrollOffset > page);
+
+        deck.Seek(70);
+        page = deck.ScrollOffset;
+        PlayerAt(RightEdge() - 0.5);
+        PlayerAt(RightEdge() + 0.5);
+        Assert.Equal(page, deck.ScrollOffset, 9);
+    });
+
     [Fact]
     public void AClickMovesThePlayhead_HoldingScrubs_AndTheViewStaysPut() => InMixView(m =>
     {

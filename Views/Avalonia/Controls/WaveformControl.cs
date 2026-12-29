@@ -1137,6 +1137,9 @@ namespace SLSKDONET.Views.Avalonia.Controls
             if (data == null || data.IsEmpty || data.PeakData == null || Bounds.Width <= 0 || Bounds.Height <= 0)
             {
                 context.DrawLine(RenderResourceCache.Pen(Colors.Gray, 1, 1), new Point(0, Bounds.Height / 2), new Point(Bounds.Width, Bounds.Height / 2));
+                // Not analysed, or still loading: where it is playing shows all the same.
+                if (!IsRolling && Progress > 0 && FractionToX(Progress, Bounds.Width) is var at && at >= 0 && at <= Bounds.Width)
+                    context.DrawLine(PlayheadPen(), new Point(at, 0), new Point(at, Bounds.Height));
                 return;
             }
 

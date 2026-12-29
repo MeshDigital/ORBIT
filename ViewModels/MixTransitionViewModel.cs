@@ -135,6 +135,7 @@ public partial class MixTransitionViewModel : ReactiveObject, IDisposable
                 var player = serviceProvider.GetService(typeof(PlayerViewModel)) as PlayerViewModel;
                 if (player is not { IsPlaying: true }) return false;
                 player.TogglePlayPauseCommand.Execute(null);
+                WatchHeldPlayer(player);
                 return true;
             };
             editor.ResumeMainPlayback = () =>
@@ -283,6 +284,34 @@ public partial class MixTransitionViewModel : ReactiveObject, IDisposable
 
     private PlayerViewModel? MainPlayer => _serviceProvider.GetService(typeof(PlayerViewModel)) as PlayerViewModel;
 
+    private PlayerViewModel? _heldPlayer;
+
+    /// <summary>
+    /// Listening here paused the player, and starts it again afterwards. Unless you start it yourself first:
+    /// from then on it is yours, and pausing it later must not be undone when Cue Forge is done.
+    /// </summary>
+    private void WatchHeldPlayer(PlayerViewModel player)
+    {
+        StopWatchingHeldPlayer();
+        _heldPlayer = player;
+        player.PropertyChanged += OnHeldPlayerChanged;
+    }
+
+    private void StopWatchingHeldPlayer()
+    {
+        if (_heldPlayer is { } player) player.PropertyChanged -= OnHeldPlayerChanged;
+        _heldPlayer = null;
+    }
+
+    private void OnHeldPlayerChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(PlayerViewModel.IsPlaying) || sender is not PlayerViewModel { IsPlaying: true }) return;
+        StopWatchingHeldPlayer();
+        _previewHoldsMainPlayback = false;
+        OutgoingEditor.ReleaseMainPlayback();
+        IncomingEditor.ReleaseMainPlayback();
+    }
+
     /// <summary>The transition preview paused the main player, and starts it again when it ends.</summary>
     private bool _previewHoldsMainPlayback;
 
@@ -297,6 +326,7 @@ public partial class MixTransitionViewModel : ReactiveObject, IDisposable
     {
         _previewPositionPoll?.Dispose();
         _previewPositionPoll = null;
+        StopWatchingHeldPlayer();
         _nowPlaying?.Dispose();
         _protectionChangedSubscription.Dispose();
         _nowPlaying = null;
@@ -1057,10 +1087,21 @@ public partial class MixTransitionViewModel : ReactiveObject, IDisposable
     /// whenever a mix point, nudge, length, preset or tempo changes.</summary>
     public TransitionOverlayModel? Overlay { get => _overlay; private set => this.RaiseAndSetIfChanged(ref _overlay, value); }
 
-    /// <summary>The preview position on the overlay's timeline (0 = mix-out), null when not previewing.</summary>
+    /// <summary>What you listen to on the overlay's timeline (0 = mix-out): the preview, one of the two
+    /// tracks on its own, else the player's mix. Null when none of them plays.</summary>
     public double? OverlayPlayheadSeconds => IsPlaying && _previewPositionSeconds is double p
         ? p - _activePreviewLeadInSeconds
+        : OutgoingDeck is { IsPlaying: true } a ? LiveOverlaySeconds(Overlay, a.PlayPosition, null)
+        : IncomingDeck is { IsPlaying: true } b ? LiveOverlaySeconds(Overlay, null, b.PlayPosition)
         : LiveOverlaySeconds(Overlay, _liveOutgoingSeconds, _liveIncomingSeconds);
+
+    internal void RaiseOverlayPlayhead() => this.RaisePropertyChanged(nameof(OverlayPlayheadSeconds));
+
+    // The player's own line in the editors, apart from what you listen to there. Also while it is paused.
+    public double? PlayerOutgoingSeconds => _lastNowPlaying.SecondsOf(OutgoingTrack?.GlobalId, OutgoingDurationSeconds);
+    public double? PlayerIncomingSeconds => _lastNowPlaying.SecondsOf(IncomingTrack?.GlobalId, IncomingDurationSeconds);
+    public bool IsPlayerPlaying => _lastNowPlaying.IsPlaying;
+    public double? OverlayPlayerSeconds => LiveOverlaySeconds(Overlay, PlayerOutgoingSeconds, PlayerIncomingSeconds);
 
     // ── The app's player (NowPlayingClock) ──────────────────────────────────────────────
     private IDisposable? _nowPlaying;
@@ -1089,9 +1130,15 @@ public partial class MixTransitionViewModel : ReactiveObject, IDisposable
 
     private void ApplyNowPlaying(NowPlayingSample sample, bool force)
     {
+        bool moved = force || _lastNowPlaying != sample;
         _lastNowPlaying = sample;
-        // In Cue Forge a track that is only loaded in the player doesn't hold the playhead.
-        if (IsInCueForge && !sample.IsPlaying) sample = NowPlayingSample.Nothing;
+        if (moved)
+        {
+            this.RaisePropertyChanged(nameof(IsPlayerPlaying));
+            this.RaisePropertyChanged(nameof(OverlayPlayerSeconds));
+        }
+        // A track that is only loaded in the player doesn't hold the playhead: that pulled the deck away from its mix point.
+        if (!sample.IsPlaying) sample = NowPlayingSample.Nothing;
         double? outgoing = sample.SecondsOf(OutgoingTrack?.GlobalId, OutgoingDurationSeconds);
         double? incoming = sample.SecondsOf(IncomingTrack?.GlobalId, IncomingDurationSeconds);
         if (!force && outgoing == _liveOutgoingSeconds && incoming == _liveIncomingSeconds) return;
@@ -1906,6 +1953,7 @@ public partial class MixTransitionViewModel : ReactiveObject, IDisposable
         {
             player.TogglePlayPauseCommand.Execute(null);
             _previewHoldsMainPlayback = true;
+            WatchHeldPlayer(player);
         }
 
         IsPlaying = true;
