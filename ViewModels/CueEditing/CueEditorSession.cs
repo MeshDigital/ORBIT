@@ -432,7 +432,7 @@ public sealed class CueEditorSession : ReactiveObject, IDisposable
             RefreshSections();
         CueRevision++;
         if (e.PropertyName is nameof(OrbitCue.Name) or nameof(OrbitCue.Color) or nameof(OrbitCue.SlotIndex)
-            or nameof(OrbitCue.Timestamp) or nameof(OrbitCue.Role) or nameof(OrbitCue.IsLoop))
+            or nameof(OrbitCue.Timestamp) or nameof(OrbitCue.Role) or nameof(OrbitCue.IsLoop) or nameof(OrbitCue.NeedsCheck) or nameof(OrbitCue.Confidence))
             RefreshHotCuePads();
         if (e.PropertyName is nameof(OrbitCue.Timestamp) or nameof(OrbitCue.LoopEndSeconds) or nameof(OrbitCue.IsLoop))
             this.RaisePropertyChanged(nameof(ActiveLoopDisplay));
@@ -549,7 +549,7 @@ public sealed class CueEditorSession : ReactiveObject, IDisposable
             _editingCueName = value?.Name ?? "";
             this.RaisePropertyChanged(nameof(EditingCueName));
             RaiseSelectionDerived();
-            foreach (var pad in HotCuePads) pad.IsSelected = pad.Cue != null && ReferenceEquals(pad.Cue, value);
+            foreach (var pad in HotCuePads.Concat(LooseCues)) pad.IsSelected = pad.Cue != null && ReferenceEquals(pad.Cue, value);
         }
     }
 
@@ -680,8 +680,33 @@ public sealed class CueEditorSession : ReactiveObject, IDisposable
     public IReadOnlyList<HotCuePadInfo> HotCuePads { get; } =
         Enumerable.Range(0, 8).Select(i => new HotCuePadInfo { Slot = i, PadLabel = ((char)('A' + i)).ToString() }).ToList();
 
+    /// <summary>The cues and loops without a pad, in the order they play.</summary>
+    public IReadOnlyList<HotCuePadInfo> LooseCues { get; private set; } = [];
+    public bool HasLooseCues => LooseCues.Count > 0;
+
+    private void RefreshLooseCues()
+    {
+        var cues = Cues.Where(c => c.SlotIndex is < 0 or > 7).OrderBy(c => c.Timestamp).ToList();
+        if (!cues.SequenceEqual(LooseCues.Select(l => l.Cue)))
+        {
+            // The same cues keep their button, so one you are clicking isn't replaced under the pointer.
+            LooseCues = cues.Select(c => LooseCues.FirstOrDefault(l => ReferenceEquals(l.Cue, c)) ?? new HotCuePadInfo { Slot = -1 }).ToList();
+            this.RaisePropertyChanged(nameof(LooseCues));
+            this.RaisePropertyChanged(nameof(HasLooseCues));
+        }
+        foreach (var (loose, cue) in LooseCues.Zip(cues))
+        {
+            loose.Assign(cue);
+            loose.IsSelected = ReferenceEquals(cue, SelectedCue);
+        }
+    }
+
+    /// <summary>Whether a cue needs a look can change without the cue itself changing.</summary>
+    internal void RefreshCueStrip() => RefreshHotCuePads();
+
     private void RefreshHotCuePads()
     {
+        RefreshLooseCues();
         foreach (var pad in HotCuePads)
         {
             var cue = Cues.FirstOrDefault(c => c.SlotIndex == pad.Slot);

@@ -21,8 +21,8 @@ public partial class CueForgePage : UserControl
     private IDisposable? _stageSubscription;
     private CueForgeViewModel? _vm;
     private bool _usingTabs;
-    private RowDefinition PreparationSplitterRow => WorkspaceGrid.RowDefinitions[3];
-    private RowDefinition PreparationRow => WorkspaceGrid.RowDefinitions[4];
+    private RowDefinition PreparationSplitterRow => WorkspaceGrid.RowDefinitions[4];
+    private RowDefinition PreparationRow => WorkspaceGrid.RowDefinitions[5];
 
     public CueForgePage()
     {
@@ -31,8 +31,11 @@ public partial class CueForgePage : UserControl
         PreparationTabs.Items.Add(new TabItem { Header = "Cues" });
         PreparationTabs.Items.Add(new TabItem { Header = "Cue · Generate · Grid" });
 
-        CueNameBox.KeyDown += OnCueNameKeyDown;
-        CueNameBox.LostFocus += (_, _) => _vm?.Session.CommitCueName();
+        foreach (var box in new[] { CueNameBox, Workbench.CueNameBox })
+        {
+            box.KeyDown += OnCueNameKeyDown;
+            box.LostFocus += (_, _) => _vm?.Session.CommitCueName();
+        }
         Waveform.ScrubbingChanged += (_, scrubbing) => _vm?.SetScrubbing(scrubbing);
         Waveform.ContextRequested += OnWaveformContextRequested;
         WorkspaceGrid.SizeChanged += (_, _) => ApplyResponsiveLayout();
@@ -52,11 +55,9 @@ public partial class CueForgePage : UserControl
         // the dock below it, but never hides it.
         PreparationSplitter.DragCompleted += (_, _) =>
         {
-            if (_vm != null && PreparationRow.Height.Value > ToolTabsHeight)
-            {
-                if (IsBoard) _vm.PreferredBoardHeight = PreparationRow.Height.Value;
-                else _vm.PreferredDockHeight = PreparationRow.Height.Value - (IsStage ? ToolTabsHeight : 0);
-            }
+            if (_vm == null || PreparationRow.Height.Value <= 0) return;
+            if (ShowsWorkbench) _vm.PreferredBoardHeight = PreparationRow.Height.Value;
+            else _vm.PreferredDockHeight = PreparationRow.Height.Value;
         };
         // Clicking anywhere that isn't a text field returns keyboard focus to the page, so the
         // shortcuts (Space, A, D, 1–8…) keep working after using a button or the waveform.
@@ -85,12 +86,12 @@ public partial class CueForgePage : UserControl
         _stageSubscription?.Dispose();
         if (_vm != null)
         {
-            _stageSubscription = _vm.Stage?.WhenAnyValue(x => x.IsEnabled, x => x.Tool, x => x.ShowsBoard).Subscribe(_ => OnToolChosen());
+            _stageSubscription = _vm.Stage?.WhenAnyValue(x => x.IsEnabled, x => x.Tool, x => x.ShowsWorkbench, x => x.OffersClose).Subscribe(_ => OnToolChosen());
             _trackSubscription = _vm.WhenAnyValue(x => x.TrackHash)
                 .Skip(1)
                 .Subscribe(_ => Dispatcher.UIThread.Post(() => Focus()));
             _cueSelectionSubscription = _vm.WhenAnyValue(x => x.Session.SelectedCue)
-                .Subscribe(cue => Dispatcher.UIThread.Post(() => { if (cue != null) CueList.ScrollIntoView(cue); }));
+                .Subscribe(cue => Dispatcher.UIThread.Post(() => { if (cue != null) CueRows.Show(cue); }));
             _dockSubscription = _vm.WhenAnyValue(x => x.IsPreparationDockOpen)
                 .Subscribe(_ => ApplyDockVisibility());
         }
@@ -125,34 +126,21 @@ public partial class CueForgePage : UserControl
     {
         bool compactToolbar = CueForgeResponsiveLayout.UseCompactToolbar(WorkspaceGrid.Bounds.Width);
         ToolbarBorder.Classes.Set("compact-toolbar", compactToolbar);
+        ToolbarBorder.Classes.Set("compact-stage", compactToolbar && IsStage); // V2 keeps one row there
         ToolbarBorder.Classes.Set("tight-toolbar", CueForgeResponsiveLayout.UseTightToolbar(WorkspaceGrid.Bounds.Width));
         PreparationButton.IsVisible = !compactToolbar;
         DockToggleButton.IsVisible = !compactToolbar;
         ToolbarOverflowButton.IsVisible = compactToolbar;
 
-        bool tabs = !IsBoard && CueForgeResponsiveLayout.UseTabs(WorkspaceGrid.Bounds.Width);
+        bool tabs = !IsStage && CueForgeResponsiveLayout.UseTabs(WorkspaceGrid.Bounds.Width);
         if (tabs != _usingTabs)
         {
             _usingTabs = tabs;
             ReparentPreparationPanels();
         }
 
-        ArrangePanels();
+        PreparationColumns.ColumnDefinitions[2].Width = new GridLength(CueForgeResponsiveLayout.InspectorWidth(WorkspaceGrid.Bounds.Width));
         ApplyDockVisibility();
-    }
-
-    /// <summary>Pads | cue list | side panel; on the board the side panel is all tool columns, and the pads move above
-    /// the list when the width is short.</summary>
-    private void ArrangePanels()
-    {
-        double width = WorkspaceGrid.Bounds.Width;
-        var (columns, columnWidth, beside) = IsBoard ? CueForgeResponsiveLayout.Board(width) : (0, 0, true);
-        Tools.Columns = columns;
-        PreparationColumns.ColumnDefinitions[0].Width = new GridLength(beside ? 360 : 0);
-        PreparationColumns.ColumnDefinitions[2].Width = new GridLength(IsBoard ? columns * columnWidth : CueForgeResponsiveLayout.InspectorWidth(width));
-        PreparationColumns.RowDefinitions[0].Height = beside ? new GridLength(0) : GridLength.Auto;
-        Grid.SetColumn(PadsPanel, beside ? 0 : 1);
-        Grid.SetRow(PadsPanel, beside ? 1 : 0);
     }
 
     /// <summary>One header row: the title gets what the facts leave (it trims, with the full name as tooltip), and
@@ -189,7 +177,7 @@ public partial class CueForgePage : UserControl
 
     private bool _overlayPressed;
     private bool IsStage => _vm?.Stage?.IsEnabled == true;
-    private bool IsBoard => _vm?.Stage?.ShowsBoard == true;
+    private bool ShowsWorkbench => _vm?.Stage?.ShowsWorkbench == true;
 
     private void SetPartnerActive(bool active) { if (_vm?.Stage is { HasPair: true } stage) stage.IsPartnerActive = active; }
 
@@ -208,20 +196,17 @@ public partial class CueForgePage : UserControl
 
     private void OnToolChosen()
     {
-        // A tab you click must show something, also when the dock was closed.
+        // Tools you ask for must show, also when the dock was closed.
         if (_vm?.Stage is { IsEnabled: true } stage && stage.Tool != _shownTool) _vm.IsPreparationDockOpen = true;
         _shownTool = _vm?.Stage?.Tool ?? default;
         ApplyResponsiveLayout();
     }
 
-    private const double ToolTabsHeight = 40;
-
     private void ApplyDockVisibility()
     {
-        bool board = IsBoard, stage = IsStage && !board;
-        bool cues = !stage || _vm!.Stage!.Tool == CueForgeTool.Cues;
+        bool stage = IsStage, workbench = ShowsWorkbench;
         bool open = _vm?.IsPreparationDockOpen == true;
-        double chosen = (board ? _vm?.PreferredBoardHeight : _vm?.PreferredDockHeight) ?? 0; // 0: never dragged, size to the window
+        double chosen = (workbench ? _vm?.PreferredBoardHeight : _vm?.PreferredDockHeight) ?? 0; // 0: never dragged, size to the window
         double height = chosen > 0 ? chosen : 272;
         if (open && WorkspaceGrid.Bounds.Height > 0)
         {
@@ -230,19 +215,18 @@ public partial class CueForgePage : UserControl
             double room = WorkspaceGrid.Bounds.Height
                 - WorkspaceGrid.RowDefinitions[0].ActualHeight
                 - WorkspaceGrid.RowDefinitions[1].ActualHeight
+                - WorkspaceGrid.RowDefinitions[3].ActualHeight
                 - 14; // the waveform's vertical margins + the splitter.
-            if (stage) room -= ToolTabsHeight;
-            if (chosen <= 0) height = board ? CueForgeResponsiveLayout.AutoBoardHeight(room) : CueForgeResponsiveLayout.AutoDockHeight(room, _usingTabs);
-            height = CueForgeResponsiveLayout.DockHeight(room, height);
+            if (chosen <= 0)
+                height = workbench ? CueForgeResponsiveLayout.AutoWorkbenchHeight(WorkspaceGrid.Bounds.Width) : CueForgeResponsiveLayout.AutoDockHeight(room, _usingTabs);
+            height = CueForgeResponsiveLayout.DockHeight(room, height, twoTracks: _vm!.Stage?.OffersClose == true);
         }
-        // V2's tool tabs stay in reach while the dock is closed.
-        double tabs = stage ? ToolTabsHeight : 0;
-        PreparationColumns.Margin = PreparationTabs.Margin = new global::Avalonia.Thickness(0, tabs, 0, 0);
-        StageTools.IsVisible = open && !cues;
-        PreparationRow.Height = new GridLength(open ? height + tabs : tabs);
+        Workbench.IsVisible = open && workbench;
+        StageTools.IsVisible = open && stage && !workbench;
+        PreparationRow.Height = new GridLength(open ? height : 0);
         PreparationSplitterRow.Height = open ? new GridLength(6) : new GridLength(0);
-        PreparationColumns.IsVisible = open && cues && !_usingTabs;
-        PreparationTabs.IsVisible = open && cues && _usingTabs;
+        PreparationColumns.IsVisible = open && !stage && !_usingTabs;
+        PreparationTabs.IsVisible = open && !stage && _usingTabs;
     }
 
     private void OnOverflowPreparationClick(object? sender, RoutedEventArgs e)
@@ -508,8 +492,9 @@ public partial class CueForgePage : UserControl
     private void OnRenameRequested(object? sender, EventArgs e) => Dispatcher.UIThread.Post(() =>
     {
         if (_vm?.Stage is { IsEnabled: true } stage) stage.Tool = CueForgeTool.Cues; // the name box is there
-        CueNameBox.Focus();
-        CueNameBox.SelectAll();
+        var box = IsStage ? Workbench.CueNameBox : CueNameBox;
+        box.Focus();
+        box.SelectAll();
     }, DispatcherPriority.Background);
 
     private void OnCueNameKeyDown(object? sender, KeyEventArgs e)
@@ -540,7 +525,12 @@ public partial class CueForgePage : UserControl
 
     private void OnPadContextRequested(object? sender, ContextRequestedEventArgs e)
     {
-        if (_vm is not { } vm || sender is not Control { DataContext: HotCuePadInfo pad } target) return;
+        if (_vm is { } vm && sender is Control { DataContext: HotCuePadInfo pad } target) OpenPadMenu(vm, pad, target, e);
+    }
+
+    /// <summary>The menu of a pad, or of a cue without one.</summary>
+    internal static void OpenPadMenu(CueForgeViewModel vm, HotCuePadInfo pad, Control target, ContextRequestedEventArgs e)
+    {
         var menu = new ContextMenu();
         if (pad.Cue is { } cue)
         {
@@ -548,7 +538,8 @@ public partial class CueForgePage : UserControl
             menu.Items.Add(Item("Rename…", () => vm.Session.RequestRename(cue)));
             menu.Items.Add(ColourMenu(vm.Session, cue));
             menu.Items.Add(new Separator());
-            menu.Items.Add(Item("Clear pad (keep as memory cue)", () => vm.Session.ClearPadCommand.Execute(pad).Subscribe()));
+            menu.Items.Add(PadMenu(vm.Session, cue));
+            if (pad.Slot >= 0) menu.Items.Add(Item("Clear pad (keep as memory cue)", () => vm.Session.ClearPadCommand.Execute(pad).Subscribe()));
             menu.Items.Add(Item("Delete cue", () => vm.Session.DeleteCueCommand.Execute(cue).Subscribe()));
         }
         else
@@ -559,9 +550,9 @@ public partial class CueForgePage : UserControl
         e.Handled = true;
     }
 
-    private void OnCueRowContextRequested(object? sender, ContextRequestedEventArgs e)
+    /// <summary>The menu of a cue in the list.</summary>
+    internal static void OpenCueRowMenu(CueForgeViewModel vm, OrbitCue cue, Control target, ContextRequestedEventArgs e)
     {
-        if (_vm is not { } vm || sender is not Control { DataContext: OrbitCue cue } target) return;
         vm.Session.SelectedCue = cue;
         var menu = new ContextMenu();
         menu.Items.Add(Item("Audition", () => vm.AuditionCueCommand.Execute(cue).Subscribe()));
@@ -573,12 +564,6 @@ public partial class CueForgePage : UserControl
         menu.Items.Add(Item("Delete", () => vm.Session.DeleteCueCommand.Execute(cue).Subscribe()));
         menu.Open(target);
         e.Handled = true;
-    }
-
-    private void OnCueRowDoubleTapped(object? sender, TappedEventArgs e)
-    {
-        if (_vm is { } vm && sender is Control { DataContext: OrbitCue cue })
-            vm.SeekPlayheadCommand.Execute(cue.Timestamp).Subscribe();
     }
 
     private void OnWaveformContextRequested(object? sender, ContextRequestedEventArgs e)

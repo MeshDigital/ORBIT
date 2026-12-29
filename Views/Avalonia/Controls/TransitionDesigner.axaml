@@ -60,7 +60,7 @@
                     </Border>
                     <TextBlock Classes="mono muted" Text="{Binding TransitionWindowDisplay}" VerticalAlignment="Center"/>
                 </StackPanel>
-                <controls:MixLoopTools VerticalAlignment="Center" Margin="0,4,16,4" IsVisible="{Binding #Root.ShowsWaveforms}"/>
+                <controls:MixLoopTools VerticalAlignment="Center" Margin="0,4,16,4"/>
                 <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" Margin="0,4,12,4" IsVisible="{Binding #Root.ShowsWaveforms}">
                     <Button Classes="icon small" Command="{Binding ZoomOutCommand}" ToolTip.Tip="Zoom both decks out to the same level">
                         <PathIcon Data="{StaticResource ws_zoom_out_regular}" Width="14" Height="14"/>

@@ -190,7 +190,7 @@ public sealed class CueForgeStageHeadlessTests
         m.Vm.Session.AddCueAtCommand.Execute(60.0).Subscribe();
         var cue = m.Vm.Session.SelectedCue!;
         m.S.PumpUi(5);
-        var closeUp = m.Page.FindControl<CueCloseUpControl>("CueCloseUp")!;
+        var closeUp = m.Page.GetVisualDescendants().OfType<CueCloseUpControl>().Single();
         Assert.True(closeUp.IsEffectivelyVisible && closeUp.Bounds.Width > 100, $"{closeUp.Bounds}");
         Assert.Equal(cue.Timestamp, closeUp.CueSeconds, 6);
 
@@ -213,10 +213,12 @@ public sealed class CueForgeStageHeadlessTests
     });
 
     [Fact]
-    public void OnTheOtherTabs_TheWaveformWorksAsItAlwaysDid() => InStage(m =>
+    public void WithTheCueTools_TheWaveformWorksAsItAlwaysDid() => InStage(m =>
     {
-        m.Stage.Tool = CueForgeTool.Cues;
-        m.Settle(open: true); // these tools need the track itself
+        m.Stage.Open();
+        m.Settle(open: true);
+        m.Click("CuesToolButton");
+        Assert.True(m.Named("Workbench").IsEffectivelyVisible);
         double meets = m.Stage.TrackMeetSeconds!.Value;
         m.Drag(m.Own, 300, 480); // scrubs
         Assert.Equal(m.TimeAt(m.Own, 480), m.Vm.CurrentPlayPosition, 1);
@@ -367,9 +369,8 @@ public sealed class CueForgeStageHeadlessTests
         Assert.Equal(m.Hash(2), m.Vm.TrackHash);
         Assert.True(m.Own.Bounds.Height > lane, $"{m.Own.Bounds.Height} is no more than {lane}");
         Assert.Equal((1d, 0d), (m.Vm.WaveformZoom, m.Vm.WaveformScroll)); // the whole track
-        Assert.False(m.Page.FindControl<Border>("ToolTabs")!.IsEffectivelyVisible);
-        foreach (var name in new[] { "PadsPanel", "CueListPanel", "GenerateTab", "GridTab" }) AssertInSight(m, name);
-        Assert.True(m.Page.FindControl<Button>("GenerateButton")!.IsEffectivelyVisible);
+        Assert.False(m.Named("ToolSwitch").IsEffectivelyVisible);
+        AssertEveryToolInSight(m);
 
         // Its waveform works as it always did: a drag scrolls, it doesn't move the mix.
         Assert.False(m.Stage.ArrangesTrack);
@@ -390,7 +391,7 @@ public sealed class CueForgeStageHeadlessTests
         m.Click("BothButton");
         m.Settle(open: true);
         Assert.True(stage.IsSplit && m.Other.IsEffectivelyVisible);
-        Assert.True(m.Page.FindControl<Border>("ToolTabs")!.IsEffectivelyVisible);
+        Assert.True(m.Named("ToolSwitch").IsEffectivelyVisible);
         m.AssertLinked();
         m.Click("OverlapButton");
         m.Settle(open: false);
@@ -411,7 +412,7 @@ public sealed class CueForgeStageHeadlessTests
         Assert.InRange(left - right, -2, 2);
         m.Click("FirstOnlyButton");
         m.S.PumpUi(10);
-        foreach (var name in new[] { "PadsPanel", "CueListPanel", "GenerateTab", "GridTab" }) AssertInSight(m, name);
+        AssertEveryToolInSight(m);
     });
 
     [Fact]
@@ -492,32 +493,118 @@ public sealed class CueForgeStageHeadlessTests
     public void ATrackWithNothingToMixWith_ShowsAllItsTools() => InStage(m =>
     {
         m.S.WaitFor(m.Vm.LoadTrackAsync($"alone-{m.Tag}", "Alone", "x")); // in no playlist
-        m.Until(() => m.Stage.HasNoPair && m.Stage.ShowsBoard);
+        m.Until(() => m.Stage.HasNoPair && m.Stage.ShowsWorkbench);
         m.S.PumpUi(10);
-        Assert.False(m.Page.FindControl<Border>("ToolTabs")!.IsEffectivelyVisible);
-        foreach (var name in new[] { "PadsPanel", "CueListPanel", "GenerateTab", "GridTab" }) AssertInSight(m, name);
+        Assert.False(m.Named("ToolSwitch").IsEffectivelyVisible);
+        AssertEveryToolInSight(m);
     });
 
-    private static void AssertInSight(Stage2 m, string name)
+    /// <summary>The pads, the selected cue and each row of tools: on the page and inside it, without a tab or a scroll.</summary>
+    private static void AssertEveryToolInSight(Stage2 m)
     {
-        var panel = m.Page.FindControl<Control>(name)!;
-        Assert.True(panel.IsEffectivelyVisible, name);
-        var at = panel.TranslatePoint(default, m.Page)!.Value;
-        Assert.True(panel.Bounds is { Width: >= 200, Height: >= 80 }, $"{name}: {panel.Bounds}");
-        Assert.True(at.X >= 0 && at.X + panel.Bounds.Width <= m.Page.Bounds.Width + 1 && at.Y + panel.Bounds.Height <= m.Page.Bounds.Height + 1, $"{name} at {at}, {panel.Bounds}");
+        foreach (var name in new[] { "Pads", "CuePart", "LoopTools", "GridTools", "AutomaticRow", "ShowRow" })
+        {
+            var part = m.Named(name);
+            Assert.True(part.IsEffectivelyVisible, name);
+            Assert.True(part.Bounds is { Width: >= 200, Height: >= 24 }, $"{name}: {part.Bounds}");
+            m.AssertInside(part, name is "Pads" ? m.Page : m.Named("Workbench"), name);
+        }
     }
+
+    /// <summary>A small laptop with the track list open: one toolbar row, and a waveform for each track.</summary>
+    [Theory]
+    [InlineData(1180, 760)]
+    [InlineData(1366, 768)]
+    [InlineData(1440, 900)]
+    public void InASmallWindow_BothTracksKeepAWaveform_AndEveryRowStaysOneRow(double width, double height) => InStage(m =>
+    {
+        (m.S.Window.Width, m.S.Window.Height) = (width, height);
+        m.Vm.IsBrowserOpen = true;
+        try
+        {
+            m.Stage.Open();
+            m.Settle(open: true);
+            foreach (var tool in Enum.GetValues<CueForgeTool>())
+            {
+                m.Stage.Tool = tool;
+                m.S.PumpUi(10);
+                Assert.True(m.Own.Bounds.Height >= 64 && m.Other.Bounds.Height >= 64, $"{tool}: {m.Own.Bounds.Height} and {m.Other.Bounds.Height}");
+            }
+            m.Click("FirstOnlyButton");
+            m.S.PumpUi(10);
+            Assert.True(m.Own.Bounds.Height >= 120, $"one track: {m.Own.Bounds.Height}");
+            Assert.InRange(m.Page.FindControl<Border>("ToolbarBorder")!.Bounds.Height, 1, 48);
+            Assert.InRange(m.Named("StageControls").Bounds.Height, 1, 40);
+            foreach (var name in new[] { "MixBeforeButton", "MixAfterButton", "SaveMixButton", "AllCuesButton" }) m.AssertInside(m.Named(name), m.Page, name);
+        }
+        finally { m.Vm.IsBrowserOpen = false; }
+    });
+
+    [Fact]
+    public void TheCueStrip_HasEveryCue_AndSaysWhichOnesToCheck() => InStage(m =>
+    {
+        m.Click("FirstOnlyButton");
+        var session = m.Vm.Session;
+        Assert.False(m.Named("LooseRow").IsVisible);
+        session.AddCueAtCommand.Execute(20.0).Subscribe();
+        session.AddCueAtCommand.Execute(60.0).Subscribe();
+        var (first, second) = (session.Cues[0], session.Cues[1]);
+        Assert.Equal(new[] { first, second }, session.HotCuePads.Take(2).Select(p => p.Cue));
+
+        // Off its pad it moves to the row below, still selected, with the same button to click.
+        session.SelectedCue = second;
+        session.SetSelectedCueSlotCommand.Execute(-1).Subscribe();
+        m.S.PumpUi(5);
+        Assert.True(m.Named("LooseRow").IsEffectivelyVisible);
+        var loose = session.LooseCues.Single();
+        Assert.True(ReferenceEquals(second, loose.Cue) && loose.IsSelected && !session.HotCuePads[1].IsAssigned);
+        session.SelectedCue = first;
+        Assert.False(loose.IsSelected);
+        var button = m.Named("LooseRow").GetVisualDescendants().OfType<Button>().Single(b => ReferenceEquals(b.DataContext, loose));
+        var at = button.TranslatePoint(new Point(10, 10), m.S.Window)!.Value;
+        m.S.Window.MouseDown(at, MouseButton.Left);
+        m.S.Window.MouseUp(at, MouseButton.Left);
+        m.S.PumpUi(3);
+        Assert.Same(second, session.SelectedCue);
+        Assert.Same(loose, session.LooseCues.Single());
+
+        // "check" is on what "Good, next track" would stop at.
+        Assert.False(session.HotCuePads[0].NeedsCheck);
+        (first.Source, first.Role, first.Confidence) = (CueSource.Auto, CueRole.Drop, 0.5);
+        m.S.PumpUi(3);
+        Assert.True(session.HotCuePads[0].NeedsCheck);
+        Assert.Contains(m.Named("Pads").GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "check" && t.IsEffectivelyVisible);
+        first.Confidence = 0.95;
+        Assert.False(session.HotCuePads[0].NeedsCheck);
+
+        // F2 goes to the name box of this page.
+        m.Page.Focus();
+        m.S.PressKey(Key.F2);
+        m.S.PumpUi(5);
+        Assert.True(m.Page.FindControl<CueWorkbench>("Workbench")!.GetVisualDescendants().OfType<TextBox>().Single(t => t.Name == "CueNameBox").IsFocused);
+    });
 
     // ── Nothing of the classic page may be lost ───────────────────────────
 
     /// <summary>Classic controls that V2 has in another form: the classic text, and the V2 control that does it.</summary>
     private static readonly Dictionary<string, string> Replaced = new()
     {
-        ["RadioButton: One track at a time: its cues, loops and grid"] = "RadioButton: This track's pads and cues, and generating them",
+        ["RadioButton: One track at a time: its cues, loops and grid"] = CueTools,
         ["RadioButton: Two tracks together: where one goes out and the next comes in"] = "RadioButton: Where the two tracks meet, the technique, its length and levels",
         ["Button: Previous transition (Page Up)"] = "Button: The mix from the track before into this one",
         ["Button: Next transition (Page Down)"] = "Button: The mix from this track into the next one",
-        ["RadioButton: Beat grid and tempo repair"] = "RadioButton: This track's beat grid and tempo",
-        ["Button: Layers: choose waveform overlays and vertical gain"] = "RadioButton: What this track's waveform shows",
+        ["RadioButton: Beat grid and tempo repair"] = CueTools,
+        ["Button: Layers: choose waveform overlays and vertical gain"] = "ToggleButton: Energy curve",
+        ["CheckBox: Energy curve"] = "ToggleButton: Energy curve",
+        ["CheckBox: Onset density"] = "ToggleButton: Onset density",
+        ["CheckBox: Phrase sections"] = "ToggleButton: Phrase sections",
+        ["CheckBox: Beat grid"] = "ToggleButton: Beat grid",
+        ["CheckBox: Vocals lane"] = "ToggleButton: Show where the singing is, under the waveform",
+        ["CheckBox: Lyrics lane"] = "ToggleButton: Show the lyrics under the waveform, in time. Right-click a line to put a cue on it.",
+        ["RadioButton: The selected cue: name, colour, pad, role and nudge. Selecting a cue opens this tab."] = CueTools,
+        ["RadioButton: What Generate and D place: detection profile and drop rules"] = "Button: Which cues go around a drop, and comparing the profiles",
+        ["Button: Find the drops and place the cues around them by these rules. Your own cues are kept; Ctrl+Z undoes."]
+            = "Button: Find the drops and place this track's cues again, by your rules. Your own cues are kept; Ctrl+Z undoes.",
         ["Button: More transition actions"] = "Button: More for this mix",
         ["ToggleButton: Name, type, pad, colour and loop of the cue you click, for both tracks. A click then no longer moves the mix point."] = "MenuItem: Cue details for both tracks",
         ["Button: Play from the lead-in before the mix-out, through the blend, into the incoming track"] = "Button: Hear this mix, as it is now (Ctrl+Space; Space while the mix is closed)",
@@ -533,6 +620,7 @@ public sealed class CueForgeStageHeadlessTests
         ["Button: Zoom in (this deck), or use the mouse wheel over the waveform"] = ZoomIn,
         ["Button: Zoom out (this deck)"] = ZoomOut,
     };
+    private const string CueTools = "RadioButton: This track's cues, loops, beat grid and what its waveform shows";
     private const string SaveMix = "Button: Save both tracks' cues and this mix (Ctrl+S saves without closing)";
     private const string UndoAll = "Button: Undo the last change to the mix, the cues or the grid (Ctrl+Z)";
     private const string ZoomIn = "Button: Zoom in (plus, or mouse wheel on the waveform)";
@@ -548,25 +636,19 @@ public sealed class CueForgeStageHeadlessTests
             m.Stage.Tool = tool;
             m.Settle(open: true);
             m.Collect(v2);
-            if (tool == CueForgeTool.Cues) { m.Vm.IsGenerateTab = true; m.S.PumpUi(5); m.Collect(v2); m.Vm.IsCueTab = true; }
+            if (tool == CueForgeTool.Cues) m.CollectOpened("RulesButton", v2);
             if (tool == CueForgeTool.Mix) { m.Stage.ShowsCueDetails = true; m.S.PumpUi(5); m.Collect(v2); m.Stage.ShowsCueDetails = false; }
         }
-        // Without tabs, one track shows everything the tabs had for it.
-        m.Stage.Tool = CueForgeTool.Mix;
-        var tabbed = new HashSet<string>();
-        foreach (var tool in new[] { CueForgeTool.Cues, CueForgeTool.Grid, CueForgeTool.Layers })
-        {
-            m.Stage.Tool = tool;
-            m.S.PumpUi(5);
-            m.Collect(tabbed);
-        }
+        // One track by itself has all of this track's tools too.
+        m.Stage.Tool = CueForgeTool.Cues;
+        m.S.PumpUi(5);
+        var beside = new HashSet<string>();
+        m.Collect(beside);
         m.Stage.ShowsOutgoingOnly = true;
         m.S.PumpUi(10);
-        var board = new HashSet<string>();
-        m.Collect(board);
-        static string Text(string c) => c[(c.IndexOf(": ", StringComparison.Ordinal) + 2)..]; // a layer's check box is a chip there
-        var shown = board.Select(Text).Append("Vocals lane").Append("Lyrics lane").ToHashSet(); // the Vocals and Lyrics chips
-        var hidden = tabbed.Where(c => !shown.Contains(Text(c)) && !c.StartsWith("RadioButton: ") && c != "Button: Show the whole mix").ToList();
+        var alone = new HashSet<string>();
+        m.Collect(alone);
+        var hidden = beside.Except(alone).Where(c => !c.StartsWith("RadioButton: ") && c != "Button: Show the whole mix").ToList();
         Assert.True(hidden.Count == 0, "not in sight with one track: " + string.Join(", ", hidden));
         m.Stage.ShowsBoth = true;
 
@@ -625,6 +707,13 @@ public sealed class CueForgeStageHeadlessTests
             S.Window.MouseUp(At(w, x + by, y), MouseButton.Left);
             S.PumpUi(3);
         }
+        public Control Named(string name) => Page.GetVisualDescendants().OfType<Control>().Single(c => c.Name == name);
+        public void AssertInside(Control part, Control whole, string name)
+        {
+            var at = part.TranslatePoint(default, whole)!.Value;
+            Assert.True(at.X >= -1 && at.Y >= -1 && at.X + part.Bounds.Width <= whole.Bounds.Width + 1 && at.Y + part.Bounds.Height <= whole.Bounds.Height + 1,
+                $"{name} at {at}, {part.Bounds.Size} is not inside {whole.Bounds.Size}");
+        }
         public void Click(string name)
         {
             var button = Page.GetVisualDescendants().OfType<Button>().Single(b => b.Name == name);
@@ -659,6 +748,17 @@ public sealed class CueForgeStageHeadlessTests
         public void Collect(HashSet<string> into)
         {
             foreach (var c in Page.GetVisualDescendants().OfType<Control>().Where(c => c.IsEffectivelyVisible && IsUsable(c))) Add(c, into);
+        }
+
+        /// <summary>The same for what a button opens.</summary>
+        public void CollectOpened(string button, HashSet<string> into)
+        {
+            var flyout = (Flyout)((Button)Named(button)).Flyout!;
+            flyout.ShowAt(Named(button));
+            S.PumpUi(10);
+            foreach (var c in ((Control)flyout.Content!).GetVisualDescendants().OfType<Control>().Where(c => c.IsEffectivelyVisible && IsUsable(c))) Add(c, into);
+            flyout.Hide();
+            S.PumpUi(3);
         }
 
         private static bool IsUsable(Control c) =>

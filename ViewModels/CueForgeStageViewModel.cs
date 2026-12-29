@@ -13,7 +13,7 @@ using ReactiveUI;
 namespace SLSKDONET.ViewModels;
 
 /// <summary>The tool tabs below the stage.</summary>
-public enum CueForgeTool { Mix, Cues, Grid, Loop, Layers }
+public enum CueForgeTool { Mix, Cues }
 
 /// <summary>How a mix deck is shown beside the edited track: the same time scale, and one place where both meet.</summary>
 public interface IMixLane
@@ -85,7 +85,7 @@ public sealed class CueForgeStageViewModel : ReactiveObject, IMixLane, IDisposab
             if (value && _transitions.IsMixView) _transitions.IsCuesView = true;
             _transitions.InStage = value;
             this.RaiseAndSetIfChanged(ref _isEnabled, value);
-            if (value) { if (_host.IsGridTab) _host.IsCueTab = true; _ = SyncAsync(); }
+            if (value) { _ = SyncAsync(); }
             else { _isOpen = false; Tool = CueForgeTool.Mix; Detach(); }
             RaiseAll();
             EnabledChanged?.Invoke(value);
@@ -108,9 +108,12 @@ public sealed class CueForgeStageViewModel : ReactiveObject, IMixLane, IDisposab
     /// <summary>The two lanes are shown together, on one time scale.</summary>
     public bool IsLinked => HasPair && !_oneTrack;
 
-    /// <summary>All tools at once instead of behind tabs: for one waveform, and for a track that has nothing to mix with.</summary>
-    public bool ShowsBoard => IsEnabled && (_oneTrack || (_before == null && _after == null));
-    public bool ShowsTabs => IsEnabled && !ShowsBoard;
+    /// <summary>One waveform, or a track that has nothing to mix with: only this track's tools.</summary>
+    private bool IsAboutOneTrack => _oneTrack || (_before == null && _after == null);
+    /// <summary>Beside a second track you choose between this track's tools and the mix's.</summary>
+    public bool ShowsToolSwitch => IsEnabled && !IsAboutOneTrack;
+    /// <summary>This track's cues, loops, grid and layers, all together; else the mix's tools.</summary>
+    public bool ShowsWorkbench => IsEnabled && (IsAboutOneTrack || IsCuesTool);
 
     public string OutgoingTitle => HasPair ? _editor!.OutgoingTrack?.Title ?? "" : "";
     public string IncomingTitle => HasPair ? _editor!.IncomingTrack?.Title ?? "" : "";
@@ -184,8 +187,8 @@ public sealed class CueForgeStageViewModel : ReactiveObject, IMixLane, IDisposab
     private CueBrowserItem? _before, _after;
     public bool HasBefore => _before != null;
     public bool HasAfter => _after != null;
-    public string BeforeTitle => _before?.Title ?? "First track";
-    public string AfterTitle => _after?.Title ?? "Last track";
+    public string BeforeLabel => _before is { } track ? $"From {track.Title}" : "First track";
+    public string AfterLabel => _after is { } track ? $"Into {track.Title}" : "Last track";
     /// <summary>Why there is nothing to mix with.</summary>
     public string EmptyText => _before == null && _after == null
         ? "Pick a playlist in the track list to mix this track with the one before or after it."
@@ -432,7 +435,7 @@ public sealed class CueForgeStageViewModel : ReactiveObject, IMixLane, IDisposab
         {
             if (_tool == value) return;
             _tool = value;
-            foreach (var name in new[] { nameof(Tool), nameof(IsMixTool), nameof(IsCuesTool), nameof(IsGridTool), nameof(IsLoopTool), nameof(IsLayersTool) })
+            foreach (var name in new[] { nameof(Tool), nameof(IsMixTool), nameof(IsCuesTool), nameof(ShowsWorkbench) })
                 this.RaisePropertyChanged(name);
             if (value != CueForgeTool.Mix && IsEnabled) Open(); // these work on the track itself
             RaiseMeeting();
@@ -441,9 +444,6 @@ public sealed class CueForgeStageViewModel : ReactiveObject, IMixLane, IDisposab
 
     public bool IsMixTool { get => Tool == CueForgeTool.Mix; set { if (value) Tool = CueForgeTool.Mix; } }
     public bool IsCuesTool { get => Tool == CueForgeTool.Cues; set { if (value) Tool = CueForgeTool.Cues; } }
-    public bool IsGridTool { get => Tool == CueForgeTool.Grid; set { if (value) Tool = CueForgeTool.Grid; } }
-    public bool IsLoopTool { get => Tool == CueForgeTool.Loop; set { if (value) Tool = CueForgeTool.Loop; } }
-    public bool IsLayersTool { get => Tool == CueForgeTool.Layers; set { if (value) Tool = CueForgeTool.Layers; } }
 
     // ── Where they meet ───────────────────────────────────────────────────
 
@@ -708,8 +708,8 @@ public sealed class CueForgeStageViewModel : ReactiveObject, IMixLane, IDisposab
 
     private void RaiseSides()
     {
-        foreach (var name in new[] { nameof(HasBefore), nameof(HasAfter), nameof(BeforeTitle), nameof(AfterTitle), nameof(IsBefore), nameof(IsAfter), nameof(EmptyText),
-                     nameof(IsLinked), nameof(ShowsOneTrack), nameof(ShowsBoard), nameof(ShowsTabs), nameof(OutgoingTitle), nameof(IncomingTitle),
+        foreach (var name in new[] { nameof(HasBefore), nameof(HasAfter), nameof(BeforeLabel), nameof(AfterLabel), nameof(IsBefore), nameof(IsAfter), nameof(EmptyText),
+                     nameof(IsLinked), nameof(ShowsOneTrack), nameof(ShowsToolSwitch), nameof(ShowsWorkbench), nameof(OutgoingTitle), nameof(IncomingTitle),
                      nameof(ShowsOutgoingOnly), nameof(ShowsIncomingOnly) })
             this.RaisePropertyChanged(name);
     }

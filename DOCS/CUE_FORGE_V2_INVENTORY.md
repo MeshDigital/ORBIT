@@ -5,7 +5,7 @@ Checked by `EveryControlOfTheClassicPage_IsInV2` (`Tests/SLSKDONET.HeadlessTests
 which fails when a control of the classic page has no place in V2. The lists below come from that test
 (`ORBIT_INVENTORY=<file>` writes them again).
 
-173 controls on the classic page: 154 are the same in V2, 19 have a replacement, none are missing.
+173 controls on the classic page: 145 are the same in V2, 28 have a replacement, none are missing.
 
 ## Replaced
 
@@ -13,7 +13,8 @@ which fails when a control of the classic page has no place in V2. The lists bel
 | --- | --- |
 | Button: Center on the mix-in | Button: Show the whole mix |
 | Button: Center on the mix-out | Button: Show the whole mix |
-| Button: Layers: choose waveform overlays and vertical gain | RadioButton: What this track's waveform shows |
+| Button: Find the drops and place the cues around them by these rules. Your own cues are kept; Ctrl+Z undoes. | Button: Find the drops and place this track's cues again, by your rules. Your own cues are kept; Ctrl+Z undoes. |
+| Button: Layers: choose waveform overlays and vertical gain | ToggleButton: Energy curve |
 | Button: More transition actions | Button: More for this mix |
 | Button: Next transition (Page Down) | Button: The mix from this track into the next one |
 | Button: Play from the lead-in before the mix-out, through the blend, into the incoming track | Button: Hear this mix, as it is now (Ctrl+Space; Space while the mix is closed) |
@@ -26,9 +27,17 @@ which fails when a control of the classic page has no place in V2. The lists bel
 | Button: Zoom both decks out to the same level | Button: Zoom out (minus, or mouse wheel on the waveform) |
 | Button: Zoom in (this deck), or use the mouse wheel over the waveform | Button: Zoom in (plus, or mouse wheel on the waveform) |
 | Button: Zoom out (this deck) | Button: Zoom out (minus, or mouse wheel on the waveform) |
-| RadioButton: Beat grid and tempo repair | RadioButton: This track's beat grid and tempo |
-| RadioButton: One track at a time: its cues, loops and grid | RadioButton: This track's pads and cues, and generating them |
+| CheckBox: Beat grid | ToggleButton: Beat grid |
+| CheckBox: Energy curve | ToggleButton: Energy curve |
+| CheckBox: Lyrics lane | ToggleButton: Show the lyrics under the waveform, in time. Right-click a line to put a cue on it. |
+| CheckBox: Onset density | ToggleButton: Onset density |
+| CheckBox: Phrase sections | ToggleButton: Phrase sections |
+| CheckBox: Vocals lane | ToggleButton: Show where the singing is, under the waveform |
+| RadioButton: Beat grid and tempo repair | RadioButton: This track's cues, loops, beat grid and what its waveform shows |
+| RadioButton: One track at a time: its cues, loops and grid | RadioButton: This track's cues, loops, beat grid and what its waveform shows |
+| RadioButton: The selected cue: name, colour, pad, role and nudge. Selecting a cue opens this tab. | RadioButton: This track's cues, loops, beat grid and what its waveform shows |
 | RadioButton: Two tracks together: where one goes out and the next comes in | RadioButton: Where the two tracks meet, the technique, its length and levels |
+| RadioButton: What Generate and D place: detection profile and drop rules | Button: Which cues go around a drop, and comparing the profiles |
 | ToggleButton: Name, type, pad, colour and loop of the cue you click, for both tracks. A click then no longer moves the mix point. | MenuItem: Cue details for both tracks |
 
 ## Right-click menus
@@ -79,10 +88,16 @@ goes away when automatic cues are added or change place (your own edits keep it)
 Four pictures of the two waveforms, in the middle above the waveform, choose the view: only the first track, the
 overlap, both on their own lanes, or only the second track. Test, undo and Edit/Save stand beside them.
 
-With one track there are no tool tabs: pads, loops, cue list, selected cue, generate and beat grid stand side by side
-under the waveform, and the layers are switches on the waveform's bottom strip. A track without a mix looks the same.
-A test checks that nothing from the tabs is missing there. The mix's own tools (technique, length, the loop that holds
-a track) need both tracks and stay in the Mix and Loop tabs of the other two views.
+Right under the waveform is one strip with every cue: the eight pads, then a line for the cues and loops without a pad.
+"check" stands on what "Good, next track" would stop at. The button at the end opens the full cue list.
+
+There are no tool tabs. Below the strip are the selected cue (name, hear, close-up, six steps, colour, pad, role) and the
+track's tools in four rows: Loop, Grid, Automatic and Show. The rare ones open from "Fix BPM…" and "Rules…". A track
+without a mix looks the same. With both tracks in view, "Mix | Cues" at the start of the strip chooses between these tools
+and the mix's own: technique, length, the loop that holds a track, and where each track starts. Zoom and follow stand
+beside the overview.
+
+At 1180 × 760 with the track list open the toolbar is one row, both tracks have a waveform, and the tools scroll a little.
 
 The track list on the left starts closed and is remembered as you leave it.
 
@@ -118,8 +133,7 @@ a filled dot has a cue already.
 - Button: Double the tempo (fix a half-counted BPM)
 - Button: E: empty. Click to set a hot cue at the playhead (key 5).
 - Button: F: empty. Click to set a hot cue at the playhead (key 6).
-- Button: Find the drops and place the cues around them by these rules. Your own cues are kept; Ctrl+Z undoes.
-- Button: Find the drops and place this track's cues again, by the rules in the Generate panel. Your own cues are kept; Ctrl+Z undoes.
+- Button: Find the drops and place this track's cues again, by your rules. Your own cues are kept; Ctrl+Z undoes.
 - Button: Finding vocals needs a stem separation model: download one in Settings → Advanced → Components
 - Button: Fit
 - Button: Force a fresh high-priority analysis of this track: tri-band waveform, loudness, BPM, key, beat grid, structure, cues/drop timing and available AI embeddings/classification. Existing ORBIT cue edits are preserved; nothing is written to Rekordbox.
@@ -164,7 +178,7 @@ a filled dot has a cue already.
 - Button: Save this track's cues now (they also save automatically when you move to another transition or close)
 - Button: Section markers: where the intro ends and the outro starts (Shift+I / Shift+O where you're listening). Drawn as tinted regions on the waveform; the Auto plan mixes out in A's outro and in over B's intro.
 - Button: Set a manual BPM
-- Button: Set Drop 1 at the playhead (Shift+1). Drop 2 stays where it is. The cues around the drop follow the drop rules in the Generate tab.
+- Button: Set Drop 1 at the playhead (Shift+1). Drop 2 stays where it is. The cues around the drop follow your drop rules.
 - Button: Set Drop 1 where you're listening (key 1). Drop 2 stays where it is. The cues around the drop follow the drop rules.
 - Button: Set Drop 2 at the playhead (Shift+2). Drop 1 stays where it is. D picks the right one for you while one is still free.
 - Button: Set Drop 2 where you're listening (key 2). Drop 1 stays where it is. D picks the right one for you while one is still free.
@@ -181,21 +195,15 @@ a filled dot has a cue already.
 - Button: Waveform zoom. Click to show the whole track.
 - Button: Zoom in (plus, or mouse wheel on the waveform)
 - Button: Zoom out (minus, or mouse wheel on the waveform)
-- CheckBox: Beat grid
 - CheckBox: Countdown cues become memory cues, so they don't take pads A B / D E. For every genre.
 - CheckBox: Countdowns as memory cues
 - CheckBox: Current flow: phrase when trustworthy, otherwise DSP, then heuristic.
-- CheckBox: Energy curve
 - CheckBox: Ignore phrase and DSP paths; use transient clustering.
 - CheckBox: Ignore phrase segments; use sub-bass/flux/energy candidates only.
-- CheckBox: Lyrics lane
 - CheckBox: On: the preview starts 4 bars before the bass swap, where the drop lands. Off: it starts at the lead-in. Blends without a bass swap always start at the lead-in.
 - CheckBox: On: this transition is used only in this playlist, not for the same two tracks elsewhere.
-- CheckBox: Onset density
 - CheckBox: Phrase map, but allow the old early-DSP rescue.
-- CheckBox: Phrase sections
 - CheckBox: Use the phrase map whenever it has at least two drops; skip DSP rescue.
-- CheckBox: Vocals lane
 - ComboBox: Bars after the last drop where [OUT] is placed (default +32 bars).
 - ComboBox: Bars of the outgoing track before the mix-out (and of the incoming track after the blend)
 - ComboBox: Beat jump size (bars)
@@ -223,8 +231,6 @@ a filled dot has a cue already.
 - RadioButton: 32 bars
 - RadioButton: 4 bars
 - RadioButton: 8 bars
-- RadioButton: The selected cue: name, colour, pad, role and nudge. Selecting a cue opens this tab.
-- RadioButton: What Generate and D place: detection profile and drop rules
 - Slider: Scrub the preview
 - TextBox: Bars before the drop, e.g. 32,16,8
 - TextBox: BPM
@@ -239,7 +245,7 @@ a filled dot has a cue already.
 - ToggleButton: New and dragged cues land on the track's beat grid
 - ToggleButton: Play or stop only this track, from its playhead (P)
 - ToggleButton: Preview: play the loop over and over
-- ToggleButton: Show or hide the pads, cue list and side panel
+- ToggleButton: Show or hide the tools under the waveform
 - ToggleButton: Show the lyrics under the waveform, in time. Right-click a line to put a cue on it.
 - ToggleButton: Show the track list (playlist and its tracks)
 - ToggleButton: Show where the singing is, under the waveform

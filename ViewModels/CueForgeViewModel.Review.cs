@@ -179,7 +179,7 @@ public sealed partial class CueForgeViewModel
     }
 
     /// <summary>A drop ORBIT guessed or barely found, or an automatic cue the AI check puts elsewhere.</summary>
-    private static bool IsUnsure(OrbitCue cue) => cue.NeedsCheck || cue.IsDetectedDrop
+    internal static bool IsUnsure(OrbitCue cue) => cue.NeedsCheck || cue.IsDetectedDrop
         || (cue.IsAuto && cue.Role == CueRole.Drop && cue.Confidence < TransitionPlanService.MinTrustedAutoDrop2Confidence);
 
     /// <summary>The first unchecked track after the open one, from the top again at the end of the list.</summary>

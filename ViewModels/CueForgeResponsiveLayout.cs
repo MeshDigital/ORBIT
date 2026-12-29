@@ -50,28 +50,22 @@ public static class CueForgeResponsiveLayout
     /// <see cref="MinDockHeight"/>: a short window shrinks the dock, it no longer hides it (it used to
     /// close below 700 px, so on a laptop your cues were out of sight).
     /// </summary>
-    public static double DockHeight(double roomForWaveformAndDock, double preferred) =>
-        Math.Max(MinDockHeight, Math.Min(preferred, roomForWaveformAndDock - MinWaveformHeight));
+    public static double DockHeight(double roomForWaveformAndDock, double preferred, bool twoTracks = false) =>
+        Math.Max(MinDockHeight, Math.Min(preferred, roomForWaveformAndDock - (twoTracks ? MinTwoWaveformsHeight : MinWaveformHeight)));
 
-    // ── The board: every tool in sight (Cue Forge V2, one waveform) ────────
+    /// <summary>The same for two tracks above each other (Cue Forge V2), each with its ruler and the top one with its lanes.</summary>
+    public const double MinTwoWaveformsHeight = 240;
 
-    /// <summary>One tool column; every control in it fits this width.</summary>
-    public const double ToolColumnWidth = 292;
-    /// <summary>The pads with the cue list below them need this much.</summary>
-    private const double MinCuesWidth = 400;
-    /// <summary>From here the pads and the cue list stand side by side.</summary>
-    private const double PadsBesideListWidth = 760;
+    /// <summary>Under this V2's row above the waveform leaves out its little pictures.</summary>
+    public static bool UseNarrowStageBar(double width) => width < 1200;
 
-    /// <summary>How the board divides its width: tool columns, how wide they are, and whether the pads stand beside the cue list.</summary>
-    public static (int Columns, double ColumnWidth, bool PadsBesideList) Board(double width)
-    {
-        int columns = Math.Clamp((int)((width - MinCuesWidth) / ToolColumnWidth), 2, 3);
-        double column = Math.Clamp((width - MinCuesWidth) / columns, 220, ToolColumnWidth);
-        return (columns, column, width - columns * column >= PadsBesideListWidth);
-    }
+    // ── The workbench: every tool of one track (Cue Forge V2) ──────────────
 
-    /// <summary>The board's height before you drag it: the larger part, since there is one waveform to share with.</summary>
-    public static double AutoBoardHeight(double roomForWaveformAndDock) => Math.Clamp(Math.Round(roomForWaveformAndDock * 0.58), MinAutoDockHeight, 480);
+    /// <summary>Under this the tools go below the selected cue instead of beside it.</summary>
+    public static bool StacksWorkbench(double width) => width < 720;
+
+    /// <summary>The selected cue and four rows of tools; a narrower page wraps a few rows.</summary>
+    public static double AutoWorkbenchHeight(double width) => width >= 1300 ? 216 : 240;
 
     /// <summary>The dock's height before you ever drag it: about a third of the room, 184–400 px. The
     /// waveform gets most of the height (UI uplift U5); a bigger screen also gives the cue list more rows.</summary>

@@ -600,7 +600,7 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
         }
     }
 
-    /// <summary>The same for V2's board, where all tools stand side by side and need more height.</summary>
+    /// <summary>The same for V2's tools of one track.</summary>
     public double PreferredBoardHeight
     {
         get => _config.CueForgeBoardHeight;
@@ -626,11 +626,6 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
     /// <summary>Beat grid and tempo repair.</summary>
     public bool IsGridTab { get => _sidePanel.Tab == CueForgeSideTab.Grid; set { if (value) ChooseSideTab(CueForgeSideTab.Grid); } }
 
-    /// <summary>On the board every panel shows; else its tab decides.</summary>
-    public bool ShowsCuePanel => IsCueTab || Stage is { ShowsBoard: true };
-    public bool ShowsGeneratePanel => IsGenerateTab || Stage is { ShowsBoard: true };
-    public bool ShowsGridPanel => IsGridTab || Stage is { ShowsBoard: true };
-
     private void ChooseSideTab(CueForgeSideTab tab)
     {
         if (_sidePanel.Tab == tab) return;
@@ -643,9 +638,6 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
         this.RaisePropertyChanged(nameof(IsCueTab));
         this.RaisePropertyChanged(nameof(IsGenerateTab));
         this.RaisePropertyChanged(nameof(IsGridTab));
-        this.RaisePropertyChanged(nameof(ShowsCuePanel));
-        this.RaisePropertyChanged(nameof(ShowsGeneratePanel));
-        this.RaisePropertyChanged(nameof(ShowsGridPanel));
     }
 
     private void SaveWaveformPreferences()
@@ -1798,7 +1790,6 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
             else if (!IsPlaying) _follower.Reset();
         }
         else if (e.PropertyName is nameof(CueForgeStageViewModel.ArrangesTrack)) this.RaisePropertyChanged(nameof(WaveformCueClickedCommand));
-        else if (e.PropertyName is nameof(CueForgeStageViewModel.ShowsBoard)) RaiseSideTabs();
         else if (e.PropertyName is nameof(CueForgeStageViewModel.IsEnabled)) ShowChecks();
     }
 
@@ -2477,6 +2468,7 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
 
         this.RaisePropertyChanged(nameof(HasCuesToCheckFirst));
         this.RaisePropertyChanged(nameof(CuesToCheckFirstHeader));
+        Session.RefreshCueStrip(); // which cues say "check"
     }
 
     private void RaiseGridChanged()
