@@ -144,7 +144,17 @@ public sealed class MixDeckViewModel : ReactiveObject, IDisposable
 
     private bool _followPlayhead = true;
     /// <summary>The view turns the page when playback runs out of it (F).</summary>
-    public bool FollowPlayhead { get => _followPlayhead; set => this.RaiseAndSetIfChanged(ref _followPlayhead, value); }
+    public bool FollowPlayhead
+    {
+        get => Lane?.FollowsPlayhead ?? _followPlayhead;
+        set
+        {
+            _follower.Reset();
+            if (Lane is { } lane) lane.FollowsPlayhead = value; else _followPlayhead = value;
+            this.RaisePropertyChanged();
+        }
+    }
+    private readonly PlayheadFollower _follower = new();
 
     /// <summary>Moves the playhead. A playing track goes on from there once the mouse is released.</summary>
     public void Seek(double seconds)
@@ -157,6 +167,7 @@ public sealed class MixDeckViewModel : ReactiveObject, IDisposable
 
     private void Place(double seconds)
     {
+        _follower.Reset();
         _heard = null;
         Editor.LastAuditionSeconds = Math.Clamp(seconds, 0, Math.Max(0, TrackDuration));
         RaisePlayhead();
@@ -211,10 +222,14 @@ public sealed class MixDeckViewModel : ReactiveObject, IDisposable
         if (PlayerPlays && !Starting) _heard = Editor.ListenSeconds;
         else if (!IsPlaying && !_scrubbing && _heard is { } heard) Place(heard);
         double at = PlayPosition;
-        bool previewed = _mix.IsPlaying && Preview is { } p && p >= 0 && p <= TrackDuration;
+        bool previewed = _mix.IsPlaying && Lane is not { LeadsTest: true } && Preview is { } p && p >= 0 && p <= TrackDuration;
         if (FollowPlayhead && !_scrubbing && (IsPlaying || previewed) && TrackDuration > 0)
-            ScrollOffset = CueForgeGrid.FollowScroll(at / TrackDuration, ScrollOffset, ZoomLevel);
-        else FollowPlayer();
+            ScrollOffset = _follower.Follow(at / TrackDuration, ScrollOffset, ZoomLevel, IsLinked);
+        else
+        {
+            _follower.Reset();
+            FollowPlayer();
+        }
         if (IsPlaying != _shownPlaying || Math.Abs(at - _shownPosition) > 1e-6) RaisePlayhead();
         // Listening here shows on the overlay too, and once more when it stops.
         if (IsPlaying || _onOverlay) _mix.RaiseOverlayPlayhead();
@@ -227,7 +242,7 @@ public sealed class MixDeckViewModel : ReactiveObject, IDisposable
     {
         double? now = FollowPlayhead && !_scrubbing && !_placed && IsPlayerPlaying && TrackDuration > 0 ? PlayerSeconds / TrackDuration : null;
         if (now is { } to && _livePageFrom is { } from && InView(from) && !InView(to))
-            ScrollOffset = CueForgeGrid.FollowScroll(to, ScrollOffset, ZoomLevel);
+            ScrollOffset = IsLinked ? CueForgeGrid.FollowLinkedScroll(to, ScrollOffset, ZoomLevel) : CueForgeGrid.FollowScroll(to, ScrollOffset, ZoomLevel);
         _livePageFrom = now;
     }
 

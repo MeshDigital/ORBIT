@@ -16,8 +16,9 @@ public static class MixMeeting
 {
     /// <summary>Two drops this close (in beats) land together.</summary>
     private const double SameBeat = 0.5;
-    /// <summary>A cue this close is the one the tracks meet on.</summary>
-    private const double OnCue = 0.06;
+    /// <summary>A cue this close is the one the tracks meet on. Wider than it looks like it needs: a saved mix can sit
+    /// on the beat while its cue sits on the hit, 70 ms away in a real library.</summary>
+    private const double OnCue = 0.12;
 
     /// <summary>The two drops that land together, nearest to where the incoming track is at full level; null without any.</summary>
     public static double? FindDrops(TransitionOverlayModel mix, IEnumerable<OrbitCue> outgoing, IEnumerable<OrbitCue> incoming)

@@ -190,6 +190,9 @@ public sealed class CueForgeStageHeadlessTests
         void Toggles(Key key, Func<bool> state) { bool was = state(); m.S.PressKey(key); Assert.NotEqual(was, state()); m.S.PressKey(key); Assert.Equal(was, state()); }
         Toggles(Key.Q, () => session.SnapToGrid);
         Toggles(Key.F, () => vm.FollowPlayhead);
+        vm.FollowPlayhead = false; // one switch for both tracks
+        Assert.False(m.Stage.Partner!.FollowPlayhead);
+        vm.FollowPlayhead = true;
         Toggles(Key.M, () => vm.MetronomeEnabled);
         double zoom = vm.WaveformZoom;
         m.S.PressKey(Key.OemMinus);

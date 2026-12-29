@@ -35,6 +35,15 @@ public class MixMeetingTests
         Assert.Equal(CueForgeGrid.FormatTime(100), MixMeeting.Name(a, 100)); // no cue there, so the time
     }
 
+    [Theory]
+    [InlineData(132.53, "Drop 2")] // the mix is on the beat, the cue on the hit
+    [InlineData(132.76, null)]     // most of a beat away: not on the cue
+    public void ACueJustBesideTheMeetingPlace_StillNamesIt(double at, string? name)
+    {
+        OrbitCue[] cues = { Drop(132.46, "[DROP 2]") };
+        Assert.Equal(name ?? CueForgeGrid.FormatTime(at), MixMeeting.Name(cues, at));
+    }
+
     [Fact]
     public void MovingOneTrack_KeepsTheOther_AndThePlaceWhereTheyMeet()
     {

@@ -102,7 +102,40 @@ public static class CueForgeGrid
         return ClampScroll(playheadFraction - window * 0.15, zoom);
     }
 
+    /// <summary><see cref="FollowScroll"/> for a track beside another one (see <see cref="ClampLinkedScroll"/>).</summary>
+    public static double FollowLinkedScroll(double playheadFraction, double scroll, double zoom)
+    {
+        double window = 1.0 / Math.Max(1e-6, zoom), rel = (playheadFraction - scroll) / window;
+        return rel is >= 0.0 and <= 0.9 ? scroll : ClampLinkedScroll(playheadFraction - window * 0.15, zoom);
+    }
+
     /// <summary>Scroll that centres the view on a track fraction.</summary>
     public static double CenterOn(double fraction, double zoom) =>
         ClampScroll(fraction - 0.5 / Math.Max(MinZoom, zoom), zoom);
+}
+
+/// <summary>
+/// Turns the page when the playhead itself runs out of the view. Once you zoom or drag it out of sight the view is
+/// yours: it stays there until the playhead comes by again, or until <see cref="Reset"/> (playing, a jump, or
+/// switching following on).
+/// </summary>
+public sealed class PlayheadFollower
+{
+    private double? _last;
+
+    public void Reset() => _last = null;
+
+    /// <summary>The scroll to use now that the playhead is at <paramref name="now"/> (a fraction of the track).</summary>
+    public double Follow(double now, double scroll, double zoom, bool linked)
+    {
+        double Across(double at) => (at - scroll) * Math.Max(1e-6, zoom);
+        var last = _last;
+        _last = now;
+        if (last is { } from)
+        {
+            if (Across(from) is < 0 or > 1) return scroll;
+            if (Across(from) > 0.9 && Across(now) is >= 0 and <= 1) return scroll; // zoomed so it stands near the edge
+        }
+        return linked ? CueForgeGrid.FollowLinkedScroll(now, scroll, zoom) : CueForgeGrid.FollowScroll(now, scroll, zoom);
+    }
 }

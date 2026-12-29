@@ -59,6 +59,9 @@ track you touched last: on this track they are the Cues view's, on the other tra
 | Page Up / Page Down | Previous / next track (Cues) or transition (Mix) | Previous / next track |
 | Any other cue key while closed | | Opens the two tracks first, so you see what it does |
 
+The follow button (F) works for both tracks, because they share one view. In both looks the view turns the page only
+when the playhead itself runs out of it; a view you zoomed or dragged away stays where you put it.
+
 ## The same in V2
 
 - Button: 1-bar loop from the selected cue or playhead (resizes a selected loop)

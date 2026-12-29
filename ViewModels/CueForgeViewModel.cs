@@ -1302,7 +1302,18 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
 
     private bool _followPlayhead = true;
     /// <summary>Page the detail view along with playback so the playhead stays visible.</summary>
-    public bool FollowPlayhead { get => _followPlayhead; set => this.RaiseAndSetIfChanged(ref _followPlayhead, value); }
+    public bool FollowPlayhead
+    {
+        get => _followPlayhead;
+        set { _follower.Reset(); this.RaiseAndSetIfChanged(ref _followPlayhead, value); }
+    }
+    private readonly PlayheadFollower _follower = new();
+
+    private void Follow(double seconds)
+    {
+        if (FollowPlayhead && TrackDuration > 0)
+            WaveformScroll = _follower.Follow(seconds / TrackDuration, WaveformScroll, WaveformZoom, Stage is { HasPair: true });
+    }
 
     /// <summary>Zooms around a point of the view (0..1 across), keeping that point fixed.</summary>
     public void ZoomAt(double factor, double anchor)
@@ -1729,7 +1740,12 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
 
     private void OnStageChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(CueForgeStageViewModel.TestSeconds) or nameof(CueForgeStageViewModel.IsTesting)) this.RaisePropertyChanged(nameof(ShownPlayPosition));
+        if (e.PropertyName is nameof(CueForgeStageViewModel.TestSeconds) or nameof(CueForgeStageViewModel.IsTesting))
+        {
+            this.RaisePropertyChanged(nameof(ShownPlayPosition));
+            if (Stage is { IsOpen: true, TestSeconds: { } at }) Follow(at);
+            else if (!IsPlaying) _follower.Reset();
+        }
         else if (e.PropertyName is nameof(CueForgeStageViewModel.ArrangesTrack)) this.RaisePropertyChanged(nameof(WaveformCueClickedCommand));
     }
 
@@ -2881,7 +2897,7 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
         return Math.Abs(playerLengthSeconds - TrackDuration) <= tolerance ? playerLengthSeconds : TrackDuration;
     }
 
-    private void OnPlayerPosition(double fraction, double lengthSeconds)
+    internal void OnPlayerPosition(double fraction, double lengthSeconds)
     {
         RefreshPlayingOtherTrack(fraction, lengthSeconds);
         if (!IsAttachedToPlayer || _isScrubbing) return;
@@ -2899,8 +2915,8 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
             SeekPlayer(loop.Timestamp);
         }
 
-        if (FollowPlayhead && _transport.IsPlaying && TrackDuration > 0)
-            WaveformScroll = CueForgeGrid.FollowScroll(CurrentPlayPosition / TrackDuration, WaveformScroll, WaveformZoom);
+        if (_transport.IsPlaying) Follow(CurrentPlayPosition);
+        else _follower.Reset();
     }
 
     private bool _isScrubbing;
@@ -3088,6 +3104,7 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
 
     private void SetPlayhead(double seconds)
     {
+        _follower.Reset();
         // Waveform clicks/scrubs own the transport. This also covers the incoming track while the
         // shared player is still mixing two other decks, where IsAttachedToPlayer is false.
         if (IsAttachedToPlayer || _transport.IsPlaying) _transport.MarkInterrupted();
@@ -3112,6 +3129,7 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
     /// <summary>Takes the player if needed, seeks and plays.</summary>
     private void PlayFrom(double seconds)
     {
+        _follower.Reset();
         if (!EnsurePlayerHasTrack()) return;
 
         // Re-check before seeking: loading is asynchronous in the real player and a racing track
@@ -3138,6 +3156,7 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
         else
         {
             if (!EnsurePlayerHasTrack()) return;
+            _follower.Reset();
             SeekPlayer(CurrentPlayPosition);
             _transport.Play();
         }

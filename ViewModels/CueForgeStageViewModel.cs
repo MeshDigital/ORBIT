@@ -23,6 +23,10 @@ public interface IMixLane
     double MinZoom { get; }
     double MaxZoom { get; }
     double? MeetSeconds { get; }
+    /// <summary>One switch for both tracks: they share one view.</summary>
+    bool FollowsPlayhead { get; set; }
+    /// <summary>The edited track shows the mix test and moves the view.</summary>
+    bool LeadsTest { get; }
     void MeetAt(double seconds);
     void StartAt(double seconds);
 }
@@ -522,6 +526,8 @@ public sealed class CueForgeStageViewModel : ReactiveObject, IMixLane, IDisposab
         }
     }
 
+    bool IMixLane.FollowsPlayhead { get => _host.FollowPlayhead; set => _host.FollowPlayhead = value; }
+    bool IMixLane.LeadsTest => TestSeconds != null;
     double? IMixLane.MeetSeconds => MeetOf(!EditsOutgoing);
     void IMixLane.MeetAt(double seconds) => MeetAt(!EditsOutgoing, seconds);
     void IMixLane.StartAt(double seconds) => StartAt(!EditsOutgoing, seconds);
