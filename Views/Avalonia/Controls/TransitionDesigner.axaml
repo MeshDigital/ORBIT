@@ -49,7 +49,7 @@
                     </ComboBox>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="0,4,16,4">
-                    <TextBlock Classes="caption" Text="Length" VerticalAlignment="Center"/>
+                    <TextBlock Classes="caption" Text="{Binding LengthLabel}" VerticalAlignment="Center" ToolTip.Tip="{Binding LengthTip}"/>
                     <Border Classes="segmented">
                         <StackPanel Orientation="Horizontal" Spacing="2">
                             <RadioButton Classes="chip" GroupName="flow-bars" Content="4" IsChecked="{Binding IsBars4}" ToolTip.Tip="4 bars"/>

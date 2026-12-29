@@ -246,6 +246,7 @@ public partial class MixTransitionViewModel
         if (Math.Abs(seconds - (isOutgoing ? EffectiveSourceTriggerSeconds : TargetTriggerSeconds)) < 1e-6) return;
         RecordMixPointUndo();
         MoveMixPoint(isOutgoing, seconds);
+        MatchLengthToMixPoints();
         StatusMessage = $"{(isOutgoing ? "Mix-out" : "Mix-in")} at {FormatTimestamp(seconds)} · Ctrl+Z to undo";
     }
 
@@ -314,6 +315,7 @@ public partial class MixTransitionViewModel
         if (undoable) RecordMixPointUndo();
         MoveMixPoint(isOutgoing: true, source);
         MoveMixPoint(isOutgoing: false, target);
+        if (undoable) MatchLengthToMixPoints();
     }
 
     /// <summary>Undoes whatever was done last: a cue edit on either track, or a mix-point change.</summary>
@@ -404,6 +406,7 @@ public partial class MixTransitionViewModel
             SourceTriggerSeconds = target;
         }
         else TargetTriggerSeconds = target;
+        MatchLengthToMixPoints();
 
         var cue = deck.Session.Cues.FirstOrDefault(c => !c.IsLoop && Math.Abs(c.Timestamp - target) < 0.001);
         string where = cue != null ? $"on {cue.Name}" : bpm > 0 ? "on the beat" : string.Empty;
@@ -424,6 +427,7 @@ public partial class MixTransitionViewModel
             SourceTriggerSeconds = cue.Timestamp;
         }
         else TargetTriggerSeconds = cue.Timestamp;
+        MatchLengthToMixPoints();
         StatusMessage = $"{(isOutgoing ? "Mix-out" : "Mix-in")} on {cue.Name} ({FormatTimestamp(cue.Timestamp)}) · Ctrl+Z to undo";
     }
 
