@@ -46,8 +46,10 @@ public class XamlCommandParameterTypeTests
     [Fact]
     public void CueForge_NumericCommandParameters_AreTyped()
     {
-        var path = FindRepoFile(Path.Combine("Views", "Avalonia", "CueForgePage.axaml"));
-        var xaml = File.ReadAllText(path);
+        // The loop and layer tools are controls of their own, shared by both looks of the page.
+        var xaml = File.ReadAllText(FindRepoFile(Path.Combine("Views", "Avalonia", "CueForgePage.axaml")))
+                 + File.ReadAllText(FindRepoFile(Path.Combine("Views", "Avalonia", "Controls", "CueLoopTools.axaml")))
+                 + File.ReadAllText(FindRepoFile(Path.Combine("Views", "Avalonia", "Controls", "CueLayerTools.axaml")));
 
         // Waveform gain (double), beat jump (int), Drop 1 / Drop 2 (int) and quick-loop lengths (int) must never fall
         // back to XAML string literals: ReactiveCommand's explicit ICommand.Execute rejects them.

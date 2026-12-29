@@ -264,6 +264,22 @@ static partial class AppSnapshots
                 break;
             case "CueForge":
                 yield return ("loaded", () => _ = provider.GetRequiredService<CueForgeViewModel>().LoadTrackAsync("t0", "Solar System", "Sub Focus", autoMeasureVocals: false));
+                var forge = provider.GetRequiredService<CueForgeViewModel>();
+                // V2: this playlist's second track with the mix after it, closed, opening, open on every tool tab, and before it.
+                yield return ("v2", () =>
+                {
+                    forge.SetPlaylistContext(new PlaylistJob { Id = playlist, SourceTitle = "Friday DnB warm-up" });
+                    forge.IsBrowserOpen = false;
+                    forge.Stage!.IsEnabled = true;
+                    WorkstationSnapshots.Settle(() => Dispatcher.UIThread.RunJobs(), 1500);
+                    var second = forge.BrowserTracks[1];
+                    _ = forge.LoadTrackAsync(second.GlobalId, second.Title, second.Artist, autoMeasureVocals: false);
+                });
+                yield return ("v2-open", () => forge.Stage!.Open());
+                foreach (var tool in Enum.GetValues<CueForgeTool>().Skip(1)) yield return ($"v2-{tool}", () => forge.Stage!.Tool = tool);
+                yield return ("v2-before", () => { forge.Stage!.Tool = CueForgeTool.Mix; forge.Stage.MixBeforeCommand.Execute().Subscribe(); });
+                yield return ("v2-details", () => forge.Stage!.ShowsCueDetails = true);
+                yield return ("v2-halfway", () => { forge.Stage!.IsOpen = false; window.GetVisualDescendants().OfType<FoldingStage>().Single().Transitions = null; window.GetVisualDescendants().OfType<FoldingStage>().Single().Fold = 0.45; });
                 break;
             case "Analysis":
                 var analysis = provider.GetRequiredService<AnalysisPageViewModel>();

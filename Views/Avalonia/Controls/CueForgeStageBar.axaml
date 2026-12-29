@@ -1,0 +1,95 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:SLSKDONET.ViewModels"
+             x:Class="SLSKDONET.Views.Avalonia.Controls.CueForgeStageBar"
+             x:DataType="vm:CueForgeViewModel"
+             x:CompileBindings="True">
+
+    <UserControl.Styles>
+        <!-- The side whose mix is shown. -->
+        <Style Selector="Button.shown /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="BorderBrush" Value="{StaticResource BrushAccent}"/>
+            <Setter Property="Background" Value="{StaticResource BrushAccentSubtle}"/>
+        </Style>
+    </UserControl.Styles>
+
+    <!-- Cue Forge V2, above the waveform: the track with its neighbours, then what meets and what you can do. -->
+    <StackPanel Margin="16,8,16,4" Spacing="8">
+        <Grid ColumnDefinitions="*,Auto,*">
+            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,0,8,0">
+                <TextBlock Classes="caption" Text="{Binding Stage.BeforeTitle}" MaxWidth="200" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                           ToolTip.Tip="{Binding Stage.BeforeTitle}"/>
+                <Button x:Name="MixBeforeButton" Classes="secondary small" Classes.shown="{Binding Stage.IsBefore}" Command="{Binding Stage.MixBeforeCommand}"
+                        ToolTip.Tip="The mix from the track before into this one">
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                        <PathIcon Data="{StaticResource icon_chevron_left}" Width="12" Height="12"/>
+                        <TextBlock Text="Mix before"/>
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+            <Border Grid.Column="1" Classes="inset" Padding="12,4">
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                    <TextBlock Classes="body-sm" Text="{Binding TrackName}" MaxWidth="280" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                               ToolTip.Tip="{Binding TrackName}"/>
+                    <TextBlock Classes="mono" Text="{Binding BpmDisplay}" VerticalAlignment="Center" ToolTip.Tip="BPM"/>
+                    <TextBlock Classes="mono" Text="{Binding CurrentCamelotKey}" VerticalAlignment="Center" ToolTip.Tip="Key"/>
+                </StackPanel>
+            </Border>
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" Margin="8,0,0,0">
+                <Button x:Name="MixAfterButton" Classes="secondary small" Classes.shown="{Binding Stage.IsAfter}" Command="{Binding Stage.MixAfterCommand}"
+                        ToolTip.Tip="The mix from this track into the next one">
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                        <TextBlock Text="Mix after"/>
+                        <PathIcon Data="{StaticResource icon_chevron_right}" Width="12" Height="12"/>
+                    </StackPanel>
+                </Button>
+                <TextBlock Classes="caption" Text="{Binding Stage.AfterTitle}" MaxWidth="200" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                           ToolTip.Tip="{Binding Stage.AfterTitle}"/>
+            </StackPanel>
+        </Grid>
+
+        <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding Stage.HasPair}">
+            <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                <TextBlock x:Name="MeetingSentence" Classes="h3" Text="{Binding Stage.MeetingText}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Stage.MeetingText}"/>
+                <TextBlock x:Name="StageState" Classes="caption" Text="{Binding Stage.StateText}" TextTrimming="CharacterEllipsis"/>
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                <Button x:Name="TestMixButton" Classes="secondary small" Command="{Binding Stage.TestMixCommand}" Margin="0,0,4,0"
+                        ToolTip.Tip="Hear this mix, as it is now (Ctrl+Space; Space while the mix is closed)">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Panel VerticalAlignment="Center">
+                            <PathIcon Data="{StaticResource icon_play}" Width="12" Height="12" IsVisible="{Binding !Stage.IsTesting}"/>
+                            <PathIcon Data="{StaticResource icon_stop}" Width="12" Height="12" IsVisible="{Binding Stage.IsTesting}"/>
+                        </Panel>
+                        <TextBlock Text="Test this mix"/>
+                    </StackPanel>
+                </Button>
+                <Button x:Name="StageUndoButton" Classes="icon small" Command="{Binding Stage.UndoCommand}" ToolTip.Tip="Undo the last change to the mix, the cues or the grid (Ctrl+Z)">
+                    <PathIcon Data="{StaticResource icon_undo}" Width="14" Height="14"/>
+                </Button>
+                <Button x:Name="WholeMixButton" Classes="icon small" Command="{Binding Stage.ShowWholeMixCommand}" IsVisible="{Binding Stage.IsOpen}"
+                        ToolTip.Tip="Show the whole mix">
+                    <PathIcon Data="{StaticResource icon_expand}" Width="14" Height="14"/>
+                </Button>
+                <Button x:Name="StageMoreButton" Classes="icon small" ToolTip.Tip="More for this mix">
+                    <PathIcon Data="{StaticResource icon_more}" Width="14" Height="14"/>
+                    <Button.Flyout>
+                        <MenuFlyout Placement="BottomEdgeAlignedRight">
+                            <MenuItem Header="Cue details for both tracks" ToggleType="CheckBox" IsChecked="{Binding Stage.ShowsCueDetails, Mode=TwoWay}"/>
+                            <Separator/>
+                            <MenuItem Header="Forget saved transition (use the Auto plan)" Command="{Binding Stage.Editor.ForgetSavedTransitionCommand}"/>
+                            <MenuItem Header="Open this playlist in Auto-Mix" Command="{Binding Stage.Editor.OpenInFlowBuilderCommand}"/>
+                        </MenuFlyout>
+                    </Button.Flyout>
+                </Button>
+                <Button x:Name="FoldButton" Classes="ghost small" Content="Close" Command="{Binding Stage.CloseCommand}" IsVisible="{Binding Stage.IsOpen}"
+                        ToolTip.Tip="Back to one overlapping waveform without saving; your changes stay (Esc)"/>
+                <Button x:Name="EditCuesButton" Classes="primary small" Content="Edit cues" Command="{Binding Stage.EditCommand}" IsVisible="{Binding Stage.OffersEdit}"
+                        ToolTip.Tip="Open the two tracks to move them or change their cues"/>
+                <Button x:Name="SaveMixButton" Classes="primary small" Content="Save mix" Command="{Binding Stage.SaveMixCommand}" IsVisible="{Binding !Stage.OffersEdit}"
+                        ToolTip.Tip="Save both tracks' cues and this mix (Ctrl+S saves without closing)"/>
+            </StackPanel>
+        </Grid>
+        <TextBlock Classes="caption" Text="{Binding Stage.EmptyText}" IsVisible="{Binding Stage.HasNoPair}" HorizontalAlignment="Center"/>
+    </StackPanel>
+</UserControl>

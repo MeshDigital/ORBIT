@@ -309,6 +309,7 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
         set
         {
             this.RaiseAndSetIfChanged(ref _currentPlayPosition, value);
+            this.RaisePropertyChanged(nameof(ShownPlayPosition));
             this.RaisePropertyChanged(nameof(CurrentPlayPositionDisplay));
             this.RaisePropertyChanged(nameof(CurrentBarBeatDisplay));
             if (FollowsPlayerPosition) this.RaisePropertyChanged(nameof(PlayerSeconds));
@@ -1294,7 +1295,7 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
     public double WaveformScroll
     {
         get => _waveformScroll;
-        set => this.RaiseAndSetIfChanged(ref _waveformScroll, CueForgeGrid.ClampScroll(value, _waveformZoom));
+        set => this.RaiseAndSetIfChanged(ref _waveformScroll, Stage is { HasPair: true } ? CueForgeGrid.ClampLinkedScroll(value, _waveformZoom) : CueForgeGrid.ClampScroll(value, _waveformZoom));
     }
 
     public double WaveformScrollMaximum => CueForgeGrid.MaxScroll(_waveformZoom);
@@ -1701,6 +1702,8 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
                     $"You changed the transition {pair} and haven't saved it.", "Save", "Don't save"),
                 PairOpened = OnMixPairOpened,
             };
+            Stage = new CueForgeStageViewModel(this, Transitions, logger) { IsEnabled = config.CueForgeV2, EnabledChanged = SaveStageChoice };
+            Stage.PropertyChanged += OnStageChanged;
         }
     }
 
@@ -1711,6 +1714,41 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
         IsAuditioningLoop = false;
         LeavePlayer();
         return !Session.IsDirty || await Session.SaveAsync();
+    }
+
+    /// <summary>Cue Forge V2: this track with the mix before or after it on one page. Null without transition services.</summary>
+    public CueForgeStageViewModel? Stage { get; private set; }
+
+    private void SaveStageChoice(bool on)
+    {
+        _config.CueForgeV2 = on;
+        try { _configManager?.Save(_config); }
+        catch (Exception ex) { _logger.LogWarning(ex, "CueForge: could not save the choice for the new Cue Forge"); }
+        if (!on) WaveformScroll = _waveformScroll; // back inside the track
+    }
+
+    private void OnStageChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(CueForgeStageViewModel.TestSeconds) or nameof(CueForgeStageViewModel.IsTesting)) this.RaisePropertyChanged(nameof(ShownPlayPosition));
+        else if (e.PropertyName is nameof(CueForgeStageViewModel.ArrangesTrack)) this.RaisePropertyChanged(nameof(WaveformCueClickedCommand));
+    }
+
+    /// <summary>The playhead on the waveform: the mix test while that plays, else this track's own.</summary>
+    public double ShownPlayPosition => Stage?.TestSeconds ?? CurrentPlayPosition;
+
+    /// <summary>A click on a cue plays it; in V2's Mix tab the tracks meet there.</summary>
+    public System.Windows.Input.ICommand WaveformCueClickedCommand => Stage is { ArrangesTrack: true } ? _meetAtCueCommand ??= ReactiveCommand.Create<OrbitCue>(c => Stage?.MeetTrackAt(c.Timestamp)) : Session.PrelistenCueCommand;
+    private System.Windows.Input.ICommand? _meetAtCueCommand;
+
+    private System.Windows.Input.ICommand? _trackMovedCommand, _mixStartMovedCommand;
+    public System.Windows.Input.ICommand TrackMovedCommand => _trackMovedCommand ??= ReactiveCommand.Create<double>(s => Stage?.TrackDropped(s));
+    public System.Windows.Input.ICommand MixStartMovedCommand => _mixStartMovedCommand ??= ReactiveCommand.Create<double>(s => Stage?.StartTrackAt(s));
+
+    /// <summary>The mix test takes the speakers: listening to this track stops, and the player gets its own track back.</summary>
+    internal void StopForMixTest()
+    {
+        IsAuditioningLoop = false;
+        LeavePlayer();
     }
 
     private async Task OpenMixAtAsync(CueForgeTransitionsViewModel mix, string trackHash)
@@ -1724,7 +1762,10 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
     {
         if (!string.Equals(TrackHash, outgoing.GlobalId, StringComparison.OrdinalIgnoreCase)
             && !string.Equals(TrackHash, incoming.GlobalId, StringComparison.OrdinalIgnoreCase))
+        {
+            Stage?.ShowAfterNext(); // a mix picked in the list is the one out of its first track
             _ = LoadTrackAsync(outgoing.GlobalId, outgoing.Title, outgoing.Artist);
+        }
         this.RaisePropertyChanged(nameof(CurrentBrowserItem));
     }
 
@@ -2108,7 +2149,7 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
         if (track == null) return; // player stopped: keep the current draft open
         if (string.Equals(track.Hash, TrackHash, StringComparison.OrdinalIgnoreCase)) return;
         // Nor under the Mix view: it stays on its transition, so the list must too.
-        if (TrackHash is not null && (!_followsPlayer || Transitions is { IsMixView: true }))
+        if (TrackHash is not null && (!_followsPlayer || Transitions is { IsMixView: true } || Stage is { IsEditing: true }))
         {
             RefreshPlayingOtherTrack(_transport.PositionFraction, _transport.LengthSeconds);
             return;
@@ -2727,6 +2768,7 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
         _followsPlayer = false;
         // "Open this track" is about its cues, also when the page was left on the Mix view.
         if (Transitions is { IsMixView: true } mix) mix.IsCuesView = true;
+        if (Stage is { IsEnabled: true } stage) stage.Tool = CueForgeTool.Cues;
     }
 
     /// <summary>
@@ -3513,6 +3555,8 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
         _vocalCts?.Cancel();
         _lyricsCts?.Cancel();
         Session.Dispose();
+        if (Stage is not null) Stage.PropertyChanged -= OnStageChanged;
+        Stage?.Dispose();
         Transitions?.Dispose();
         _disposables.Dispose();
     }

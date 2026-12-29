@@ -868,6 +868,7 @@ public partial class MixTransitionViewModel : ReactiveObject, IDisposable
     /// <summary>Moving the cue a mix point sits on moves the mix point with it.</summary>
     private void FollowMovedCue(bool isOutgoing, double from, double to)
     {
+        if (CueMoveFollower?.Invoke(isOutgoing, from, to) == true) return;
         if (Math.Abs((isOutgoing ? EffectiveSourceTriggerSeconds : TargetTriggerSeconds) - from) >= 0.01) return;
         if (isOutgoing) _outgoingCueMove = (from, to); else _incomingCueMove = (from, to);
         MoveMixPoint(isOutgoing, to);
@@ -1798,6 +1799,8 @@ public partial class MixTransitionViewModel : ReactiveObject, IDisposable
             _outStructure = outStructure;
             _inStructure = inStructure;
             ApplyStructureToDecks();
+            // Cue Forge V2: saving a cue must not undo where you made the tracks meet.
+            if (InStage && (IsDirty || HasSavedTransition)) return;
             if (TransitionPresetLibrary.IsStructurePlanned(SelectedPreset) && ApplyStructurePlan(SelectedPreset))
                 TransitionPointReasoning = "Re-planned from the updated cues · " + TransitionPointReasoning;
         }

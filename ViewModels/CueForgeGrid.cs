@@ -70,6 +70,14 @@ public static class CueForgeGrid
 
     public static double ClampScroll(double scroll, double zoom) => Math.Clamp(scroll, 0.0, MaxScroll(zoom));
 
+    /// <summary>For a track beside another one on the same time scale: its start or end may stand anywhere in the
+    /// view, as long as a tenth of the view still shows it.</summary>
+    public static double ClampLinkedScroll(double scroll, double zoom)
+    {
+        double window = 1.0 / Math.Max(1e-6, zoom);
+        return Math.Clamp(scroll, -0.9 * window, Math.Max(-0.9 * window, 1.0 - 0.1 * window));
+    }
+
     /// <summary>Scroll that keeps the track position under <paramref name="anchor"/> (0..1 across the
     /// view) fixed while zoom changes from <paramref name="oldZoom"/> to <paramref name="newZoom"/>.</summary>
     public static double ZoomAround(double scroll, double oldZoom, double newZoom, double anchor)

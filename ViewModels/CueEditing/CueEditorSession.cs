@@ -359,6 +359,16 @@ public sealed class CueEditorSession : ReactiveObject, IDisposable
         RaiseGridChanged();
     }
 
+    /// <summary>The tempo was corrected too.</summary>
+    internal void UpdateGrid(double downbeat, double bpm)
+    {
+        if (bpm > 0) Bpm = bpm;
+        UpdateGrid(downbeat);
+    }
+
+    /// <summary>Undo steps there are now.</summary>
+    internal int UndoDepth => _undoStack.Count;
+
     private void RaiseGridChanged()
     {
         this.RaisePropertyChanged(nameof(Bpm));
@@ -443,6 +453,24 @@ public sealed class CueEditorSession : ReactiveObject, IDisposable
         AfterSetChanged();
         IsDirty = false;
         RefreshBaseline();
+    }
+
+    /// <summary>Shows another session's working cues of the same track, saved or not. Nothing here to save or undo:
+    /// that session owns the edits.</summary>
+    internal void MirrorFrom(CueEditorSession source)
+    {
+        var selected = SelectedCue;
+        LoadCuesClean(source.Cues.Select(c => c.Clone()));
+        if (selected != null)
+            SelectedCue = Cues.FirstOrDefault(c => c.IsLoop == selected.IsLoop && Math.Abs(c.Timestamp - selected.Timestamp) < 0.001 && c.Name == selected.Name);
+    }
+
+    /// <summary>Takes over edits made in a mirror of this session, as one undoable step.</summary>
+    internal void AdoptEdits(CueEditorSession mirror, string status)
+    {
+        PushSnapshot();
+        ReplaceCues(mirror.Cues.Select(c => c.Clone()).ToList());
+        Changed(status);
     }
 
     private void ReplaceCues(IReadOnlyList<OrbitCue> cues)

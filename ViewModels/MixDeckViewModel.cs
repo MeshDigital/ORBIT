@@ -26,7 +26,16 @@ public sealed class MixDeckViewModel : ReactiveObject, IDisposable
         Editor = editor;
         IsOutgoing = isOutgoing;
         SeekCommand = ReactiveCommand.Create<double>(Seek);
-        MoveMixPointCommand = ReactiveCommand.Create<double>(s => { Activate(); _mix.MoveMixPointExactly(IsOutgoing, s); });
+        MoveMixPointCommand = ReactiveCommand.Create<double>(s =>
+        {
+            Activate();
+            if (Lane is { } lane) lane.StartAt(s); else _mix.MoveMixPointExactly(IsOutgoing, s);
+        });
+        TrackMovedCommand = ReactiveCommand.Create<double>(s => Lane?.MeetAt(s));
+        CueClickedCommand = ReactiveCommand.Create<SLSKDONET.Models.OrbitCue>(cue =>
+        {
+            if (Lane is { } lane) lane.MeetAt(cue.Timestamp); else Session.PrelistenCueCommand.Execute(cue).Subscribe();
+        });
         TogglePlayCommand = ReactiveCommand.Create(TogglePlay);
         _mix.PropertyChanged += OnMixChanged;
     }
@@ -46,17 +55,49 @@ public sealed class MixDeckViewModel : ReactiveObject, IDisposable
 
     public double ZoomLevel
     {
-        get => IsOutgoing ? _mix.OutgoingZoomLevel : _mix.IncomingZoomLevel;
-        set { if (IsOutgoing) _mix.OutgoingZoomLevel = value; else _mix.IncomingZoomLevel = value; }
+        get => Lane?.Zoom ?? (IsOutgoing ? _mix.OutgoingZoomLevel : _mix.IncomingZoomLevel);
+        set { if (Lane is { } lane) lane.Zoom = value; else if (IsOutgoing) _mix.OutgoingZoomLevel = value; else _mix.IncomingZoomLevel = value; }
     }
 
     public double ScrollOffset
     {
-        get => IsOutgoing ? _mix.OutgoingViewOffset : _mix.IncomingViewOffset;
-        set { if (Math.Abs(value - ScrollOffset) > 1e-9) { if (IsOutgoing) _mix.OutgoingViewOffset = value; else _mix.IncomingViewOffset = value; } }
+        get => Lane?.Scroll ?? (IsOutgoing ? _mix.OutgoingViewOffset : _mix.IncomingViewOffset);
+        set { if (Math.Abs(value - ScrollOffset) > 1e-9) { if (Lane is { } lane) lane.Scroll = value; else if (IsOutgoing) _mix.OutgoingViewOffset = value; else _mix.IncomingViewOffset = value; } }
     }
 
-    public string MixPointLabel => IsOutgoing ? "Mix out" : "Mix in";
+    // ── Beside the open track (Cue Forge V2) ──────────────────────────────
+
+    private IMixLane? _lane;
+    /// <summary>Set while this deck stands beside the open track: one time scale, and one place where they meet.</summary>
+    internal IMixLane? Lane
+    {
+        get => _lane;
+        set { if (!ReferenceEquals(_lane, value)) { _lane = value; this.RaisePropertyChanged(string.Empty); } }
+    }
+
+    public bool IsLinked => Lane != null;
+    public double MinZoom => Lane?.MinZoom ?? 1;
+    public double MaxZoom => Lane?.MaxZoom ?? 16;
+    public double? MeetSeconds => Lane?.MeetSeconds;
+    /// <summary>The track was dragged: this moment is on the meeting line now.</summary>
+    public ReactiveCommand<double, Unit> TrackMovedCommand { get; }
+    /// <summary>A click on a cue: plays it, or beside the open track makes them meet there.</summary>
+    public ReactiveCommand<SLSKDONET.Models.OrbitCue, Unit> CueClickedCommand { get; }
+
+    internal void RaiseView()
+    {
+        foreach (var name in new[] { nameof(ZoomLevel), nameof(ScrollOffset), nameof(MinZoom), nameof(MaxZoom), nameof(MeetSeconds) })
+            this.RaisePropertyChanged(name);
+    }
+
+    /// <summary>The page's playhead in this track, for what is placed "at the playhead" here.</summary>
+    internal void ShowPlayhead(double seconds)
+    {
+        _placed = true;
+        if (Math.Abs(Editor.LastAuditionSeconds - seconds) > 1e-6) Place(seconds);
+    }
+
+    public string MixPointLabel => IsLinked ? "Mix starts" : IsOutgoing ? "Mix out" : "Mix in";
     public double? MixPointSeconds => _mix.HasLoadedPair ? MixPoint : null;
     public double MixRegionEndSeconds => IsOutgoing ? _mix.OutgoingRegionEndSeconds : _mix.IncomingRegionEndSeconds;
     public SLSKDONET.Engine.Transitions.HoldLoopSpan? MixLoop => IsOutgoing ? _mix.LoopSpan : null;

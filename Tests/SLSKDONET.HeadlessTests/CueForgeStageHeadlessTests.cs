@@ -1,0 +1,436 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.VisualTree;
+using Microsoft.Extensions.DependencyInjection;
+using SLSKDONET.Models;
+using SLSKDONET.Services;
+using SLSKDONET.ViewModels;
+using SLSKDONET.Views.Avalonia;
+using SLSKDONET.Views.Avalonia.Controls;
+using Xunit;
+
+namespace SLSKDONET.HeadlessTests;
+
+/// <summary>Cue Forge V2: one page for a track and the mix before or after it, with the real mouse and keyboard, and
+/// nothing of the classic page lost.</summary>
+[Collection("HeadlessMainWindow")]
+public sealed class CueForgeStageHeadlessTests
+{
+    [Fact]
+    public void ClosedIsOneWaveform_EditingOpensTwoLanesOnOneTimeScale_AndTheChainSwitchesSides() => InStage(m =>
+    {
+        Assert.True(m.Stage.IsAfter);
+        Assert.True(m.Overlay.IsEffectivelyVisible);
+        Assert.False(m.Own.IsEffectivelyVisible);
+        Assert.False(m.Other.IsEffectivelyVisible);
+        Assert.Contains("Mix 2's", m.Stage.MeetingText);
+        Assert.Contains("Mix 3's", m.Stage.MeetingText);
+
+        // A click on the closed waveform opens it.
+        var at = m.Overlay.TranslatePoint(new Point(m.Overlay.Bounds.Width / 3, m.Overlay.Bounds.Height * 0.3), m.S.Window)!.Value;
+        m.S.Window.MouseDown(at, MouseButton.Left);
+        m.S.Window.MouseUp(at, MouseButton.Left);
+        m.Settle(open: true);
+        Assert.True(m.Own.IsEffectivelyVisible && m.Other.IsEffectivelyVisible);
+        Assert.False(m.Overlay.IsEffectivelyVisible);
+        Assert.True(m.Top(m.Own) < m.Top(m.Other)); // it goes out, so it is on top
+
+        // The same moment stands at the same place in both lanes, also after zooming and scrolling.
+        m.AssertLinked();
+        m.S.Window.MouseWheel(m.At(m.Other, 400), new Vector(0, 3));
+        m.S.PumpUi(5);
+        m.AssertLinked();
+        m.S.Window.MouseWheel(m.At(m.Own, 300), new Vector(0, -1), RawInputModifiers.Shift);
+        m.S.PumpUi(5);
+        m.AssertLinked();
+
+        m.Click("MixBeforeButton");
+        m.Until(() => m.Stage.IsBefore);
+        m.S.PumpUi(10);
+        Assert.Equal(m.Hash(1), m.Editor.OutgoingEditor.Session.TrackHash);
+        Assert.True(m.Top(m.Own) > m.Top(m.Other));
+        m.AssertLinked();
+    });
+
+    [Fact]
+    public void DraggingEitherTrack_OrClickingItsCue_ChangesWhatMeets_AndUndoBringsItBack() => InStage(m =>
+    {
+        m.Stage.Open();
+        m.Settle(open: true);
+        double own = m.Stage.TrackMeetSeconds!.Value, other = m.Stage.Partner!.MeetSeconds!.Value, line = m.X(m.Own, own);
+
+        // Dragging a track moves it under the line; the line and the other track stay.
+        m.Drag(m.Own, 200, 260);
+        Assert.NotEqual(own, m.Stage.TrackMeetSeconds!.Value, 1);
+        Assert.Equal(other, m.Stage.Partner!.MeetSeconds!.Value, 3);
+        Assert.Equal(line, m.X(m.Own, m.Stage.TrackMeetSeconds!.Value), 0);
+        m.AssertLinked();
+        m.Click("StageUndoButton");
+        Assert.Equal(own, m.Stage.TrackMeetSeconds!.Value, 2);
+
+        m.Drag(m.Other, 200, 140);
+        Assert.Equal(own, m.Stage.TrackMeetSeconds!.Value, 2);
+        Assert.NotEqual(other, m.Stage.Partner!.MeetSeconds!.Value, 1);
+        m.AssertLinked();
+
+        // A press without moving still places the playhead, and doesn't move the mix.
+        double before = m.Stage.TrackMeetSeconds!.Value;
+        m.Press(m.Own, 420);
+        Assert.Equal(m.TimeAt(m.Own, 420), m.Vm.CurrentPlayPosition, 2);
+        Assert.Equal(before, m.Stage.TrackMeetSeconds!.Value, 3);
+
+        // A cue you click is where they meet now, and the sentence names it.
+        m.Vm.Session.SetNumberedDropAt(m.TimeAt(m.Own, 500), 2);
+        m.S.PumpUi(5);
+        var drop = m.Vm.Session.Cues.Single(c => c.Name == "[DROP 2]");
+        m.Press(m.Own, m.X(m.Own, drop.Timestamp));
+        Assert.Equal(drop.Timestamp, m.Stage.TrackMeetSeconds!.Value, 2);
+        Assert.Contains("Drop 2 meets", m.Stage.MeetingText);
+        m.AssertLinked();
+
+        // Moving that cue takes the mix along, one undo brings both back.
+        double cue = drop.Timestamp;
+        m.Vm.Session.SelectedCue = drop;
+        m.S.PressKey(Key.Right);
+        Assert.Equal(cue + 60 / m.Vm.Session.Bpm, m.Stage.TrackMeetSeconds!.Value, 2);
+        m.S.Window.KeyPress(Key.Z, RawInputModifiers.Control, PhysicalKey.Z, null);
+        m.S.PumpUi(5);
+        Assert.Equal(cue, m.Stage.TrackMeetSeconds!.Value, 2);
+    });
+
+    [Fact]
+    public void OnTheOtherTabs_TheWaveformWorksAsItAlwaysDid() => InStage(m =>
+    {
+        m.Stage.Tool = CueForgeTool.Cues;
+        m.Settle(open: true); // these tools need the track itself
+        double meets = m.Stage.TrackMeetSeconds!.Value;
+        m.Drag(m.Own, 300, 480); // scrubs
+        Assert.Equal(m.TimeAt(m.Own, 480), m.Vm.CurrentPlayPosition, 1);
+        Assert.Equal(meets, m.Stage.TrackMeetSeconds!.Value, 3);
+
+        int cues = m.Vm.Session.Cues.Count;
+        m.S.PressKey(Key.A);
+        Assert.Equal(cues + 1, m.Vm.Session.Cues.Count);
+        // The mix knows the cue at once, before it is saved.
+        Assert.Equal(m.Vm.Session.Cues.Count, m.Editor.OutgoingDeck.Session.Cues.Count);
+        Assert.False(m.Editor.OutgoingDeck.Session.IsDirty);
+
+        // The other track, once touched, gets the keys.
+        m.Press(m.Other, 300);
+        int others = m.Editor.IncomingDeck.Session.Cues.Count;
+        m.S.PressKey(Key.A);
+        Assert.Equal(others + 1, m.Editor.IncomingDeck.Session.Cues.Count);
+        Assert.Equal(cues + 1, m.Vm.Session.Cues.Count);
+
+        // Undo goes back over both tracks, last change first.
+        m.Click("StageUndoButton");
+        Assert.Equal(others, m.Editor.IncomingDeck.Session.Cues.Count);
+        m.Click("StageUndoButton");
+        Assert.Equal(cues, m.Vm.Session.Cues.Count);
+    });
+
+    [Fact]
+    public void SaveMix_KeepsWhereTheyMeet_AndFoldsBack_AndEscapeFoldsWithoutSaving() => InStage(m =>
+    {
+        m.Stage.Open();
+        m.Settle(open: true);
+        m.Vm.Session.SetNumberedDropAt(m.TimeAt(m.Own, 480), 1);
+        m.S.PumpUi(5);
+        m.Stage.MeetTrackAt(m.Vm.Session.Cues.Single(c => c.Name == "[DROP 1]").Timestamp);
+        double own = m.Stage.TrackMeetSeconds!.Value, start = m.Editor.EffectiveSourceTriggerSeconds;
+        Assert.True(m.Stage.HasUnsavedChanges);
+
+        m.S.PressKey(Key.Escape);
+        m.S.PressKey(Key.Escape); // the first lets go of a selected cue
+        m.Settle(open: false);
+        Assert.True(m.Stage.HasUnsavedChanges);
+
+        m.Click("SaveMixButton");
+        m.Until(() => !m.Stage.HasUnsavedChanges);
+        m.S.PumpUi(40); // the cue save lets the editor look at the plan again
+        m.Settle(open: false);
+        Assert.False(m.Vm.Session.IsDirty);
+        Assert.Equal(own, m.Stage.TrackMeetSeconds!.Value, 2);
+        Assert.Equal(start, m.Editor.EffectiveSourceTriggerSeconds, 2);
+        Assert.True(m.Overlay.IsEffectivelyVisible);
+    });
+
+    [Fact]
+    public void AnotherTrack_BringsItsOwnMix_AndSwitchingBackShowsTheClassicPage() => InStage(m =>
+    {
+        m.S.PressKey(Key.PageDown);
+        m.Until(() => m.Vm.TrackHash == m.Hash(3) && m.Stage.IsBefore); // the last track has no mix after it
+        Assert.False(m.Stage.HasAfter);
+        m.S.WaitFor(m.Vm.LoadTrackAsync(m.Hash(1), "Mix 1", "x"));
+        m.Until(() => m.Stage.IsAfter && m.Editor.OutgoingEditor.Session.TrackHash == m.Hash(1));
+        Assert.False(m.Stage.HasBefore);
+
+        m.Page.FindControl<ToggleButton>("StageSwitch")!.IsChecked = false;
+        m.S.PumpUi(20);
+        Assert.False(m.Vm.Stage!.HasPair);
+        Assert.True(m.Own.IsEffectivelyVisible);
+        Assert.False(m.Other.IsEffectivelyVisible);
+        Assert.Null(m.Own.MixPointSeconds);
+        Assert.Contains(m.Page.GetVisualDescendants().OfType<RadioButton>(), r => r.IsEffectivelyVisible && r.Content as string == "Mix");
+    });
+
+    [Fact]
+    public void TheCuesViewsShortcuts_WorkBesideTheOtherTrack() => InStage(m =>
+    {
+        var (vm, session) = (m.Vm, m.Vm.Session);
+        m.S.PressKey(Key.Q); // a closed mix opens first, so you see what a key does
+        m.Settle(open: true);
+        void Toggles(Key key, Func<bool> state) { bool was = state(); m.S.PressKey(key); Assert.NotEqual(was, state()); m.S.PressKey(key); Assert.Equal(was, state()); }
+        Toggles(Key.Q, () => session.SnapToGrid);
+        Toggles(Key.F, () => vm.FollowPlayhead);
+        Toggles(Key.M, () => vm.MetronomeEnabled);
+        double zoom = vm.WaveformZoom;
+        m.S.PressKey(Key.OemMinus);
+        Assert.True(vm.WaveformZoom < zoom);
+        m.AssertLinked();
+        m.S.PressKey(Key.OemPlus);
+        m.Press(m.Own, 300);
+        double at = vm.CurrentPlayPosition;
+        m.S.PressKey(Key.OemCloseBrackets);
+        Assert.True(vm.CurrentPlayPosition > at);
+        m.S.PressKey(Key.L);
+        var loop = session.Cues.Single(c => c.IsLoop);
+        double length = loop.LoopEndSeconds - loop.Timestamp;
+        m.S.PressKey(Key.OemComma);
+        loop = session.Cues.Single(c => c.IsLoop);
+        Assert.Equal(length / 2, loop.LoopEndSeconds - loop.Timestamp, 2);
+        m.S.PressKey(Key.Delete);
+        Assert.DoesNotContain(session.Cues, c => c.IsLoop);
+        m.S.PressKey(Key.D);
+        Assert.Contains(session.Cues, c => c.Role == CueRole.Drop);
+        Assert.False(m.Editor.OutgoingDeck.Session.IsDirty);
+    });
+
+    /// <summary>What it looks like on the way: both lanes and the overlay at once, and flat again at the end.</summary>
+    [Fact]
+    public void OpeningSwingsTheLanesOut_AndLeavesNothingTilted() => InStage(m =>
+    {
+        Motion.State.IsOn = true;
+        m.S.PumpUi(3);
+        var stage = m.Page.FindControl<FoldingStage>("MixStage")!;
+        var lanes = stage.Children;
+        bool swung = false;
+        m.Stage.Open();
+        for (int i = 0; i < 300 && stage.Fold < 1; i++)
+        {
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            m.S.PumpUi(1);
+            System.Threading.Thread.Sleep(10);
+            swung |= stage.Fold is > 0.1 and < 0.9 && lanes[0].RenderTransform != null && lanes[1].RenderTransform != null && lanes[2].IsVisible;
+        }
+        Assert.True(swung);
+        Assert.Equal(1, stage.Fold, 6);
+        Assert.Null(lanes[0].RenderTransform);
+        Assert.Null(lanes[1].RenderTransform);
+        Assert.False(lanes[2].IsVisible);
+        Assert.True(lanes[0].IsHitTestVisible && lanes[1].IsHitTestVisible);
+    });
+
+    // ── Nothing of the classic page may be lost ───────────────────────────
+
+    /// <summary>Classic controls that V2 has in another form: the classic text, and the V2 control that does it.</summary>
+    private static readonly Dictionary<string, string> Replaced = new()
+    {
+        ["RadioButton: One track at a time: its cues, loops and grid"] = "RadioButton: This track's pads and cues, and generating them",
+        ["RadioButton: Two tracks together: where one goes out and the next comes in"] = "RadioButton: Where the two tracks meet, the technique, its length and levels",
+        ["Button: Previous transition (Page Up)"] = "Button: The mix from the track before into this one",
+        ["Button: Next transition (Page Down)"] = "Button: The mix from this track into the next one",
+        ["RadioButton: Beat grid and tempo repair"] = "RadioButton: This track's beat grid and tempo",
+        ["Button: Layers: choose waveform overlays and vertical gain"] = "RadioButton: What this track's waveform shows",
+        ["Button: More transition actions"] = "Button: More for this mix",
+        ["ToggleButton: Name, type, pad, colour and loop of the cue you click, for both tracks. A click then no longer moves the mix point."] = "MenuItem: Cue details for both tracks",
+        ["Button: Play from the lead-in before the mix-out, through the blend, into the incoming track"] = "Button: Hear this mix, as it is now (Ctrl+Space; Space while the mix is closed)",
+        ["Button: Save cues to the library (Ctrl+S)"] = SaveMix,
+        ["Button: Save mix-out, mix-in, length and blend for this pair. In-app MIX playback uses it."] = SaveMix,
+        ["Button: Undo (Ctrl+Z)"] = UndoAll,
+        ["Button: Undo the last mix-point change: overlay drag, nudge or cue pick (Ctrl+Z)"] = UndoAll,
+        // Both lanes share one time scale, so one zoom is enough.
+        ["Button: Center on the mix-in"] = "Button: Show the whole mix",
+        ["Button: Center on the mix-out"] = "Button: Show the whole mix",
+        ["Button: Zoom both decks in to the same level"] = ZoomIn,
+        ["Button: Zoom both decks out to the same level"] = ZoomOut,
+        ["Button: Zoom in (this deck), or use the mouse wheel over the waveform"] = ZoomIn,
+        ["Button: Zoom out (this deck)"] = ZoomOut,
+    };
+    private const string SaveMix = "Button: Save both tracks' cues and this mix (Ctrl+S saves without closing)";
+    private const string UndoAll = "Button: Undo the last change to the mix, the cues or the grid (Ctrl+Z)";
+    private const string ZoomIn = "Button: Zoom in (plus, or mouse wheel on the waveform)";
+    private const string ZoomOut = "Button: Zoom out (minus, or mouse wheel on the waveform)";
+
+    [Fact]
+    public void EveryControlOfTheClassicPage_IsInV2() => InStage(m =>
+    {
+        var v2 = new HashSet<string>();
+        m.Stage.Open();
+        foreach (var tool in Enum.GetValues<CueForgeTool>())
+        {
+            m.Stage.Tool = tool;
+            m.Settle(open: true);
+            m.Collect(v2);
+            if (tool == CueForgeTool.Cues) { m.Vm.IsGenerateTab = true; m.S.PumpUi(5); m.Collect(v2); m.Vm.IsCueTab = true; }
+            if (tool == CueForgeTool.Mix) { m.Stage.ShowsCueDetails = true; m.S.PumpUi(5); m.Collect(v2); m.Stage.ShowsCueDetails = false; }
+        }
+
+        m.Page.FindControl<ToggleButton>("StageSwitch")!.IsChecked = false;
+        m.S.PumpUi(10);
+        var classic = new HashSet<string>();
+        foreach (var tab in new Action[] { () => m.Vm.IsCueTab = true, () => m.Vm.IsGenerateTab = true, () => m.Vm.IsGridTab = true })
+        {
+            tab();
+            m.S.PumpUi(5);
+            m.Collect(classic);
+        }
+        m.Vm.IsCueTab = true;
+        m.Vm.Transitions!.IsMixView = true;
+        m.Until(() => m.Vm.Transitions.Inspector is { HasLoadedPair: true, Overlay: not null });
+        m.S.PumpUi(10);
+        m.Collect(classic);
+        m.Vm.Transitions.Inspector!.IsCueEditMode = true;
+        m.S.PumpUi(5);
+        m.Collect(classic);
+        m.Vm.Transitions.Inspector.IsCueEditMode = false;
+
+        Assert.True(classic.Count > 100, $"only {classic.Count} controls found on the classic page");
+        var lost = classic.Except(v2).Where(c => !(Replaced.TryGetValue(c, out var now) && v2.Contains(now))).OrderBy(c => c).ToList();
+        if (Environment.GetEnvironmentVariable("ORBIT_INVENTORY") is { Length: > 0 } file)
+            System.IO.File.WriteAllLines(file, classic.OrderBy(c => c).Select(c => v2.Contains(c) ? $"same | {c}" : Replaced.TryGetValue(c, out var now) ? $"now  | {c} -> {now}" : $"LOST | {c}"));
+        Assert.True(lost.Count == 0, $"{lost.Count} of {classic.Count} classic controls are not in V2:\n" + string.Join("\n", lost));
+    });
+
+    private sealed record Stage2(HeadlessSession S, CueForgeViewModel Vm, CueForgePage Page, string Tag)
+    {
+        public CueForgeStageViewModel Stage => Vm.Stage!;
+        public MixTransitionViewModel Editor => Stage.Editor!;
+        public CueForgeWaveformControl Own => Page.FindControl<CueForgeWaveformControl>("Waveform")!;
+        public CueForgeWaveformControl Other => Page.FindControl<MixDeckWaveform>("PartnerLane")!.FindControl<CueForgeWaveformControl>("Waveform")!;
+        public TransitionOverlayControl Overlay => Page.FindControl<TransitionOverlayControl>("StageOverlay")!;
+        public string Hash(int i) => $"stage-{Tag}-{i}";
+
+        public double Top(Control c) => c.TranslatePoint(default, Page)!.Value.Y;
+        public double TimeAt(CueForgeWaveformControl w, double x) => w.TimeAt(new Point(x, 0));
+        public double X(CueForgeWaveformControl w, double seconds) => (seconds / w.TrackDuration - w.ScrollOffset) * w.ZoomLevel * w.Bounds.Width;
+        public Point At(CueForgeWaveformControl w, double x, double y = 40) => w.TranslatePoint(new Point(x, y), S.Window)!.Value;
+        public void Press(CueForgeWaveformControl w, double x) { S.Window.MouseDown(At(w, x), MouseButton.Left); S.PumpUi(2); S.Window.MouseUp(At(w, x), MouseButton.Left); S.PumpUi(3); }
+        public void Drag(CueForgeWaveformControl w, double from, double to)
+        {
+            S.Window.MouseDown(At(w, from), MouseButton.Left);
+            for (int i = 1; i <= 5; i++) { S.Window.MouseMove(At(w, from + (to - from) * i / 5), RawInputModifiers.LeftMouseButton); S.PumpUi(2); }
+            S.Window.MouseUp(At(w, to), MouseButton.Left);
+            S.PumpUi(3);
+        }
+        public void Click(string name)
+        {
+            var button = Page.GetVisualDescendants().OfType<Button>().Single(b => b.Name == name);
+            Assert.True(button.IsEffectivelyVisible && button.IsEffectivelyEnabled, name);
+            var at = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), S.Window)!.Value;
+            S.Window.MouseDown(at, MouseButton.Left);
+            S.Window.MouseUp(at, MouseButton.Left);
+            S.PumpUi(5);
+        }
+        /// <summary>The meeting line, and a moment 10 s after it, are at the same x in both lanes.</summary>
+        public void AssertLinked()
+        {
+            var mix = Editor.Overlay!;
+            double own = Stage.IsAfter ? mix.OutgoingRate : mix.IncomingRate, other = Stage.IsAfter ? mix.IncomingRate : mix.OutgoingRate;
+            double a = Stage.TrackMeetSeconds!.Value, b = Stage.Partner!.MeetSeconds!.Value;
+            Assert.Equal(X(Own, a), X(Other, b), 0);
+            Assert.Equal(X(Own, a + 10 * own), X(Other, b + 10 * other), 0);
+        }
+        public void Settle(bool open)
+        {
+            var stage = Page.FindControl<FoldingStage>("MixStage")!;
+            Until(() => Math.Abs(stage.Fold - (open ? 1 : 0)) < 1e-6);
+            S.PumpUi(5);
+        }
+        public void Until(Func<bool> done)
+        {
+            for (var i = 0; i < 150 && !done(); i++) { S.PumpUi(5); System.Threading.Thread.Sleep(20); }
+            Assert.True(done());
+        }
+
+        /// <summary>What you can see and use now, by what it says: tooltip, name, else text. Menus included.</summary>
+        public void Collect(HashSet<string> into)
+        {
+            foreach (var c in Page.GetVisualDescendants().OfType<Control>().Where(c => c.IsEffectivelyVisible && IsUsable(c))) Add(c, into);
+        }
+
+        private static bool IsUsable(Control c) =>
+            c is Button or ComboBox or TextBox or Slider or NumericUpDown && c.TemplatedParent is null && c.FindAncestorOfType<ListBox>() is null;
+
+        private static void Add(Control c, HashSet<string> into)
+        {
+            string? text = ToolTip.GetTip(c) as string ?? AutomationProperties.GetName(c) ?? (c as ContentControl)?.Content as string ?? (c as TextBox)?.Watermark;
+            if (!string.IsNullOrWhiteSpace(text)) into.Add($"{c.GetType().Name}: {text}");
+            var flyout = (c as Button)?.Flyout;
+            if (flyout is MenuFlyout menu) foreach (var item in menu.Items.OfType<MenuItem>()) into.Add($"MenuItem: {item.Header}");
+            else if (flyout is Flyout { Content: Control content })
+                foreach (var inner in new[] { content }.Concat(Avalonia.LogicalTree.LogicalExtensions.GetLogicalDescendants(content).OfType<Control>()))
+                    if (inner is CheckBox { Content: string box }) into.Add($"CheckBox: {box}");
+                    else if (IsUsable(inner)) Add(inner, into);
+        }
+    }
+
+    private static void InStage(Action<Stage2> test) => HeadlessUiHost.Run(s =>
+    {
+        s.Reset();
+        var (width, height) = (s.Window.Width, s.Window.Height);
+        (s.Window.Width, s.Window.Height) = (1440, 900);
+        var service = s.Provider.GetRequiredService<ILibraryService>();
+        var tag = Guid.NewGuid().ToString("N")[..6];
+        var created = service.CreateEmptyPlaylistAsync("Stage " + tag);
+        s.WaitFor(created);
+        var id = created.Result.Id;
+        CueForgeViewModel? vm = null;
+        bool moves = Motion.State.IsOn;
+        Motion.Apply(reduceSetting: true); // the test window has no animation clock
+        try
+        {
+            s.WaitFor(service.SavePlaylistTracksAsync(Enumerable.Range(1, 3).Select(i => new PlaylistTrack
+            {
+                Id = Guid.NewGuid(), PlaylistId = id, TrackNumber = i, SortOrder = i, TrackUniqueHash = $"stage-{tag}-{i}", Artist = "x", Title = $"Mix {i}",
+                BPM = i == 3 ? 172 : 174, CanonicalDuration = 240_000, Status = TrackStatus.Downloaded, ResolvedFilePath = $"/none/stage{i}.flac",
+            }).ToList()));
+            s.Navigation.NavigateTo("CueForge");
+            s.PumpUi(10);
+            var page = (CueForgePage)s.MainVm.CurrentPage!;
+            vm = (CueForgeViewModel)page.DataContext!;
+            s.WaitFor(vm.LoadTrackAsync($"stage-{tag}-2", "Mix 2", "x"));
+            vm.SetPlaylistContext(new PlaylistJob { Id = id, SourceTitle = "Stage" });
+            var view = new Stage2(s, vm, page, tag);
+            view.Until(() => vm.BrowserTracks.Count == 3 && vm.BrowserTracks[0].GlobalId == $"stage-{tag}-1");
+            page.FindControl<ToggleButton>("StageSwitch")!.IsChecked = true; // the real switch in the header
+            view.Until(() => view.Stage.HasPair && view.Editor.Overlay != null && vm.TrackDuration > 0);
+            view.Settle(open: false);
+            page.Focus();
+            s.PumpUi(5);
+            test(view);
+        }
+        finally
+        {
+            if (vm != null)
+            {
+                vm.Transitions!.AskToSave = null;
+                vm.Transitions.IsCuesView = true;
+                vm.Stage!.IsEnabled = false;
+            }
+            Motion.State.IsOn = moves; // as it was: later tests must not wait for animations
+            s.PumpUi(10);
+            s.WaitFor(service.DeletePlaylistJobAsync(id));
+            (s.Window.Width, s.Window.Height) = (width, height);
+            s.PumpUi(10);
+            s.Reset();
+        }
+    });
+}
