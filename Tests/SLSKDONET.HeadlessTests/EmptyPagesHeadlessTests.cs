@@ -67,7 +67,7 @@ public sealed class EmptyPagesHeadlessTests
             var mode = s.Window.GetVisualDescendants().OfType<RadioButton>().Single(b => b.IsEffectivelyVisible && b.Content as string == "Selected playlists");
             var centre = mode.TranslatePoint(new Avalonia.Point(mode.Bounds.Width / 2, mode.Bounds.Height / 2), s.Window)!.Value;
             var hit = Avalonia.Input.InputExtensions.InputHitTest(s.Window, centre) as Avalonia.Visual;
-            Assert.True(hit == mode || mode.IsVisualAncestorOf(hit), $"{hit} covers the switch");
+            Assert.True(hit == mode || mode.IsVisualAncestorOf(hit), $"{hit} covers the switch: " + string.Join(" < ", hit!.GetSelfAndVisualAncestors().OfType<Avalonia.Controls.Control>().Take(14).Select(c => $"{c.GetType().Name}#{c.Name}{c.Bounds}")) + $" switch at {centre} in {string.Join(" < ", mode.GetVisualAncestors().OfType<Avalonia.Controls.Control>().Take(16).Select(c => $"{c.GetType().Name}#{c.Name}{c.Bounds}"))}");
             stickOption.Command.Execute(null);
             WaitUntil(s, () => vault.HasVault);
             Assert.StartsWith(stick, vault.VaultPathText);

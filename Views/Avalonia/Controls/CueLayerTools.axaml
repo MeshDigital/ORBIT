@@ -8,12 +8,15 @@
     <!-- What the waveform of the track open in Cue Forge shows. -->
     <StackPanel Spacing="8">
         <TextBlock Classes="section" Text="WAVEFORM LAYERS"/>
-        <CheckBox Content="Energy curve" IsChecked="{Binding ShowEnergyCurve}"/>
-        <CheckBox Content="Onset density" IsChecked="{Binding ShowOnsetDensity}"/>
-        <CheckBox Content="Phrase sections" IsChecked="{Binding ShowPhraseSections}"/>
-        <CheckBox Content="Beat grid" IsChecked="{Binding ShowBeatGrid}"/>
-        <CheckBox Content="Vocals lane" IsChecked="{Binding ShowVocals}"/>
-        <CheckBox Content="Lyrics lane" IsChecked="{Binding ShowLyrics}"/>
+        <!-- One column in the classic flyout, side by side in the wide V2 tab. -->
+        <WrapPanel ItemWidth="160">
+            <CheckBox Content="Energy curve" IsChecked="{Binding ShowEnergyCurve}"/>
+            <CheckBox Content="Onset density" IsChecked="{Binding ShowOnsetDensity}"/>
+            <CheckBox Content="Phrase sections" IsChecked="{Binding ShowPhraseSections}"/>
+            <CheckBox Content="Beat grid" IsChecked="{Binding ShowBeatGrid}"/>
+            <CheckBox Content="Vocals lane" IsChecked="{Binding ShowVocals}"/>
+            <CheckBox Content="Lyrics lane" IsChecked="{Binding ShowLyrics}"/>
+        </WrapPanel>
         <Border Classes="divider" Margin="0,4"/>
         <TextBlock Classes="section" Text="VERTICAL GAIN"/>
         <StackPanel Orientation="Horizontal" Spacing="4">

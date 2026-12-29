@@ -71,6 +71,14 @@ public class MixMeetingTests
         Assert.True(source >= 0 && target >= 0);
     }
 
+    [Theory]
+    [InlineData(-5, 4, -0.225)]  // the start may stand near the right edge…
+    [InlineData(5, 4, 0.975)]    // …and the end near the left, a tenth of the view always shows the track
+    [InlineData(0.3, 4, 0.3)]
+    [InlineData(5, 0.05, -1)]    // zoomed far out: the whole track is shorter than that tenth
+    public void ALinkedTrack_NeverScrollsOutOfView(double scroll, double zoom, double expected) =>
+        Assert.Equal(expected, CueForgeGrid.ClampLinkedScroll(scroll, zoom), 6);
+
     [Fact]
     public void TheBassStrip_ChangesTrackAtAHardSwap_ElseBothSound()
     {

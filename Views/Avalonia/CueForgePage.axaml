@@ -878,7 +878,7 @@
                     </WrapPanel>
                 </ScrollViewer>
                 <ScrollViewer IsVisible="{Binding Stage.IsLayersTool, FallbackValue=False}" VerticalScrollBarVisibility="Auto">
-                    <ctrl:CueLayerTools Width="240" HorizontalAlignment="Left" Margin="16,8"/>
+                    <ctrl:CueLayerTools Margin="16,8"/>
                 </ScrollViewer>
             </Panel>
             <Grid x:Name="PreparationColumns" Grid.Row="4" ColumnDefinitions="360,*,320">

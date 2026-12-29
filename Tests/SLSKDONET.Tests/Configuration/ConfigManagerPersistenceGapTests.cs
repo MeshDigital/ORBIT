@@ -20,6 +20,21 @@ namespace SLSKDONET.Tests.Configuration;
 
 public class ConfigManagerPersistenceGapTests
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void SaveLoad_RoundTripsTheCueForgeV2Switch(bool on)
+    {
+        var tempPath = Path.Combine(Path.GetTempPath(), $"orbit-config-v2-{Guid.NewGuid():N}.ini");
+        try
+        {
+            var manager = new ConfigManager(tempPath);
+            manager.Save(new AppConfig { CueForgeV2 = on });
+            Assert.Equal(on, manager.Load().CueForgeV2);
+        }
+        finally { File.Delete(tempPath); }
+    }
+
     [Fact]
     public void SaveLoad_RoundTripsHowTheLibraryOpens()
     {
