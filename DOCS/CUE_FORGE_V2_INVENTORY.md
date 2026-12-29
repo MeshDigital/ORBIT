@@ -62,6 +62,11 @@ track you touched last: on this track they are the Cues view's, on the other tra
 The follow button (F) works for both tracks, because they share one view. In both looks the view turns the page only
 when the playhead itself runs out of it; a view you zoomed or dragged away stays where you put it.
 
+Three things V2 has that the classic page doesn't: a close-up of the selected cue (drag the sound under the line, click to
+hear it, scroll to look closer), buttons for the 10 ms steps (Ctrl+Left / Ctrl+Right everywhere), and a handle on the line
+where two tracks meet. Only that handle, the "Mix starts" label and a click on a cue change the mix; a click or drag
+anywhere else on a waveform moves the playhead.
+
 ## Views
 
 Four pictures of the two waveforms, in the middle above the waveform, choose the view: only the first track, the
@@ -90,7 +95,7 @@ a filled dot has a cue already.
 - Button: A tempo change at the playhead: from this beat to the next change, the grid runs at this BPM
 - Button: A: empty. Click to set a hot cue at the playhead (key 1).
 - Button: Add a cue at the playhead, snapped when Snap is on (A). Takes the next free pad.
-- Button: Add a cue where you're listening, snapped when Snap is on. Takes the next free pad. Right-click the waveform adds one at that spot. Placing your own cue removes the auto-generated ones.
+- Button: Add a cue where you're listening, snapped when Snap is on. Takes the next free pad. Right-click the waveform adds one at that spot. The other cues stay.
 - Button: B: empty. Click to set a hot cue at the playhead (key 2).
 - Button: Back to Home
 - Button: Beat jump back ([)

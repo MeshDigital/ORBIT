@@ -472,7 +472,9 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
     }
 
     /// <summary>Caps zoom to what the waveform's sample resolution can usefully show.</summary>
-    public double MaxZoomLevel => WaveformLow is { Length: > 0 } arr
+    public double MaxZoomLevel => WaveformDetail != null && TrackDuration > 0
+        ? Math.Clamp(TrackDuration / ClosestViewSeconds, 32.0, 128.0)
+        : WaveformLow is { Length: > 0 } arr
         ? Math.Clamp(arr.Length / 40.0, 4.0, 32.0)
         : 16.0;
 
@@ -1910,6 +1912,7 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
             AuditionAfterEdits = false,
         };
         InitializeCueSpots();
+        InitializeCloseUp();
         Session.ConfirmRevert = ConfirmRevertAsync;
         Session.ActiveLoopRemoved += (_, _) => IsAuditioningLoop = false;
         // Saving is the end of the edit session: hand the player back so the playlist track that
@@ -2294,6 +2297,7 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
         {
             _logger.LogWarning(ex, "CueForge: could not resolve audio for {Hash}", trackHash);
         }
+        if (version == _loadVersion) _ = _ui(() => { if (version == _loadVersion) _ = _detail.ShowAsync(_trackFilePath); });
         if (version != _loadVersion) return;
         if (IsAttachedToPlayer) OnPlayerPosition(_transport.PositionFraction, _transport.LengthSeconds);
         this.RaisePropertyChanged(nameof(IsPlaying));
@@ -3618,6 +3622,7 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
         }
         _vocalCts?.Cancel();
         _lyricsCts?.Cancel();
+        _detail.Dispose();
         Session.Dispose();
         if (Stage is not null) Stage.PropertyChanged -= OnStageChanged;
         Stage?.Dispose();

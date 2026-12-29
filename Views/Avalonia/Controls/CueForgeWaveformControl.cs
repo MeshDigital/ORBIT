@@ -137,6 +137,11 @@ public class CueForgeWaveformControl : Control
         AvaloniaProperty.Register<CueForgeWaveformControl, int>(nameof(SnapBeats), 1);
     public int SnapBeats { get => GetValue(SnapBeatsProperty); set => SetValue(SnapBeatsProperty, value); }
 
+    public static readonly StyledProperty<SLSKDONET.Services.Audio.WaveformDetail?> DetailProperty =
+        AvaloniaProperty.Register<CueForgeWaveformControl, SLSKDONET.Services.Audio.WaveformDetail?>(nameof(Detail));
+    /// <summary>The same sound in fine steps, drawn once you zoom in past what the stored waveform can show.</summary>
+    public SLSKDONET.Services.Audio.WaveformDetail? Detail { get => GetValue(DetailProperty); set => SetValue(DetailProperty, value); }
+
     public static readonly StyledProperty<byte[]?> WaveformLowProperty =
         AvaloniaProperty.Register<CueForgeWaveformControl, byte[]?>(nameof(WaveformLow));
     public byte[]? WaveformLow { get => GetValue(WaveformLowProperty); set => SetValue(WaveformLowProperty, value); }
@@ -314,8 +319,8 @@ public class CueForgeWaveformControl : Control
 
     public static readonly StyledProperty<bool> DragMovesTrackProperty =
         AvaloniaProperty.Register<CueForgeWaveformControl, bool>(nameof(DragMovesTrack));
-    /// <summary>Dragging the waveform slides the track under the meeting line instead of scrubbing. A click still
-    /// places the playhead.</summary>
+    /// <summary>The meeting line gets a grip: dragging that slides the track under the line. The rest of the
+    /// waveform works as everywhere else: a click or drag moves the playhead.</summary>
     public bool DragMovesTrack { get => GetValue(DragMovesTrackProperty); set => SetValue(DragMovesTrackProperty, value); }
 
     public static readonly StyledProperty<System.Windows.Input.ICommand?> TrackMovedCommandProperty =
@@ -328,6 +333,18 @@ public class CueForgeWaveformControl : Control
     private readonly PlayerPen _meetPen = new(), _mixPen = new(); // by colour: the theme fills it in after loading
 
     private bool CanMoveTrack => DragMovesTrack && MeetSeconds != null && TrackMovedCommand != null;
+
+    private const double GripSize = 24;
+    private static readonly Geometry GripArrows = StreamGeometry.Parse("M -3,-4 L -7,0 L -3,4 M 3,-4 L 7,0 L 3,4 M -7,0 L 7,0");
+
+    private double GripMiddle(double height) => RulerHeight + (height - RulerHeight - PhraseMapHeight) / 2;
+
+    /// <summary>The middle of the grip, for a test's pointer.</summary>
+    public Point GripPoint => new(MeetSeconds is { } at ? TimeToX(at, Bounds.Width) : 0, GripMiddle(Bounds.Height));
+
+    private bool OnGrip(Point pt) => CanMoveTrack && TrackDuration > 0
+        && Math.Abs(pt.X - TimeToX(MeetSeconds!.Value, Bounds.Width)) <= GripSize / 2 + 2
+        && Math.Abs(pt.Y - GripMiddle(Bounds.Height)) <= GripSize / 2 + 2;
 
     private void SlideTrack(Point pt, KeyModifiers mods)
     {
@@ -348,7 +365,13 @@ public class CueForgeWaveformControl : Control
     {
         if (MeetSeconds is not { } at || _meetPen.For(MeetBrush) is not { } pen) return;
         double x = TimeToX(at - _slide, size.Width);
-        if (x >= 0 && x <= size.Width) ctx.DrawLine(pen, new Point(x, 0), new Point(x, size.Height));
+        if (x < 0 || x > size.Width) return;
+        ctx.DrawLine(pen, new Point(x, 0), new Point(x, size.Height));
+        if (!CanMoveTrack) return;
+        double middle = GripMiddle(size.Height);
+        ctx.DrawRectangle(ReadoutBgBrush, pen, new Rect(x - GripSize / 2, middle - GripSize / 2, GripSize, GripSize), 4, 4);
+        using (ctx.PushTransform(Matrix.CreateTranslation(x, middle)))
+            ctx.DrawGeometry(null, pen, GripArrows);
     }
 
     private double KeepInView(double scroll, double zoom) =>
@@ -356,7 +379,7 @@ public class CueForgeWaveformControl : Control
 
     private FormattedText? _mixLabel;
     private double _dragMixTime;
-    private bool _mixTipShown;
+    private bool _mixTipShown, _gripTipShown;
 
     private double MixHandleWidth => (_mixLabel?.Width ?? 0) + 12;
 
@@ -646,6 +669,9 @@ public class CueForgeWaveformControl : Control
         _staticDirty = false;
     }
 
+    /// <summary>Once a stored point is wider than two pixels it is just a block: time to draw the real detail.</summary>
+    public static bool NeedsDetail(double width, double zoom, int storedPoints) => storedPoints > 0 && width * zoom / storedPoints > 2;
+
     /// <summary>Writes background + onset tint + RGB waveform columns into a pixel buffer.</summary>
     private void RenderWavePixels(int w, int h, double scale)
     {
@@ -666,6 +692,12 @@ public class CueForgeWaveformControl : Control
         bool hasWave = low is { Length: > 1 } && mid is { Length: > 0 } && high is { Length: > 0 } &&
                        mid.Length == low.Length && high.Length == low.Length && dur > 0;
         int n = hasWave ? low!.Length : 0;
+        double pointsPerSecond = hasWave ? n / dur : 0;
+        if (hasWave && Detail is { } detail && NeedsDetail(w, Zoom, n))
+        {
+            (low, mid, high) = (detail.Low, detail.Mid, detail.High);
+            pointsPerSecond = SLSKDONET.Services.Audio.WaveformDetail.PointsPerSecond;
+        }
         double centerY = h * 0.5;
         double maxHalf = h * 0.47;
 
@@ -690,7 +722,7 @@ public class CueForgeWaveformControl : Control
             int top = 0, bottom = -1, wavePixel = 0;
             if (hasWave && frac0 >= 0 && frac0 <= 1)
             {
-                double i0f = t0 / dur * n, i1f = t1 / dur * n;
+                double i0f = t0 * pointsPerSecond, i1f = t1 * pointsPerSecond;
                 // Preserve the strongest event in each collapsed column. Averaging here erased
                 // kick transients and the exact bass-return edge that makes a drop recognizable.
                 var column = WaveformColumnSampler.Sample(low!, mid!, high!, i0f, i1f);
@@ -1232,6 +1264,15 @@ public class CueForgeWaveformControl : Control
             return;
         }
 
+        if (OnGrip(pt))
+        {
+            _drag = DragKind.Track;
+            _dragMeet = MeetSeconds!.Value;
+            e.Pointer.Capture(this);
+            e.Handled = true;
+            return;
+        }
+
         var (kind, cue) = HitTest(pt);
         if (kind != DragKind.None && cue != null)
         {
@@ -1239,15 +1280,6 @@ public class CueForgeWaveformControl : Control
             _dragCue = cue;
             if (SelectCueCommand?.CanExecute(cue) == true) SelectCueCommand.Execute(cue);
             e.Pointer.Capture(this);
-            return;
-        }
-
-        if (CanMoveTrack)
-        {
-            _drag = DragKind.Track;
-            _dragMeet = MeetSeconds!.Value;
-            e.Pointer.Capture(this);
-            e.Handled = true;
             return;
         }
 
@@ -1306,6 +1338,13 @@ public class CueForgeWaveformControl : Control
                     ToolTip.SetTip(this, onMix ? $"{MixPointLabel}: drag to move · snaps to cues and the grid, Shift = free" : null);
                 }
                 if (onMix) { Cursor = HandleCursor; return; }
+                bool onGrip = OnGrip(pt);
+                if (onGrip != _gripTipShown)
+                {
+                    _gripTipShown = onGrip;
+                    ToolTip.SetTip(this, onGrip ? "Drag to slide this track under the line · snaps to cues and the grid, Shift = free" : null);
+                }
+                if (onGrip) { Cursor = HandleCursor; return; }
                 var (kind, _) = HitTest(pt);
                 Cursor = kind == DragKind.None ? ScrubCursor : HandleCursor;
                 SetHoverTip(kind != DragKind.None);
@@ -1602,7 +1641,7 @@ public class CueForgeWaveformControl : Control
             change.Property == SelectedPhraseIndexProperty ||
             change.Property == CompareDownbeatProperty || change.Property == MusicStartSecondsProperty ||
             change.Property == TrackDurationProperty || change.Property == BackgroundProperty ||
-            change.Property == WaveformLowProperty || change.Property == WaveformMidProperty ||
+            change.Property == DetailProperty || change.Property == WaveformLowProperty || change.Property == WaveformMidProperty ||
             change.Property == WaveformHighProperty || change.Property == EnergyCurveProperty ||
             change.Property == OnsetDensityCurveProperty ||
             change.Property == ShowEnergyCurveProperty || change.Property == ShowOnsetDensityProperty ||

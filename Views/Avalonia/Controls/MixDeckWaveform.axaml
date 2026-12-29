@@ -31,6 +31,7 @@
                 WaveformLow="{Binding WaveformLow}"
                 WaveformMid="{Binding WaveformMid}"
                 WaveformHigh="{Binding WaveformHigh}"
+                Detail="{Binding Detail}"
                 ShowPhraseSections="False"
                 ShowEnergyCurve="False"
                 ShowOnsetDensity="False"

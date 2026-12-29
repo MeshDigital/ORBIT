@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using Avalonia;
@@ -66,8 +66,8 @@ public sealed class CueForgeStageHeadlessTests
         m.Settle(open: true);
         double own = m.Stage.TrackMeetSeconds!.Value, other = m.Stage.Partner!.MeetSeconds!.Value, line = m.X(m.Own, own);
 
-        // Dragging a track moves it under the line; the line and the other track stay.
-        m.Drag(m.Own, 200, 260);
+        // The grip on the line slides a track under it; the line and the other track stay.
+        m.DragGrip(m.Own, 60);
         Assert.NotEqual(own, m.Stage.TrackMeetSeconds!.Value, 1);
         Assert.Equal(other, m.Stage.Partner!.MeetSeconds!.Value, 3);
         Assert.Equal(line, m.X(m.Own, m.Stage.TrackMeetSeconds!.Value), 0);
@@ -75,7 +75,7 @@ public sealed class CueForgeStageHeadlessTests
         m.Click("StageUndoButton");
         Assert.Equal(own, m.Stage.TrackMeetSeconds!.Value, 2);
 
-        m.Drag(m.Other, 200, 140);
+        m.DragGrip(m.Other, -60);
         Assert.Equal(own, m.Stage.TrackMeetSeconds!.Value, 2);
         Assert.NotEqual(other, m.Stage.Partner!.MeetSeconds!.Value, 1);
         m.AssertLinked();
@@ -84,6 +84,11 @@ public sealed class CueForgeStageHeadlessTests
         double before = m.Stage.TrackMeetSeconds!.Value;
         m.Press(m.Own, 420);
         Assert.Equal(m.TimeAt(m.Own, 420), m.Vm.CurrentPlayPosition, 2);
+        Assert.Equal(before, m.Stage.TrackMeetSeconds!.Value, 3);
+
+        // Anywhere else a drag moves the playhead, as with one track.
+        m.Drag(m.Own, 200, 260);
+        Assert.Equal(m.TimeAt(m.Own, 260), m.Vm.CurrentPlayPosition, 1);
         Assert.Equal(before, m.Stage.TrackMeetSeconds!.Value, 3);
 
         // A cue you click is where they meet now, and the sentence names it.
@@ -103,6 +108,36 @@ public sealed class CueForgeStageHeadlessTests
         m.S.Window.KeyPress(Key.Z, RawInputModifiers.Control, PhysicalKey.Z, null);
         m.S.PumpUi(5);
         Assert.Equal(cue, m.Stage.TrackMeetSeconds!.Value, 2);
+    });
+
+    [Fact]
+    public void TheCloseUp_MovesTheSelectedCueExactly_AndTheTenMillisecondButtonsAreThere() => InStage(m =>
+    {
+        m.Click("FirstOnlyButton");
+        m.Vm.Session.SnapToGrid = true;
+        m.Vm.Session.AddCueAtCommand.Execute(60.0).Subscribe();
+        var cue = m.Vm.Session.SelectedCue!;
+        m.S.PumpUi(5);
+        var closeUp = m.Page.FindControl<CueCloseUpControl>("CueCloseUp")!;
+        Assert.True(closeUp.IsEffectivelyVisible && closeUp.Bounds.Width > 100, $"{closeUp.Bounds}");
+        Assert.Equal(cue.Timestamp, closeUp.CueSeconds, 6);
+
+        // Pulling the sound to the right puts an earlier moment under the line. It doesn't snap back.
+        double at = cue.Timestamp, perPixel = closeUp.SpanSeconds / closeUp.Bounds.Width;
+        Point On(double x) => closeUp.TranslatePoint(new Point(x, 30), m.S.Window)!.Value;
+        m.S.Window.MouseDown(On(80), MouseButton.Left);
+        m.S.Window.MouseMove(On(90), RawInputModifiers.LeftMouseButton);
+        m.S.PumpUi(2);
+        Assert.Equal(at, cue.Timestamp, 6); // nothing moves until you let go
+        m.S.Window.MouseUp(On(90), MouseButton.Left);
+        m.S.PumpUi(3);
+        Assert.Equal(at - 10 * perPixel, cue.Timestamp, 4);
+
+        at = cue.Timestamp;
+        m.Click("FineLaterButton");
+        Assert.Equal(at + 0.010, cue.Timestamp, 4);
+        m.Click("FineEarlierButton");
+        Assert.Equal(at, cue.Timestamp, 4);
     });
 
     [Fact]
@@ -508,6 +543,14 @@ public sealed class CueForgeStageHeadlessTests
             S.Window.MouseDown(At(w, from), MouseButton.Left);
             for (int i = 1; i <= 5; i++) { S.Window.MouseMove(At(w, from + (to - from) * i / 5), RawInputModifiers.LeftMouseButton); S.PumpUi(2); }
             S.Window.MouseUp(At(w, to), MouseButton.Left);
+            S.PumpUi(3);
+        }
+        public void DragGrip(CueForgeWaveformControl w, double by)
+        {
+            double x = X(w, w.MeetSeconds!.Value), y = w.GripPoint.Y;
+            S.Window.MouseDown(At(w, x, y), MouseButton.Left);
+            for (int i = 1; i <= 5; i++) { S.Window.MouseMove(At(w, x + by * i / 5, y), RawInputModifiers.LeftMouseButton); S.PumpUi(2); }
+            S.Window.MouseUp(At(w, x + by, y), MouseButton.Left);
             S.PumpUi(3);
         }
         public void Click(string name)

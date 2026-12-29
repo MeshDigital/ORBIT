@@ -38,7 +38,12 @@ public sealed class MixDeckViewModel : ReactiveObject, IDisposable
         });
         TogglePlayCommand = ReactiveCommand.Create(TogglePlay);
         _mix.PropertyChanged += OnMixChanged;
+        _detail = new WaveformDetailLoader(mix.Logger, () => this.RaisePropertyChanged(nameof(Detail)));
     }
+
+    private readonly WaveformDetailLoader _detail;
+    /// <summary>This track's sound in fine steps, for when you zoom in.</summary>
+    public SLSKDONET.Services.Audio.WaveformDetail? Detail => _detail.Detail;
 
     public TrackCueEditorViewModel Editor { get; }
     public CueEditorSession Session => Editor.Session;
@@ -402,6 +407,7 @@ public sealed class MixDeckViewModel : ReactiveObject, IDisposable
             case nameof(MixTransitionViewModel.IncomingDurationSeconds) when !IsOutgoing:
                 foreach (var name in new[] { nameof(WaveformLow), nameof(WaveformMid), nameof(WaveformHigh), nameof(TrackDuration) })
                     this.RaisePropertyChanged(name);
+                _ = _detail.ShowAsync((IsOutgoing ? _mix.OutgoingTrack : _mix.IncomingTrack)?.Model.ResolvedFilePath);
                 break;
             case nameof(MixTransitionViewModel.OutgoingRegionEndSeconds) when IsOutgoing:
             case nameof(MixTransitionViewModel.IncomingRegionEndSeconds) when !IsOutgoing:
@@ -435,6 +441,7 @@ public sealed class MixDeckViewModel : ReactiveObject, IDisposable
     public void Dispose()
     {
         _mix.PropertyChanged -= OnMixChanged;
+        _detail.Dispose();
         Editor.Auditioned -= OnAuditioned;
     }
 }

@@ -700,6 +700,7 @@
                         WaveformLow="{Binding WaveformLow}"
                         WaveformMid="{Binding WaveformMid}"
                         WaveformHigh="{Binding WaveformHigh}"
+                        Detail="{Binding WaveformDetail}"
                         EnergyCurve="{Binding EnergyCurveData}"
                         OnsetDensityCurve="{Binding OnsetDensityCurveData}"
                         ShowEnergyCurve="{Binding ShowEnergyCurve}"
@@ -1185,7 +1186,43 @@
 
                                     <StackPanel Spacing="4">
                                         <TextBlock Classes="section" Text="MOVE"/>
-                                        <StackPanel Orientation="Horizontal" Spacing="4">
+                                        <!-- V2: the sound around the cue, and the 10 ms steps next to the others. -->
+                                        <StackPanel x:Name="CloseUpGroup" Spacing="4" IsVisible="{Binding Stage.IsEnabled, FallbackValue=False}">
+                                            <Border views:DarkScope.IsOn="True" Classes="inset" Padding="0" Height="72" ClipToBounds="True">
+                                                <Panel>
+                                                    <ctrl:CueCloseUpControl x:Name="CueCloseUp"
+                                                        AutomationProperties.Name="The sound around the selected cue"
+                                                        ToolTip.Tip="The line is the cue. Drag the sound under it to move the cue exactly, click to hear it, scroll to look closer."
+                                                        IsEnabled="{Binding !Session.IsCueSetProtected}"
+                                                        Detail="{Binding WaveformDetail}"
+                                                        CueSeconds="{Binding Session.SelectedCue.Timestamp, FallbackValue=0}"
+                                                        DurationSeconds="{Binding TrackDuration}"
+                                                        PlaySeconds="{Binding CurrentPlayPosition}"
+                                                        Bpm="{Binding GridBpm}"
+                                                        GridOffset="{Binding GridOffset}"
+                                                        BeatTimes="{Binding VariableBeatTimes}"
+                                                        CueBrush="{Binding Session.SelectedCue.Color, Converter={StaticResource HexBrush}, FallbackValue={x:Null}}"
+                                                        LowBrush="{StaticResource BrushStemBass}"
+                                                        RestBrush="{StaticResource BrushBorder2}"
+                                                        BeatBrush="{StaticResource BrushText3}"
+                                                        Foreground="{StaticResource BrushText0}"
+                                                        MovedCommand="{Binding MoveSelectedCueCommand}"
+                                                        ClickedCommand="{Binding AuditionCueCommand}"
+                                                        ClickedParameter="{Binding Session.SelectedCue}"/>
+                                                    <TextBlock Classes="caption muted" Text="{Binding WaveformDetailNote}" IsHitTestVisible="False"
+                                                               HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="8,4"/>
+                                                </Panel>
+                                            </Border>
+                                            <Grid ColumnDefinitions="*,4,*,4,*" RowDefinitions="Auto,4,Auto">
+                                                <Button Classes="secondary small" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="−1 bar" Command="{Binding Session.NudgeCueCommand}" CommandParameter="-bar" ToolTip.Tip="1 bar earlier (Shift+Left)"/>
+                                                <Button Grid.Column="2" Classes="secondary small" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="−1 beat" Command="{Binding Session.NudgeCueCommand}" CommandParameter="-beat" ToolTip.Tip="1 beat earlier (Left)"/>
+                                                <Button x:Name="FineEarlierButton" Grid.Column="4" Classes="secondary small" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="−10 ms" Command="{Binding Session.NudgeCueCommand}" CommandParameter="-fine" ToolTip.Tip="10 ms earlier (Ctrl+Left)"/>
+                                                <Button Grid.Row="2" Classes="secondary small" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="+1 bar" Command="{Binding Session.NudgeCueCommand}" CommandParameter="+bar" ToolTip.Tip="1 bar later (Shift+Right)"/>
+                                                <Button Grid.Row="2" Grid.Column="2" Classes="secondary small" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="+1 beat" Command="{Binding Session.NudgeCueCommand}" CommandParameter="+beat" ToolTip.Tip="1 beat later (Right)"/>
+                                                <Button x:Name="FineLaterButton" Grid.Row="2" Grid.Column="4" Classes="secondary small" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="+10 ms" Command="{Binding Session.NudgeCueCommand}" CommandParameter="+fine" ToolTip.Tip="10 ms later (Ctrl+Right)"/>
+                                            </Grid>
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding !Stage.IsEnabled, FallbackValue=True}">
                                             <Button Classes="secondary small" Content="−1 bar" Command="{Binding Session.NudgeCueCommand}" CommandParameter="-bar" ToolTip.Tip="1 bar earlier (Shift+Left)"/>
                                             <Button Classes="secondary small" Content="−1 beat" Command="{Binding Session.NudgeCueCommand}" CommandParameter="-beat" ToolTip.Tip="1 beat earlier (Left); Ctrl+Left = 10 ms"/>
                                             <Button Classes="secondary small" Content="+1 beat" Command="{Binding Session.NudgeCueCommand}" CommandParameter="+beat" ToolTip.Tip="1 beat later (Right); Ctrl+Right = 10 ms"/>

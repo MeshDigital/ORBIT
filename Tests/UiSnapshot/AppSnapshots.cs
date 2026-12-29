@@ -278,6 +278,13 @@ static partial class AppSnapshots
                 yield return ("v2-open", () => forge.Stage!.Open());
                 foreach (var tool in Enum.GetValues<CueForgeTool>().Skip(1)) yield return ($"v2-{tool}", () => forge.Stage!.Tool = tool);
                 yield return ("v2-one", () => { forge.Stage!.ShowsOutgoingOnly = true; forge.Session.SelectedCue = forge.Session.Cues.FirstOrDefault(); });
+                yield return ("v2-close", () =>
+                {
+                    if (forge.Session.Cues.FirstOrDefault(c => c.Name.Contains("Drop")) is not { } drop) return;
+                    forge.Session.SelectedCue = drop;
+                    forge.WaveformZoom = 24;
+                    forge.WaveformScroll = drop.Timestamp / forge.TrackDuration - 0.5 / 24;
+                });
                 yield return ("v2-one-tracks", () => forge.IsBrowserOpen = true);
                 yield return ("v2-one-second", () => { forge.IsBrowserOpen = false; forge.Stage!.ShowsIncomingOnly = true; });
                 yield return ("v2-back", () => { forge.Stage!.ShowsOutgoingOnly = true; WorkstationSnapshots.Settle(() => Dispatcher.UIThread.RunJobs(), 1500); forge.Stage.ShowsBoth = true; });
@@ -555,7 +562,9 @@ static partial class AppSnapshots
             var title = baseTitle + versions[i / Music.Length];
             var flac = i % 4 != 2;
             var path = Path.Combine(folder, $"{i:00}.{(flac ? "flac" : "mp3")}");
-            File.WriteAllBytes(path, new byte[4096]);
+            // SNAP_SOUND: the first tracks can really be heard, for the views that show the sound itself.
+            if (i < 4 && Environment.GetEnvironmentVariable("SNAP_SOUND") != null) WriteDrums(path = Path.ChangeExtension(path, ".wav"), bpm);
+            else File.WriteAllBytes(path, new byte[4096]);
             var analysed = i % 9 != 8;
             db.LibraryEntries.Add(new LibraryEntryEntity
             {
@@ -595,7 +604,7 @@ static partial class AppSnapshots
                 {
                     Id = Guid.NewGuid(), PlaylistId = list.Id, TrackUniqueHash = missing ? $"{list.SourceTitle}-{i}" : $"t{index}", Artist = artist,
                     Title = missing ? $"{title} (Edit {i})" : title + versions[index / Music.Length], Album = album, SortOrder = i, BPM = missing ? null : bpm, MusicalKey = missing ? null : key,
-                    Energy = missing ? null : energy / 10.0, PrimaryGenre = genre, ResolvedFilePath = missing ? "" : Path.Combine(folder, $"{index:00}.{(index % 4 != 2 ? "flac" : "mp3")}"),
+                    Energy = missing ? null : energy / 10.0, PrimaryGenre = genre, ResolvedFilePath = missing ? "" : Path.Combine(folder, $"{index:00}.{(index < 4 && Environment.GetEnvironmentVariable("SNAP_SOUND") != null ? "wav" : index % 4 != 2 ? "flac" : "mp3")}"),
                     Format = index % 4 != 2 ? "flac" : "mp3", Bitrate = index % 4 != 2 ? 987 : 320, Status = missing ? TrackStatus.Missing : TrackStatus.Downloaded,
                     AvailabilityState = missing ? TrackAvailabilityState.Ghost : TrackAvailabilityState.Ready, AlbumArtUrl = covers[index % covers.Length],
                     CanonicalDuration = (int)Duration * 1000, AddedAt = DateTime.UtcNow.AddDays(-3), CompletedAt = missing ? null : DateTime.UtcNow.AddDays(-2), CuePointCount = missing ? 0 : 4,
@@ -670,6 +679,22 @@ static partial class AppSnapshots
             foreach (var (text, count) in _seen.ToArray().OrderByDescending(p => p.Value))
                 Console.WriteLine($"PROBLEM {page} x{count} {text[..Math.Min(text.Length, 400)]}");
             _seen.Clear();
+        }
+    }
+
+    /// <summary>Five minutes of kick, bass and hats at this tempo, the first beat at 0.</summary>
+    private static void WriteDrums(string path, double bpm)
+    {
+        const int Rate = 22050;
+        var random = new Random(1);
+        using var writer = new NAudio.Wave.WaveFileWriter(path, new NAudio.Wave.WaveFormat(Rate, 16, 1));
+        for (int i = 0; i < 300 * Rate; i++)
+        {
+            double t = (double)i / Rate, beat = t * bpm / 60, inBeat = beat % 1 * 60 / bpm, inHalf = beat % 0.5 * 60 / bpm;
+            double kick = Math.Sin(2 * Math.PI * (50 * inBeat + 6 * (1 - Math.Exp(-inBeat * 30)))) * Math.Exp(-inBeat * 14);
+            double hat = (random.NextDouble() * 2 - 1) * Math.Exp(-inHalf * 60) * 0.25;
+            double pad = Math.Sin(2 * Math.PI * 440 * t) * 0.08;
+            writer.WriteSample((float)Math.Clamp(kick * 0.7 + hat + pad, -1, 1));
         }
     }
 }

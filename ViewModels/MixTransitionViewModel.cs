@@ -29,6 +29,7 @@ namespace SLSKDONET.ViewModels;
 public partial class MixTransitionViewModel : ReactiveObject, IDisposable
 {
     private readonly ILogger<MixTransitionViewModel> _logger;
+    internal ILogger Logger => _logger;
     private readonly ILibraryService _libraryService;
     private readonly IEventBus _eventBus;
     private readonly ArtworkCacheService _artworkCache;

@@ -447,7 +447,7 @@ public sealed class CueForgeStageViewModel : ReactiveObject, IMixLane, IDisposab
 
     // ── Where they meet ───────────────────────────────────────────────────
 
-    /// <summary>The Mix tab arranges the open track: dragging slides it, a click on a cue makes the tracks meet there.
+    /// <summary>The Mix tab arranges the open track: the grip on the line slides it, a click on a cue makes the tracks meet there.
     /// On the other tabs its waveform works as it always did.</summary>
     public bool ArrangesTrack => IsLinked && IsMixTool;
 
@@ -472,7 +472,7 @@ public sealed class CueForgeStageViewModel : ReactiveObject, IMixLane, IDisposab
 
     public bool HasUnsavedChanges => HasPair && (_editor!.IsDirty || _host.Session.IsDirty || Partner!.Session.IsDirty);
     public string StateText => !HasPair ? "" : (HasUnsavedChanges ? "Unsaved changes" : _editor!.SaveStateText)
-        + (IsClosed ? " · click a cue to edit" : ArrangesTrack ? " · drag a track or click a cue to set where they meet" : "");
+        + (IsClosed ? " · click a cue to edit" : ArrangesTrack ? " · drag the handle or click a cue to set where they meet" : "");
 
     /// <summary>A cue on the open track's waveform was clicked in the Mix tab.</summary>
     public void MeetTrackAt(double seconds) => MeetAt(EditsOutgoing, seconds);
