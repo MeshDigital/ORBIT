@@ -175,13 +175,36 @@ public sealed class HoldLoopTests : IDisposable
     }
 
     [Theory]
-    [InlineData(40, 20, 40)]   // room enough: nothing moves
-    [InlineData(20, 21, 36)]   // one phrase (8 bars of 2 s) later
-    [InlineData(20, 50, 52)]   // two phrases
-    [InlineData(20, 58, 60)]   // no phrase fits before the end: a bar
-    [InlineData(20, 61, 20)]   // no room at all: as planned
-    public void StartAfterPreviousMix_KeepsThePhrase(double planned, double mixedIn, double expected) =>
-        Assert.Equal(expected, AudioPlayerService.StartAfterPreviousMix(planned, mixedIn, 120, 60, at => at), 6);
+    [InlineData(40, 20, 40.0)]   // room enough: nothing moves
+    [InlineData(20, 21, 36.0)]   // one phrase (8 bars of 2 s) later
+    [InlineData(20, 50, 52.0)]   // two phrases
+    [InlineData(20, 58, 60.0)]   // no phrase fits before the end: a bar
+    [InlineData(20, 61, null)] // no room at all
+    public void StartAfterPreviousMix_KeepsThePhrase(double planned, double mixedIn, double? expected) =>
+        Assert.Equal(expected, AudioPlayerService.StartAfterPreviousMix(planned, mixedIn, 120, 60, at => at));
+
+    /// <summary>Found in the app: a 48-bar mix out of a track with 14 bars left started at once, and that track
+    /// ended before the bass had changed hands. It echoes out on its last phrase now.</summary>
+    [Fact]
+    public void AThirdTrackWhoseMixNoLongerFits_ComesInOnAShortEchoOut()
+    {
+        using var sut = NewPlayer();
+        sut.Play(Bars(60), fileBpm: 120);
+        Arm(sut, Bars(48), 20, new HoldLoopSettings(HoldLoopPlacement.During, 1, 8)); // track 2 is 24 bars, 10 of them mixed in
+        Render(() => sut.LiveMix?.IsRunning == true, 30);
+        Render(() => sut.LiveMix is null, 40);
+
+        var third = Silent(60);
+        sut.PreloadNext(third);
+        sut.SetPendingTransitionForNext(third, TransitionPresetLibrary.Build("Drop Sync", durationBarsOverride: 16), 120, 4 * Bar, 0, "Drop Sync", 120);
+        Assert.Equal("EchoOut", sut.LiveMix!.PresetName);
+        Assert.Equal(20 * Bar, sut.ScheduledMixStartSeconds!.Value, 2); // bar 4 and two phrases on; four bars are left
+        Assert.Equal(4 * Bar, sut.ScheduledMixDurationSeconds!.Value, 2);
+
+        sut.Position = 1f / 48; // back by hand: the planned mix fits again
+        Assert.Equal("Drop Sync", sut.LiveMix!.PresetName);
+        Assert.Equal(4 * Bar, sut.ScheduledMixStartSeconds!.Value, 2);
+    }
 
     /// <summary>The position shown behind a delayed (Bluetooth) output goes round with the loop too.</summary>
     [Fact]

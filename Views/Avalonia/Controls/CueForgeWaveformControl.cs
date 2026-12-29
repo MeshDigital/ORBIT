@@ -375,7 +375,7 @@ public class CueForgeWaveformControl : Control
 
     private static readonly IBrush RulerBrush = new SolidColorBrush(Color.FromArgb(255, 18, 19, 22)).ToImmutable();
     private static readonly IBrush RulerTextBrush = new SolidColorBrush(Color.FromArgb(200, 168, 173, 181)).ToImmutable();
-    private static readonly IBrush LabelBgBrush = new SolidColorBrush(Color.FromArgb(200, 15, 16, 18)).ToImmutable();
+    internal static readonly IBrush LabelBgBrush = new SolidColorBrush(Color.FromArgb(200, 15, 16, 18)).ToImmutable();
     private static readonly IBrush LabelTextBrush = new SolidColorBrush(Color.FromArgb(255, 232, 234, 237)).ToImmutable();
     private static readonly IBrush FlagTextBrush = new SolidColorBrush(Color.FromArgb(255, 15, 16, 18)).ToImmutable();
     private static readonly IBrush SelectionBrush = new SolidColorBrush(Color.FromArgb(40, 255, 255, 255)).ToImmutable();

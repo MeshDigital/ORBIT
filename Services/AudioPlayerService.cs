@@ -748,11 +748,26 @@ namespace SLSKDONET.Services
                 : Math.Max(0, totalSeconds - effectiveSeconds);
 
             double speed = Math.Max(0.01, current.VariSpeed?.Speed ?? 1.0);
+            string? presetName = next.PendingTransitionPresetName;
+            var enhanced = next.PendingEnhancedPlan;
             SLSKDONET.Engine.Transitions.HoldLoopSpan? LoopAt(double mixOut) =>
                 pendingTransition?.HoldLoop?.Resolve(mixOut, effectiveSeconds * speed, next.PendingSourceBpm ?? 0, totalSeconds);
             if (current.MixedInUntil is { } mixedIn && next.PendingSourceBpm is > 0)
-                plannedStartSeconds = StartAfterPreviousMix(plannedStartSeconds, mixedIn, next.PendingSourceBpm.Value,
-                    LatestMixStart(double.MaxValue, totalSeconds, effectiveSeconds * speed), at => LoopAt(at)?.Start ?? at);
+            {
+                double bpm = next.PendingSourceBpm.Value, planned = plannedStartSeconds;
+                if (StartAfterPreviousMix(planned, mixedIn, bpm, LatestMixStart(double.MaxValue, totalSeconds, effectiveSeconds * speed),
+                        at => LoopAt(at)?.Start ?? at) is { } start)
+                    plannedStartSeconds = start;
+                else if (pendingTransition != null)
+                {
+                    // The planned mix is longer than what is left of this track, which would run out halfway:
+                    // echo out on the last phrase instead.
+                    pendingTransition = SLSKDONET.Services.Timeline.TransitionPresetLibrary.BuildUnreadyFallback();
+                    (presetName, enhanced) = ("EchoOut", null);
+                    effectiveSeconds = pendingTransition.DurationBeats * 60.0 / Math.Max(1, bpm * speed);
+                    plannedStartSeconds = LastPhraseStart(planned, mixedIn, bpm, LatestMixStart(double.MaxValue, totalSeconds, effectiveSeconds * speed));
+                }
+            }
             // The loop is set first: what it really adds (nothing, once playback is past its start) moves the mix.
             current.Hold?.Set(LoopAt(plannedStartSeconds));
             var loop = current.Hold?.Active;
@@ -783,8 +798,8 @@ namespace SLSKDONET.Services
                 PlannedSpeed = pendingTransition != null && next.PendingSourceBpm is > 0 ? speed : null,
                 DurationFrames = durationFrames,
                 Region = region,
-                PresetName = next.PendingTransitionPresetName,
-                Enhanced = next.PendingEnhancedPlan,
+                PresetName = presetName,
+                Enhanced = enhanced,
                 DurationSeconds = effectiveSeconds,
                 FilterStartHz = pendingTransition?.FilterStartFrequency ?? 20_000f,
                 FilterEndHz = pendingTransition?.FilterEndFrequency ?? 300f,
@@ -930,16 +945,25 @@ namespace SLSKDONET.Services
         /// <summary>
         /// The mix into this track ran on past the point where the mix out of it was planned (a loop made it
         /// longer): the next one waits for the same place in a later phrase, so it isn't started halfway or
-        /// on top of the last one. Without room for that it takes the last bar that fits.
+        /// on top of the last one. Null when it no longer fits in the track.
         /// </summary>
-        internal static double StartAfterPreviousMix(double planned, double mixedInUntil, double bpm, double latest, Func<double, double> firstMoment)
+        internal static double? StartAfterPreviousMix(double planned, double mixedInUntil, double bpm, double latest, Func<double, double> firstMoment)
         {
             if (firstMoment(planned) >= mixedInUntil - 0.05) return planned;
             double bar = 240.0 / bpm;
             foreach (int bars in new[] { 8, 4, 1 })
                 for (double at = planned + bars * bar; at <= latest; at += bars * bar)
                     if (firstMoment(at) >= mixedInUntil) return at;
-            return planned;
+            return null;
+        }
+
+        /// <summary>The last start, whole phrases (else bars) after <paramref name="planned"/>, that still fits.</summary>
+        internal static double LastPhraseStart(double planned, double mixedInUntil, double bpm, double latest)
+        {
+            double bar = 240.0 / bpm;
+            foreach (int bars in new[] { 8, 1 })
+                if (planned + Math.Floor((latest - planned) / (bars * bar)) * bars * bar is var at && at >= mixedInUntil && at <= latest) return at;
+            return latest;
         }
 
         /// <summary>Largest tempo change applied to match an incoming track (6 % ≈ one semitone).</summary>

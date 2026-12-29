@@ -364,8 +364,10 @@ public sealed class TransitionOverlayControl : Control, global::Avalonia.Renderi
             if (pass >= 6)
                 for (double x = x0 + pass; x < x1 - 1; x += pass) ctx.DrawLine(_outStemPen, new Point(x, RulerHeight), new Point(x, h));
         }
-        if (Label(model.LoopLabel) is { } name)
-            ctx.DrawText(name, new Point(Math.Clamp(x0 + 4, 0, Math.Max(0, w - name.Width)), RulerHeight + CueLabelHeight + 2));
+        if (Label(model.LoopLabel) is not { } name) return;
+        double x2 = Math.Clamp(x0 + 5, 0, Math.Max(0, w - name.Width - 6)), y = RulerHeight + CueLabelHeight + 2;
+        ctx.FillRectangle(CueForgeWaveformControl.LabelBgBrush, new Rect(x2, y, name.Width + 6, name.Height + 2), 2);
+        ctx.DrawText(name, new Point(x2 + 3, y + 1));
     }
 
     private const double CueLabelHeight = 13, CueTick = 18;
