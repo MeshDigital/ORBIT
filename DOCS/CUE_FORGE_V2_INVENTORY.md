@@ -97,7 +97,7 @@ without a mix looks the same. With both tracks in view, "Mix | Cues" at the star
 and the mix's own: technique, length, the loop that holds a track, and where each track starts. Zoom and follow stand
 beside the overview.
 
-At 1180 × 760 with the track list open the toolbar is one row, both tracks have a waveform, and the tools scroll a little.
+At 1180 × 760 with the track list open the toolbar is one row, both tracks have a waveform, and the tools scroll a little. That still holds at 1024 × 720 without the list.
 
 The track list on the left starts closed and is remembered as you leave it.
 

@@ -29,10 +29,12 @@
         <ScrollViewer VerticalScrollBarVisibility="Auto">
             <Grid x:Name="Halves" ColumnDefinitions="2*,3*" RowDefinitions="Auto,Auto" Margin="16,8">
                 <Panel x:Name="CuePart" Margin="0,0,16,0">
-                    <StackPanel VerticalAlignment="Center" Spacing="8" MaxWidth="320" IsVisible="{Binding !Session.HasSelectedCue}">
+                    <StackPanel VerticalAlignment="Center" Spacing="8" MaxWidth="360" IsVisible="{Binding !Session.HasSelectedCue}">
                         <TextBlock Classes="h3" Text="Pick a cue" IsVisible="{Binding !!Session.Cues.Count}" HorizontalAlignment="Center"/>
                         <TextBlock Classes="h3" Text="No cues yet" IsVisible="{Binding !Session.Cues.Count}" HorizontalAlignment="Center"/>
-                        <TextBlock Classes="caption" TextWrapping="Wrap" TextAlignment="Center"
+                        <TextBlock Classes="caption" TextWrapping="Wrap" TextAlignment="Center" IsVisible="{Binding !Session.Cues.Count}"
+                                   Text="Press Regenerate above the waveform and ORBIT places them. Or click the waveform, then press A for a cue or D for a drop."/>
+                        <TextBlock Classes="caption" TextWrapping="Wrap" TextAlignment="Center" IsVisible="{Binding !!Session.Cues.Count}"
                                    Text="Click a cue to hear it and move it exactly. Or click the waveform, then press A for a cue or D for a drop."/>
                     </StackPanel>
                     <StackPanel Spacing="4" IsVisible="{Binding Session.HasSelectedCue}">
@@ -99,7 +101,7 @@
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="x:String">
                                         <Button Classes="swatch" Background="{Binding Converter={StaticResource HexBrush}}" Margin="0,0,4,0"
-                                                ToolTip.Tip="{Binding}"
+                                                ToolTip.Tip="{Binding Converter={x:Static conv:CueColorNameConverter.Instance}}"
                                                 Command="{ReflectionBinding #Root.DataContext.Session.SetSelectedCueColorCommand}"
                                                 CommandParameter="{Binding}"/>
                                     </DataTemplate>
@@ -183,7 +185,7 @@
                                 <Button.Flyout>
                                     <Flyout Placement="TopEdgeAlignedLeft">
                                         <ScrollViewer MaxHeight="480" VerticalScrollBarVisibility="Auto">
-                                            <ctrl:CueRulesPanel Width="304"/>
+                                            <ctrl:CueRulesPanel Width="336"/>
                                         </ScrollViewer>
                                     </Flyout>
                                 </Button.Flyout>

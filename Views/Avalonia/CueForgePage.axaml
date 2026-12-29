@@ -1029,7 +1029,7 @@
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate x:DataType="x:String">
                                                     <Button Classes="swatch" Background="{Binding Converter={StaticResource HexBrush}}"
-                                                            ToolTip.Tip="{Binding}"
+                                                            ToolTip.Tip="{Binding Converter={x:Static conv:CueColorNameConverter.Instance}}"
                                                             Command="{ReflectionBinding #Root.DataContext.Session.SetSelectedCueColorCommand}"
                                                             CommandParameter="{Binding}"/>
                                                 </DataTemplate>

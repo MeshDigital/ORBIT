@@ -43,6 +43,7 @@ public partial class CueForgePage : UserControl
         TrackFacts.SizeChanged += (_, _) => FitHeader();
         HeaderBorder.SizeChanged += (_, _) => FitHeader();
         ReturnButton.SizeChanged += (_, _) => FitHeader();
+        CueStrip.SizeChanged += (_, _) => ApplyDockVisibility(); // cues without a pad add a row
         LyricLane.ContextRequested += OnLyricContextRequested;
         MixOverlay.PointerPressed += (_, e) => _overlayPressed = e.GetCurrentPoint(StageOverlay).Properties.IsLeftButtonPressed;
         MixOverlay.PointerReleased += OnOverlayReleased;
@@ -91,7 +92,7 @@ public partial class CueForgePage : UserControl
                 .Skip(1)
                 .Subscribe(_ => Dispatcher.UIThread.Post(() => Focus()));
             _cueSelectionSubscription = _vm.WhenAnyValue(x => x.Session.SelectedCue)
-                .Subscribe(cue => Dispatcher.UIThread.Post(() => { if (cue != null) CueRows.Show(cue); }));
+                .Subscribe(cue => Dispatcher.UIThread.Post(() => { if (cue == null) return; CueRows.Show(cue); CueStrip.Show(cue); }));
             _dockSubscription = _vm.WhenAnyValue(x => x.IsPreparationDockOpen)
                 .Subscribe(_ => ApplyDockVisibility());
         }
@@ -124,10 +125,10 @@ public partial class CueForgePage : UserControl
 
     private void ApplyResponsiveLayout()
     {
-        bool compactToolbar = CueForgeResponsiveLayout.UseCompactToolbar(WorkspaceGrid.Bounds.Width);
+        bool compactToolbar = CueForgeResponsiveLayout.UseCompactToolbar(WorkspaceGrid.Bounds.Width, IsStage);
         ToolbarBorder.Classes.Set("compact-toolbar", compactToolbar);
         ToolbarBorder.Classes.Set("compact-stage", compactToolbar && IsStage); // V2 keeps one row there
-        ToolbarBorder.Classes.Set("tight-toolbar", CueForgeResponsiveLayout.UseTightToolbar(WorkspaceGrid.Bounds.Width));
+        ToolbarBorder.Classes.Set("tight-toolbar", !compactToolbar && CueForgeResponsiveLayout.UseTightToolbar(WorkspaceGrid.Bounds.Width));
         PreparationButton.IsVisible = !compactToolbar;
         DockToggleButton.IsVisible = !compactToolbar;
         ToolbarOverflowButton.IsVisible = compactToolbar;
@@ -675,7 +676,7 @@ public partial class CueForgePage : UserControl
             };
             colours.Items.Add(new MenuItem
             {
-                Header = h,
+                Header = Services.Rekordbox.RekordboxCueColors.NameOf(h),
                 Icon = swatch,
                 Command = ReactiveCommand.Create(() =>
                 {

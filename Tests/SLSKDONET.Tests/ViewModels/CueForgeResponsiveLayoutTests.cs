@@ -1,3 +1,4 @@
+using System.Linq;
 using SLSKDONET.ViewModels;
 using Xunit;
 
@@ -5,6 +6,18 @@ namespace SLSKDONET.Tests.ViewModels;
 
 public class CueForgeResponsiveLayoutTests
 {
+    [Theory]
+    [InlineData(2000, 200)] // plenty: as wide as a title needs
+    [InlineData(300, 138)]
+    [InlineData(0, 104)]
+    public void TheSideButtons_ShareTheRoomBesideTheMiddle(double room, double width) =>
+        Assert.Equal(width, CueForgeResponsiveLayout.StageSideWidth(room));
+
+    [Fact]
+    public void EveryCueColour_HasAName() =>
+        Assert.Equal(new[] { "Red", "Orange", "Yellow", "Green", "Teal", "Blue", "Purple", "Pink" },
+            CueEditorSession.CueColorSwatches.Select(SLSKDONET.Services.Rekordbox.RekordboxCueColors.NameOf));
+
     [Theory]
     [InlineData(1400, false)]
     [InlineData(1000, false)]

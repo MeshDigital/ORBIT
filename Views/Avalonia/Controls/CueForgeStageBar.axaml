@@ -18,11 +18,7 @@
             <Setter Property="FirstBrush" Value="{StaticResource BrushOverlayOutgoing}"/>
             <Setter Property="SecondBrush" Value="{StaticResource BrushOverlayIncoming}"/>
         </Style>
-        <Style Selector="Button.side"><Setter Property="Width" Value="152"/></Style>
         <!-- Beside the track list on a laptop: words only, so it stays one row. -->
-        <Style Selector="StackPanel.narrow Button.side"><Setter Property="Width" Value="104"/></Style>
-        <Style Selector="TextBlock.side-text"><Setter Property="MaxWidth" Value="112"/></Style>
-        <Style Selector="StackPanel.narrow TextBlock.side-text"><Setter Property="MaxWidth" Value="64"/></Style>
         <Style Selector="StackPanel.narrow ctrl|MixViewPicture"><Setter Property="IsVisible" Value="False"/></Style>
     </UserControl.Styles>
 
@@ -34,11 +30,11 @@
             <TextBlock x:Name="StageState" Classes="caption" Text="{Binding Stage.StateText}" VerticalAlignment="Center"/>
         </StackPanel>
         <Grid ColumnDefinitions="Auto,*,Auto">
-            <Button x:Name="MixBeforeButton" Classes="secondary small side" Classes.shown="{Binding Stage.IsBefore}" Command="{Binding Stage.MixBeforeCommand}"
+            <Button x:Name="MixBeforeButton" Classes="secondary small" Classes.shown="{Binding Stage.IsBefore}" Command="{Binding Stage.MixBeforeCommand}"
                     HorizontalContentAlignment="Center" VerticalAlignment="Center" ToolTip.Tip="The mix from the track before into this one">
                 <StackPanel Orientation="Horizontal" Spacing="4">
                     <PathIcon Data="{StaticResource icon_chevron_left}" Width="12" Height="12"/>
-                    <TextBlock Text="{Binding Stage.BeforeLabel}" Classes="side-text" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock x:Name="BeforeText" Text="{Binding Stage.BeforeLabel}" TextTrimming="CharacterEllipsis"/>
                 </StackPanel>
             </Button>
             <WrapPanel x:Name="StageControls" Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Center" IsVisible="{Binding Stage.HasPair}">
@@ -74,7 +70,7 @@
                         </RadioButton>
                     </StackPanel>
                 </Border>
-                <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                <StackPanel x:Name="MixButtons" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
                     <Button x:Name="TestMixButton" Classes="secondary small" Command="{Binding Stage.TestMixCommand}" Margin="0,0,4,0"
                             ToolTip.Tip="Hear this mix, as it is now (Ctrl+Space; Space while the mix is closed)">
                         <StackPanel Orientation="Horizontal" Spacing="8">
@@ -111,10 +107,10 @@
             </WrapPanel>
             <TextBlock Grid.Column="1" Classes="caption" Text="{Binding Stage.EmptyText}" IsVisible="{Binding Stage.HasNoPair}"
                        HorizontalAlignment="Center" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-            <Button x:Name="MixAfterButton" Grid.Column="2" Classes="secondary small side" Classes.shown="{Binding Stage.IsAfter}" Command="{Binding Stage.MixAfterCommand}"
+            <Button x:Name="MixAfterButton" Grid.Column="2" Classes="secondary small" Classes.shown="{Binding Stage.IsAfter}" Command="{Binding Stage.MixAfterCommand}"
                     HorizontalContentAlignment="Center" VerticalAlignment="Center" ToolTip.Tip="The mix from this track into the next one">
                 <StackPanel Orientation="Horizontal" Spacing="4">
-                    <TextBlock Text="{Binding Stage.AfterLabel}" Classes="side-text" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock x:Name="AfterText" Text="{Binding Stage.AfterLabel}" TextTrimming="CharacterEllipsis"/>
                     <PathIcon Data="{StaticResource icon_chevron_right}" Width="12" Height="12"/>
                 </StackPanel>
             </Button>

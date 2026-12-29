@@ -603,20 +603,22 @@ public class CueForgeWaveformControl : Control
 
     private readonly PlayerPen _playerPen = new();
 
-    /// <summary>A play line with its head, or an arrow at the edge it is beyond.</summary>
+    /// <summary>A play line with its head, or an arrow at the edge it is beyond, low on the waveform: in the ruler it covered a bar number.</summary>
     private void DrawLine(DrawingContext ctx, Size size, double seconds, IBrush brush, IPen pen)
     {
         double bottom = size.Height - PhraseMapHeight;
         double x = TimeToX(seconds, size.Width);
         if (x < 0)
         {
-            using (ctx.PushTransform(Matrix.CreateTranslation(2, RulerHeight / 2)))
+            ctx.FillRectangle(LabelBgBrush, new Rect(0, bottom - 18, 12, 16), 2);
+            using (ctx.PushTransform(Matrix.CreateTranslation(2, bottom - 10)))
                 ctx.DrawGeometry(brush, null, EdgeArrowLeft);
             return;
         }
         if (x > size.Width)
         {
-            using (ctx.PushTransform(Matrix.CreateTranslation(size.Width - 2, RulerHeight / 2)))
+            ctx.FillRectangle(LabelBgBrush, new Rect(size.Width - 12, bottom - 18, 12, 16), 2);
+            using (ctx.PushTransform(Matrix.CreateTranslation(size.Width - 2, bottom - 10)))
                 ctx.DrawGeometry(brush, null, EdgeArrowRight);
             return;
         }

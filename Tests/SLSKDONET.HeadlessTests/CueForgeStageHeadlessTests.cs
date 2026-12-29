@@ -513,11 +513,14 @@ public sealed class CueForgeStageHeadlessTests
 
     /// <summary>A small laptop with the track list open: one toolbar row, and a waveform for each track.</summary>
     [Theory]
+    [InlineData(1024, 720)]
     [InlineData(1180, 760)]
     [InlineData(1366, 768)]
     [InlineData(1440, 900)]
     public void InASmallWindow_BothTracksKeepAWaveform_AndEveryRowStaysOneRow(double width, double height) => InStage(m =>
     {
+        // Cues without a pad take a row of their own.
+        for (int i = 0; i < 9; i++) m.Vm.Session.Cues.Add(new SLSKDONET.Models.OrbitCue { Name = "Memory", Timestamp = 10 + i * 9, SlotIndex = -1 });
         (m.S.Window.Width, m.S.Window.Height) = (width, height);
         m.Vm.IsBrowserOpen = true;
         try
@@ -531,11 +534,15 @@ public sealed class CueForgeStageHeadlessTests
                 Assert.True(m.Own.Bounds.Height >= 64 && m.Other.Bounds.Height >= 64, $"{tool}: {m.Own.Bounds.Height} and {m.Other.Bounds.Height}");
             }
             m.Click("FirstOnlyButton");
+            if (width < 1180) m.Vm.IsBrowserOpen = false; // with the list the toolbar needs a second row here
             m.S.PumpUi(10);
             Assert.True(m.Own.Bounds.Height >= 120, $"one track: {m.Own.Bounds.Height}");
             Assert.InRange(m.Page.FindControl<Border>("ToolbarBorder")!.Bounds.Height, 1, 48);
             Assert.InRange(m.Named("StageControls").Bounds.Height, 1, 40);
             foreach (var name in new[] { "MixBeforeButton", "MixAfterButton", "SaveMixButton", "AllCuesButton" }) m.AssertInside(m.Named(name), m.Page, name);
+            // The side buttons use the room beside the middle, and never lie over it.
+            var middle = m.Named("StageControls");
+            Assert.True(m.Named("MixBeforeButton").Bounds.Right <= middle.Bounds.Left + 1 && middle.Bounds.Right <= m.Named("MixAfterButton").Bounds.Left + 1);
         }
         finally { m.Vm.IsBrowserOpen = false; }
     });
@@ -582,6 +589,32 @@ public sealed class CueForgeStageHeadlessTests
         m.S.PressKey(Key.F2);
         m.S.PumpUi(5);
         Assert.True(m.Page.FindControl<CueWorkbench>("Workbench")!.GetVisualDescendants().OfType<TextBox>().Single(t => t.Name == "CueNameBox").IsFocused);
+    });
+
+    [Fact]
+    public void TheCueList_IsNotCutOff_AndTheStripScrollsToTheSelectedCue() => InStage(m =>
+    {
+        m.Click("FirstOnlyButton");
+        var session = m.Vm.Session;
+        for (int i = 0; i < 12; i++) session.Cues.Add(new SLSKDONET.Models.OrbitCue { Name = "A memory cue " + i, Timestamp = 10 + i * 9, SlotIndex = -1 });
+        m.S.PumpUi(10);
+
+        var row = m.Named("LooseRow");
+        foreach (var cue in new[] { session.Cues[^1], session.Cues[0] })
+        {
+            session.SelectedCue = cue;
+            m.S.PumpUi(10);
+            var button = row.GetVisualDescendants().OfType<Button>().Single(b => b.DataContext is HotCuePadInfo pad && ReferenceEquals(pad.Cue, cue));
+            m.AssertInside(button, row, cue.Name);
+        }
+
+        var open = (Button)m.Named("AllCuesButton");
+        open.Flyout!.ShowAt(open);
+        m.S.PumpUi(10);
+        var list = (CueListView)((Flyout)open.Flyout).Content!;
+        var presenter = list.GetVisualAncestors().OfType<FlyoutPresenter>().First();
+        Assert.True(presenter.Bounds.Width >= list.Bounds.Width && list.Bounds.Width >= 560, $"{list.Bounds.Width} in {presenter.Bounds.Width}");
+        open.Flyout.Hide();
     });
 
     // ── Nothing of the classic page may be lost ───────────────────────────

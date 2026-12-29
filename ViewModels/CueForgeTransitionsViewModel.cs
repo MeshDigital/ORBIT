@@ -396,7 +396,7 @@ public sealed class CueForgeTransitionsViewModel : ReactiveObject, IDisposable
             }
             _openPair = (outgoing, incoming);
             RaisePair();
-            // "All cue tools" on a track opens it in the Cues view; Back reopens this transition.
+            // "Open this track" on a track opens it in the Cues view; Back reopens this transition.
             Inspector.CueForgeReturnFactory = () =>
             {
                 IsInspectorOpen = false;

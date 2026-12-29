@@ -28,8 +28,9 @@ public static class CueForgeResponsiveLayout
 
     public static bool UseTabs(double centerWidth) => centerWidth < TabbedWidthThreshold;
 
-    public static bool UseCompactToolbar(double workspaceWidth) =>
-        workspaceWidth > 0 && workspaceWidth < CompactToolbarWidthThreshold;
+    /// <summary>V2 gives up the toolbar's words sooner: a second row there costs a track its waveform.</summary>
+    public static bool UseCompactToolbar(double workspaceWidth, bool stage = false) =>
+        workspaceWidth > 0 && workspaceWidth < (stage ? 1100 : CompactToolbarWidthThreshold);
 
     /// <summary>From here the header has room for "Back to Library · All Tracks" in words beside a title.</summary>
     public const double HeaderRoomForReturnText = 560;
@@ -51,13 +52,19 @@ public static class CueForgeResponsiveLayout
     /// close below 700 px, so on a laptop your cues were out of sight).
     /// </summary>
     public static double DockHeight(double roomForWaveformAndDock, double preferred, bool twoTracks = false) =>
-        Math.Max(MinDockHeight, Math.Min(preferred, roomForWaveformAndDock - (twoTracks ? MinTwoWaveformsHeight : MinWaveformHeight)));
+        twoTracks ? Math.Max(MinDockHeightForTwo, Math.Min(preferred, roomForWaveformAndDock - MinTwoWaveformsHeight))
+        : Math.Max(MinDockHeight, Math.Min(preferred, roomForWaveformAndDock - MinWaveformHeight));
 
     /// <summary>The same for two tracks above each other (Cue Forge V2), each with its ruler and the top one with its lanes.</summary>
     public const double MinTwoWaveformsHeight = 240;
+    /// <summary>Two waveforms come before the tools, which scroll.</summary>
+    public const double MinDockHeightForTwo = 120;
 
     /// <summary>Under this V2's row above the waveform leaves out its little pictures.</summary>
     public static bool UseNarrowStageBar(double width) => width < 1200;
+
+    /// <summary>"From …" and "Into …" beside the row's middle part, given the room it leaves for both.</summary>
+    public static double StageSideWidth(double room) => Math.Clamp(Math.Floor(room / 2) - 12, 104, 200);
 
     // ── The workbench: every tool of one track (Cue Forge V2) ──────────────
 

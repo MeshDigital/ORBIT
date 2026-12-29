@@ -19,6 +19,8 @@
             <Setter Property="Height" Value="40"/>
             <Setter Property="Margin" Value="0,0,4,0"/>
         </Style>
+        <!-- The list is wider than a flyout normally may be; without this both its sides were cut off. -->
+        <Style Selector="FlyoutPresenter.wide"><Setter Property="MaxWidth" Value="640"/></Style>
         <!-- Once you said the track is good, nothing is left to check on it. -->
         <Style Selector="StackPanel.checked TextBlock.check"><Setter Property="IsVisible" Value="False"/></Style>
         <Style Selector="Button.loose:not(.selected)"><Setter Property="Background" Value="Transparent"/></Style>
@@ -69,10 +71,10 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
                 <Button x:Name="AllCuesButton" Grid.Column="2" Classes="icon small" VerticalAlignment="Center" Margin="4,0,0,0"
-                        AutomationProperties.Name="All cues" ToolTip.Tip="All cues as a list, with their role and how sure ORBIT is">
+                        AutomationProperties.Name="Cue list" ToolTip.Tip="Every cue as a list, with their role and how sure ORBIT is">
                     <PathIcon Data="{StaticResource icon_queue}" Width="14" Height="14"/>
                     <Button.Flyout>
-                        <Flyout Placement="TopEdgeAlignedRight">
+                        <Flyout Placement="TopEdgeAlignedRight" FlyoutPresenterClasses="wide">
                             <ctrl:CueListView x:Name="Rows" Width="560" MaxHeight="440"/>
                         </Flyout>
                     </Button.Flyout>

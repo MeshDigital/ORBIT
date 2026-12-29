@@ -296,6 +296,25 @@ static partial class AppSnapshots
                     drop.Confidence = 0.5; // a drop it barely found
                     Good();
                 });
+                // Every pad and a row of cues without one; the cue list and the rules open; no cues at all.
+                yield return ("v2-full", () =>
+                {
+                    forge.IsBrowserOpen = false;
+                    (forge.Stage!.ShowsBoth, forge.Stage.Tool) = (true, CueForgeTool.Cues);
+                    for (var i = 0; i < 9; i++)
+                        forge.Session.Cues.Add(new OrbitCue { Name = i % 3 == 0 ? "[VOX IN] a rather long memory cue name" : $"Memory {i}", Timestamp = 20 + i * 25, SlotIndex = -1, Color = "#46DC82" });
+                    for (var i = 4; i < 8; i++)
+                        forge.Session.Cues.Add(new OrbitCue { Name = $"A long hot cue name {i}", Timestamp = 200 + i * 9, SlotIndex = i, Color = "#46DC82" });
+                    forge.Session.SelectedCue = forge.Session.Cues.Last(c => c.SlotIndex < 0);
+                });
+                yield return ("v2-list", () => Fly("AllCuesButton", true));
+                yield return ("v2-rules", () => { Fly("AllCuesButton", false); Fly("RulesButton", true); });
+                yield return ("v2-empty", () => { Fly("RulesButton", false); forge.Stage!.ShowsOutgoingOnly = true; forge.ClearCuesCommand.Execute().Subscribe(); });
+                void Fly(string name, bool open)
+                {
+                    var button = window.GetVisualDescendants().OfType<Button>().First(b => b.Name == name && b.IsEffectivelyVisible);
+                    if (open) button.Flyout!.ShowAt(button); else button.Flyout!.Hide();
+                }
                 yield return ("v2-one-second", () => { forge.IsBrowserOpen = false; forge.Stage!.ShowsIncomingOnly = true; });
                 yield return ("v2-back", () => { forge.Stage!.ShowsOutgoingOnly = true; WorkstationSnapshots.Settle(() => Dispatcher.UIThread.RunJobs(), 1500); forge.Stage.ShowsBoth = true; });
                 yield return ("v2-before", () => { forge.Stage!.Tool = CueForgeTool.Mix; forge.Stage.MixBeforeCommand.Execute().Subscribe(); });

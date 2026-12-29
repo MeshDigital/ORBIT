@@ -843,7 +843,7 @@ public partial class MixTransitionViewModel : ReactiveObject, IDisposable
         }
     }
 
-    public string CueFilterButtonText => MixCuesOnly ? "Mix cues only" : "All cues";
+    public string CueFilterButtonText => MixCuesOnly ? "Showing mix cues" : "Showing all cues";
 
     private void RefreshCueViews()
     {
@@ -938,7 +938,7 @@ public partial class MixTransitionViewModel : ReactiveObject, IDisposable
     public bool CuesAreDraggable => IsCueEditMode || IsInCueForge;
 
     /// <summary>The deck button that opens the track on its own.</summary>
-    public string OpenCuesLabel => IsInCueForge ? "All cue tools" : "Cue Forge";
+    public string OpenCuesLabel => IsInCueForge ? "Open this track" : "Cue Forge";
 
     public ReactiveCommand<Unit, Unit> ShareMixOutCommand { get; }
     public ReactiveCommand<Unit, Unit> ShareMixInCommand { get; }

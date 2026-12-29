@@ -1,4 +1,8 @@
+using System.Linq;
 using Avalonia.Input;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using SLSKDONET.Models;
 using SLSKDONET.ViewModels;
 using Avalonia.Controls;
 
@@ -8,6 +12,14 @@ namespace SLSKDONET.Views.Avalonia.Controls;
 public partial class CueStrip : UserControl
 {
     public CueStrip() => InitializeComponent();
+
+    /// <summary>Scrolls the row of cues without a pad to this one, and the list too.</summary>
+    public void Show(OrbitCue cue) => Dispatcher.UIThread.Post(() =>
+    {
+        // Posted: a cue you just added has no button until the next layout.
+        LooseRow.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => b.DataContext is HotCuePadInfo pad && ReferenceEquals(pad.Cue, cue))?.BringIntoView();
+        Rows.Show(cue);
+    }, DispatcherPriority.Background);
 
     private void OnPadContextRequested(object? sender, ContextRequestedEventArgs e)
     {
