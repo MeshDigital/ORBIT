@@ -265,6 +265,16 @@ public class ActivePlaceTests
         Assert.Null(ctx.OverrideCandidate);
     }
 
+    /// <summary>Failed at random before: closing threw when the loop's cancellation arrived before the wait for it.</summary>
+    [Fact]
+    public void Closing_WithTheLoopAlreadyCancelled_DoesNotThrow()
+    {
+        var env = new DownloadTestEnv();
+        typeof(DownloadManager).GetField("_processingTask", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+            .SetValue(env.Manager, Task.FromCanceled(new System.Threading.CancellationToken(true)));
+        env.Dispose();
+    }
+
     private static async Task<DownloadContext> WaitForOneAsync(DownloadManager manager)
     {
         await WaitUntilAsync(() => manager.ActiveDownloads.Count == 1);
