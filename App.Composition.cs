@@ -532,6 +532,7 @@ public partial class App
         services.AddSingleton<ViewModels.Sets.SetsViewModel>();
         services.AddTransient<Views.Avalonia.SetsPage>();
         services.AddSingleton<Services.ICuePointService, Services.CuePointService>();
+        services.AddSingleton<Services.ICueCheckStore, Services.CueCheckStore>();
         services.AddSingleton<Services.Audio.StemPreferenceService>();
         services.AddSingleton<Services.Audio.MixdownService>();
         services.AddSingleton<Services.WorkstationSessionService>();

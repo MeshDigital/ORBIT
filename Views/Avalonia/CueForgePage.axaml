@@ -224,9 +224,17 @@
                                                     <PathIcon Data="{StaticResource icon_mix}" Width="14" Height="14"/>
                                                 </MenuItem.Icon>
                                             </MenuItem>
+                                            <MenuItem Header="Check again" Command="{Binding CheckAgain}" CommandParameter="{Binding}"
+                                                      IsVisible="{Binding IsChecked}"
+                                                      ToolTip.Tip="Puts this track back on the list to check. Its cues stay as they are."/>
                                         </ContextMenu>
                                     </StackPanel.ContextMenu>
-                                    <TextBlock Classes="body" Text="{Binding Title}" TextTrimming="CharacterEllipsis"/>
+                                    <DockPanel>
+                                        <PathIcon DockPanel.Dock="Right" Data="{StaticResource icon_check}" Width="12" Height="12" Margin="8,0,0,0"
+                                                  Foreground="{StaticResource BrushAccent}" Background="Transparent" IsVisible="{Binding IsChecked}"
+                                                  ToolTip.Tip="You checked these cues"/>
+                                        <TextBlock Classes="body" Text="{Binding Title}" TextTrimming="CharacterEllipsis"/>
+                                    </DockPanel>
                                     <TextBlock Classes="caption" Text="{Binding Artist}" TextTrimming="CharacterEllipsis"/>
                                     <!-- Playing, or mixing in: how far the player is. -->
                                     <ProgressBar Classes="meter" Minimum="0" Maximum="100" Value="{Binding PlayingPercent}" Margin="0,4,0,0"
@@ -275,6 +283,26 @@
                     <Button Classes="icon small" Command="{Binding NextTrackCommand}" ToolTip.Tip="Next track in the playlist">
                         <PathIcon Data="{StaticResource icon_chevron_down}" Width="14" Height="14"/>
                     </Button>
+                    <!-- The way through a playlist: these cues are good, on to the next track that needs a look. On this side,
+                         because notifications come up over the other one. -->
+                    <StackPanel x:Name="ReviewGroup" Orientation="Horizontal" Spacing="8" Margin="4,0,0,0" VerticalAlignment="Center" IsVisible="{Binding ShowsReview}">
+                        <Button x:Name="GoodNextButton" Classes="secondary small" Command="{Binding GoodNextTrackCommand}"
+                                AutomationProperties.Name="Good, next track"
+                                ToolTip.Tip="These cues are good (G): saves them, marks the track as checked and opens the next one to check. Stops first at a cue ORBIT isn't sure about.">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <PathIcon Data="{StaticResource icon_check}" Width="12" Height="12"/>
+                                <TextBlock x:Name="GoodNextText" Text="Good, next track"/>
+                            </StackPanel>
+                        </Button>
+                        <!-- A fixed least width, so the title doesn't shift from track to track. -->
+                        <Panel MinWidth="80" VerticalAlignment="Center">
+                            <TextBlock x:Name="ReviewCountText" Classes="caption mono" Text="{Binding ReviewCount}" VerticalAlignment="Center"
+                                       IsVisible="{Binding !HasReviewStop}"
+                                       ToolTip.Tip="Tracks in the track list whose cues you haven't checked yet"/>
+                            <TextBlock x:Name="ReviewStopText" Classes="caption warning" Text="{Binding ReviewStop}" VerticalAlignment="Center"
+                                       IsVisible="{Binding HasReviewStop}" ToolTip.Tip="{Binding Session.StatusText}"/>
+                        </Panel>
+                    </StackPanel>
                     <!-- Only while the list is hidden: the open list has its own title and close button. -->
                     <ToggleButton Classes="chip" IsChecked="{Binding IsBrowserOpen}" IsVisible="{Binding !IsBrowserOpen}" ToolTip.Tip="Show the track list (playlist and its tracks)">
                         <StackPanel Orientation="Horizontal" Spacing="8">

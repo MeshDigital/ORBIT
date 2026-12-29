@@ -57,6 +57,7 @@ track you touched last: on this track they are the Cues view's, on the other tra
 | Ctrl+Z | Undoes in the view you are in | Undoes the last change to mix, cues or grid, whichever came last |
 | Esc | Clears the selected cue, or leaves the Mix view | Clears the selected cue, then closes the two tracks |
 | Page Up / Page Down | Previous / next track (Cues) or transition (Mix) | Previous / next track |
+| G | (none) | Good, next track |
 | Any other cue key while closed | | Opens the two tracks first, so you see what it does |
 
 The follow button (F) works for both tracks, because they share one view. In both looks the view turns the page only
@@ -66,6 +67,12 @@ Three things V2 has that the classic page doesn't: a close-up of the selected cu
 hear it, scroll to look closer), buttons for the 10 ms steps (Ctrl+Left / Ctrl+Right everywhere), and a handle on the line
 where two tracks meet. Only that handle, the "Mix starts" label and a click on a cue change the mix; a click or drag
 anywhere else on a waveform moves the playhead.
+
+"Good, next track" (G), beside the previous and next track arrows, walks a playlist until every track's cues are checked.
+It saves, marks the track as checked (a tick in the track list) and opens the next track without one, from the top again at
+the end. It first stops, once each, at a cue ORBIT isn't sure about and at a track without a drop; pressing it again means
+"it's right". A track without cues can't be checked. The mark holds everywhere the track is listed and locks nothing. It
+goes away when automatic cues are added or change place (your own edits keep it), or with "Check again" in the track list.
 
 ## Views
 

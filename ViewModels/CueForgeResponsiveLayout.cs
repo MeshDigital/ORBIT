@@ -34,6 +34,9 @@ public static class CueForgeResponsiveLayout
     /// <summary>From here the header has room for "Back to Library · All Tracks" in words beside a title.</summary>
     public const double HeaderRoomForReturnText = 560;
 
+    /// <summary>Under this the "Good, next track" button says only "Good", so the title keeps its place.</summary>
+    public const double HeaderWidthForGoodNext = 1050;
+
     /// <summary>The widest the title may be so the track facts fit beside it; under 160 px it is no longer
     /// readable, so it takes its own row instead.</summary>
     public static double TitleWidth(double room) => room < 160 ? 420 : Math.Min(420, room);

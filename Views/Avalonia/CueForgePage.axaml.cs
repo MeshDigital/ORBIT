@@ -38,6 +38,7 @@ public partial class CueForgePage : UserControl
         WorkspaceGrid.SizeChanged += (_, _) => ApplyResponsiveLayout();
         HeaderMiddle.SizeChanged += (_, _) => FitHeader();
         TrackFacts.SizeChanged += (_, _) => FitHeader();
+        HeaderBorder.SizeChanged += (_, _) => FitHeader();
         ReturnButton.SizeChanged += (_, _) => FitHeader();
         LyricLane.ContextRequested += OnLyricContextRequested;
         MixOverlay.PointerPressed += (_, e) => _overlayPressed = e.GetCurrentPoint(StageOverlay).Properties.IsLeftButtonPressed;
@@ -158,6 +159,7 @@ public partial class CueForgePage : UserControl
     /// "Back to…" is only its arrow when that leaves too little. Narrower than that, the facts wrap below.</summary>
     private void FitHeader()
     {
+        GoodNextText.Text = HeaderBorder.Bounds.Width >= CueForgeResponsiveLayout.HeaderWidthForGoodNext ? "Good, next track" : "Good";
         double room = HeaderMiddle.Bounds.Width - TrackFacts.DesiredSize.Width;
         if (room <= 0 || TrackFacts.DesiredSize.Width <= 0) return;
         ReturnText.IsVisible = room >= CueForgeResponsiveLayout.HeaderRoomForReturnText;
@@ -370,6 +372,9 @@ public partial class CueForgePage : UserControl
             case Key.Right when alt:
             case Key.PageDown when none:
                 vm.NextTrackCommand.Execute().Subscribe();
+                break;
+            case Key.G when none && vm.ShowsReview:
+                vm.GoodNextTrackCommand.Execute().Subscribe();
                 break;
             case Key.Q when none:
                 vm.Session.SnapToGrid = !vm.Session.SnapToGrid;

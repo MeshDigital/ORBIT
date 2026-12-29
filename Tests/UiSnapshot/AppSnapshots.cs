@@ -286,6 +286,16 @@ static partial class AppSnapshots
                     forge.WaveformScroll = drop.Timestamp / forge.TrackDuration - 0.5 / 24;
                 });
                 yield return ("v2-one-tracks", () => forge.IsBrowserOpen = true);
+                yield return ("v2-good", () =>
+                {
+                    void Good() { forge.GoodNextTrackCommand.Execute().Subscribe(); WorkstationSnapshots.Settle(() => Dispatcher.UIThread.RunJobs(), 1500); }
+                    forge.Stage!.ShowsBoth = true;
+                    Good();
+                    Good();
+                    if (forge.Session.Cues.FirstOrDefault(c => c.Name.Contains("Drop")) is not { } drop) return;
+                    drop.Confidence = 0.5; // a drop it barely found
+                    Good();
+                });
                 yield return ("v2-one-second", () => { forge.IsBrowserOpen = false; forge.Stage!.ShowsIncomingOnly = true; });
                 yield return ("v2-back", () => { forge.Stage!.ShowsOutgoingOnly = true; WorkstationSnapshots.Settle(() => Dispatcher.UIThread.RunJobs(), 1500); forge.Stage.ShowsBoth = true; });
                 yield return ("v2-before", () => { forge.Stage!.Tool = CueForgeTool.Mix; forge.Stage.MixBeforeCommand.Execute().Subscribe(); });

@@ -796,6 +796,8 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
     {
         this.RaisePropertyChanged(nameof(CurrentBrowserItem));
         this.RaisePropertyChanged(nameof(BrowserPosition));
+        this.RaisePropertyChanged(nameof(IsTrackChecked));
+        RaiseReviewStop();
     }
 
     /// <summary>
@@ -1038,6 +1040,7 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
                         PlaylistTrackId = t.Id,
                         PlaylistId = t.PlaylistId,
                         PlayMixFromHere = PlayMixFromHereCommand,
+                        CheckAgain = CheckAgainCommand,
                         MusicalKey = t.MusicalKey,
                         Energy = t.Energy,
                         Bpm = t.BPM,
@@ -1087,7 +1090,8 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
         {
             GlobalId = e.UniqueHash,
             Title    = string.IsNullOrEmpty(e.Title) ? "Unknown" : e.Title,
-            Artist   = e.Artist ?? ""
+            Artist   = e.Artist ?? "",
+            CheckAgain = CheckAgainCommand,
         }).ToList();
     }
 
@@ -1146,6 +1150,7 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
             bool connectors = string.IsNullOrWhiteSpace(query)
                 && SelectedPlaylist is { } selectedList && !IsLibraryList(selectedList.Id);
             foreach (var item in _allPlaylistTracks) item.ConnectorsShown = connectors;
+            ShowChecks();
             _suppressBrowserSelection = true;
             try
             {
@@ -1154,6 +1159,7 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
                 BrowserTracks = new ObservableCollection<CueBrowserItem>(filtered);
             }
             finally { _suppressBrowserSelection = false; }
+            this.RaisePropertyChanged(nameof(ReviewCount));
 
             var isLibraryList = SelectedPlaylist is { } list && IsLibraryList(list.Id);
             BrowserStatus = filtered.Count > 0 ? ""
@@ -1754,6 +1760,7 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
             Stage.EnabledChanged = SaveStageChoice;
             Stage.OneTrackChanged = on => { _config.CueForgeOneTrack = on; SaveLayoutChoice(); };
             Stage.PropertyChanged += OnStageChanged;
+            UseCueChecks(serviceProvider?.GetService(typeof(ICueCheckStore)) as ICueCheckStore);
         }
     }
 
@@ -1792,6 +1799,7 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
         }
         else if (e.PropertyName is nameof(CueForgeStageViewModel.ArrangesTrack)) this.RaisePropertyChanged(nameof(WaveformCueClickedCommand));
         else if (e.PropertyName is nameof(CueForgeStageViewModel.ShowsBoard)) RaiseSideTabs();
+        else if (e.PropertyName is nameof(CueForgeStageViewModel.IsEnabled)) ShowChecks();
     }
 
     /// <summary>The playhead on the waveform: the mix test while that plays, else this track's own.</summary>
@@ -1983,6 +1991,7 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
         ToggleBrowserCommand = ReactiveCommand.Create(() => { IsBrowserOpen = !IsBrowserOpen; });
         PreviousTrackCommand = ReactiveCommand.CreateFromTask(() => StepTrackAsync(-1), hasTrack);
         NextTrackCommand = ReactiveCommand.CreateFromTask(() => StepTrackAsync(1), hasTrack);
+        InitializeReview(hasTrack);
         OpenIncomingMixTrackCommand = ReactiveCommand.CreateFromTask(async () =>
         {
             if (_incomingMixTrack is { Hash.Length: > 0 } incoming)
