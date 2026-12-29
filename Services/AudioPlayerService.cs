@@ -68,6 +68,9 @@ namespace SLSKDONET.Services
             /// the speed the deck rests at (see AudioPlayerService.RestSpeed).</summary>
             public double? FileBpm;
 
+            /// <summary>This file's beats, when Sync has asked for them.</summary>
+            public SyncGrid? Grid;
+
             /// <summary>Display name of the preset behind <see cref="PendingTransition"/> (e.g.
             /// "Wave") — carried purely for UI visibility (CrossfadeStartedEventArgs.PresetName),
             /// not consulted by the DSP itself.</summary>
@@ -489,7 +492,96 @@ namespace SLSKDONET.Services
         /// <summary>The speed <paramref name="deck"/> plays at outside a mix: the pitch fader, times the
         /// mix target tempo ratio when that is on and the track is near it.</summary>
         private double RestSpeed(Deck deck) =>
-            (_pitch > 0 ? _pitch : 1.0) * TargetTempoRatio(_config.MixTargetTempoEnabled, _config.MixTargetBpm, deck.FileBpm);
+            (_pitch > 0 ? _pitch : 1.0) * TargetTempoRatio(HeldBpm != null, HeldBpm ?? 0, deck.FileBpm);
+
+        /// <summary>The tempo tracks are held at, before the pitch fader: the one from Settings, else the one Sync took over.</summary>
+        private double? HeldBpm => _config.MixTargetTempoEnabled ? _config.MixTargetBpm : _syncBpm;
+
+        private bool _syncEnabled;
+        private double? _syncBpm;
+
+        public bool SyncEnabled
+        {
+            get => _syncEnabled;
+            set
+            {
+                if (_syncEnabled == value) return;
+                _syncEnabled = value;
+                Deck? current, next;
+                bool mixing;
+                lock (_deckLock) (current, next, mixing) = (_current, _next, _isCrossfading);
+                _syncBpm = null;
+                if (value) HoldTempoOf(current, atItsOwnTempo: false);
+                else if (current != null) current.Grid = null;
+                if (!value && next != null) next.Grid = null;
+                _mixBus.GlideToRestSpeed(); // during a mix the incoming track settles after it
+                if (!mixing && next?.VariSpeed != null) next.VariSpeed.Speed = RestSpeed(next);
+                RefreshScheduledBusTransition();
+                LiveMixChanged?.Invoke(this, EventArgs.Empty);
+            }
+        }
+
+        public double? SyncBpm => _syncEnabled && HeldBpm is { } bpm ? bpm * (_pitch > 0 ? _pitch : 1.0) : null;
+
+        /// <summary>Sync takes over this track's tempo when it holds none yet, or one this track can't be played at.</summary>
+        private void HoldTempoOf(Deck? deck, bool atItsOwnTempo)
+        {
+            if (!_syncEnabled || deck?.FileBpm is not > 0) return;
+            double bpm = deck.FileBpm.Value;
+            if (_syncBpm is { } held && Math.Abs(TempoFold.Ratio(held, bpm) - 1) <= MaxTempoSyncRatio) return;
+            _syncBpm = atItsOwnTempo ? bpm : bpm * (deck.VariSpeed?.Speed ?? 1.0) / (_pitch > 0 ? _pitch : 1.0);
+        }
+
+        public void SetSyncGrids(string nextFilePath, SyncGrid? outgoing, SyncGrid? incoming)
+        {
+            Deck? current, next;
+            bool mixing;
+            lock (_deckLock)
+            {
+                if (!_syncEnabled || _current == null || _next == null || _nextFilePath != nextFilePath) return;
+                (current, next, mixing) = (_current, _next, _isCrossfading);
+            }
+            if (mixing) return;
+            (current.Grid, next.Grid) = (outgoing, incoming);
+            // Without a transition nobody told the engine these BPMs; without an analysis it was told a stand-in.
+            if (outgoing is { Bpm: > 0 }) current.FileBpm ??= outgoing.Bpm;
+            next.FileBpm = incoming is { Bpm: > 0 } ? incoming.Bpm : null;
+            if (next.PendingTransition != null)
+            {
+                // The analysed tempo: the library's BPM is rounded, and that adds up over a long mix.
+                if (outgoing is { Bpm: > 0 }) next.PendingSourceBpm = outgoing.Bpm;
+                if (incoming is { Bpm: > 0 }) next.PendingTransitionBpm = incoming.Bpm;
+            }
+            HoldTempoOf(current, atItsOwnTempo: false);
+            if (next.VariSpeed != null) next.VariSpeed.Speed = RestSpeed(next);
+            RefreshScheduledBusTransition();
+            LiveMixChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        /// <summary>Both grids, when Sync may line this pair up: trusted, and beating at the same rate in the mix.</summary>
+        private (SyncGrid Outgoing, SyncGrid Incoming)? GridsToAlign(Deck current, Deck next) =>
+            _syncEnabled && current.Grid is { Trusted: true } o && next.Grid is { Trusted: true } i
+            && BeatSync.SameTempoAt(o.Bpm, current.VariSpeed?.Speed ?? 1.0, i.Bpm, MixSpeed(current, next)) ? (o, i) : null;
+
+        /// <summary>The speed the incoming deck plays at during the mix.</summary>
+        private double MixSpeed(Deck current, Deck next) =>
+            TempoSyncRatio(next.PendingSourceBpm, next.PendingTransitionBpm) is var ratio && ratio != 1.0
+                ? (current.VariSpeed?.Speed ?? 1.0) * ratio
+                : RestSpeed(next);
+
+        /// <summary>Where the incoming file starts: its mix-in point.</summary>
+        private static double MixInSeconds(Deck next) =>
+            next.PendingTargetTriggerSeconds is double t && t > 0 && t < (next.AudioFile?.TotalTime.TotalSeconds ?? 0) ? t : 0;
+
+        private MixSync? MeasureSync(Deck current, Deck next, double outSeconds, double outSpeed, double inSeconds, double inSpeed)
+        {
+            if (!_syncEnabled) return null;
+            if (!BeatSync.SameTempoAt(current.Grid?.Bpm ?? current.FileBpm ?? 0, outSpeed, next.Grid?.Bpm ?? next.FileBpm ?? 0, inSpeed)) return MixSync.None;
+            if (current.Grid is not { Trusted: true } o || next.Grid is not { Trusted: true } i) return MixSync.Tempo;
+            return Math.Abs(BeatSync.Offset(o, outSeconds, i, inSeconds, 4)) <= BeatSync.InSyncBeats ? MixSync.Bars
+                : Math.Abs(BeatSync.Offset(o, outSeconds, i, inSeconds, 1)) <= BeatSync.InSyncBeats ? MixSync.Beats
+                : MixSync.Tempo;
+        }
 
         /// <summary>Speed the current track is playing at (1 = its own tempo).</summary>
         public double CurrentPlaybackSpeed => _current?.VariSpeed?.Speed ?? 1.0;
@@ -618,6 +710,10 @@ namespace SLSKDONET.Services
                     LiveMix = armed with
                     {
                         IsRunning = true,
+                        Sync = _current is { } outDeck && _next is { } inDeck
+                            ? MeasureSync(outDeck, inDeck, armed.OutgoingStartSeconds, Math.Max(0.01, outDeck.VariSpeed?.Speed ?? 1.0),
+                                plan.Incoming.InitialFrameOffset * inSpeed / _mixBus.WaveFormat.SampleRate, inSpeed)
+                            : armed.Sync,
                         DurationSeconds = plan.DurationSeconds,
                         BeatSeconds = plan.BeatDurationSeconds,
                         OutgoingStartSeconds = armed.Loop is null && _current is { } cur ? cur.TrackSeconds : armed.OutgoingStartSeconds,
@@ -652,6 +748,7 @@ namespace SLSKDONET.Services
                 LiveMix = null;
                 _current = incoming;
                 incoming.MixedInUntil = incoming.PlayedSeconds;
+                HoldTempoOf(incoming, atItsOwnTempo: true);
                 if (ReferenceEquals(_next, incoming))
                 {
                     _next = null;
@@ -692,6 +789,7 @@ namespace SLSKDONET.Services
             if (nextToPromote != null)
             {
                 nextToPromote.WaitForSeek();
+                HoldTempoOf(nextToPromote, atItsOwnTempo: true);
                 if (nextToPromote.VariSpeed != null) nextToPromote.VariSpeed.Speed = RestSpeed(nextToPromote);
                 double speed = Math.Max(0.01, nextToPromote.VariSpeed?.Speed ?? 1.0);
                 long offsetFrames = (long)Math.Round(((nextToPromote.AudioFile?.CurrentTime.TotalSeconds ?? 0) / speed) * _mixBus.WaveFormat.SampleRate);
@@ -768,6 +866,14 @@ namespace SLSKDONET.Services
                     plannedStartSeconds = LastPhraseStart(planned, mixedIn, bpm, LatestMixStart(double.MaxValue, totalSeconds, effectiveSeconds * speed));
                 }
             }
+            // Beats only: the bars are the plan's, or your own. A saved loop cue stays where it is, and so does its mix.
+            if (pendingTransition?.HoldLoop?.CueStart is null && GridsToAlign(current, next) is { } grids)
+            {
+                double beat = BeatSync.BeatSeconds(grids.Outgoing, grids.Incoming);
+                double aligned = BeatSync.Align(grids.Outgoing, plannedStartSeconds, grids.Incoming, MixInSeconds(next));
+                if (aligned + (effectiveSeconds * speed) > totalSeconds) aligned -= beat;
+                plannedStartSeconds = aligned < 0 ? aligned + beat : aligned;
+            }
             // The loop is set first: what it really adds (nothing, once playback is past its start) moves the mix.
             current.Hold?.Set(LoopAt(plannedStartSeconds));
             var loop = current.Hold?.Active;
@@ -839,12 +945,11 @@ namespace SLSKDONET.Services
                 Technique = scheduled.Region?.Type,
                 OutgoingStartSeconds = startSeconds,
                 // Corrected to the real position when the mix starts (the seek may still be running).
-                IncomingStartSeconds = next.PendingTargetTriggerSeconds is double t && t > 0 && t < incomingSeconds ? t : 0,
+                IncomingStartSeconds = MixInSeconds(next),
                 DurationSeconds = scheduled.DurationSeconds,
                 OutgoingSpeed = speed,
-                IncomingSpeed = TempoSyncRatio(next.PendingSourceBpm, next.PendingTransitionBpm) is var ratio && ratio != 1.0
-                    ? speed * ratio
-                    : RestSpeed(next),
+                IncomingSpeed = MixSpeed(current, next),
+                Sync = MeasureSync(current, next, startSeconds, speed, MixInSeconds(next), MixSpeed(current, next)),
                 OutgoingDuration = current.AudioFile?.TotalTime.TotalSeconds ?? 0,
                 IncomingDuration = incomingSeconds,
                 OutgoingBpm = next.PendingSourceBpm ?? 0,
@@ -1362,6 +1467,9 @@ namespace SLSKDONET.Services
                 CrossfadeEnded?.Invoke(this, EventArgs.Empty);
         }
 
+        /// <summary>Time to get the incoming track to its mix-in point before "Mix now" starts on a bar.</summary>
+        private const double SyncLeadSeconds = 0.3;
+
         /// <summary>Starts a smooth transition immediately into the already-preloaded next track.</summary>
         public bool TriggerMixNow(double? durationSeconds = null)
         {
@@ -1374,7 +1482,11 @@ namespace SLSKDONET.Services
                     return false;
             }
 
-            double remainingSeconds = Math.Max(0, current.AudioFile.TotalTime.TotalSeconds - current.AudioFile.CurrentTime.TotalSeconds);
+            double nowSeconds = current.TrackSeconds, startSeconds = nowSeconds;
+            // Sync waits for the next bar of the playing track, so the new one comes in on the beat.
+            if (GridsToAlign(current, next) is { } grids)
+                startSeconds = BeatSync.NextBar(grids.Outgoing, nowSeconds + SyncLeadSeconds, grids.Incoming, MixInSeconds(next));
+            double remainingSeconds = Math.Max(0, current.AudioFile.TotalTime.TotalSeconds - startSeconds);
             if (remainingSeconds < 0.5)
                 return false;
 
@@ -1406,6 +1518,7 @@ namespace SLSKDONET.Services
             {
                 Incoming = next.BusDeck,
                 StartFrame = _mixBus.ActiveRenderedFrames,
+                StartSourceSeconds = startSeconds > nowSeconds ? current.PlayedSeconds + startSeconds - current.TrackSeconds : null,
                 DurationFrames = durationFrames,
                 Region = region,
                 PresetName = next.PendingTransitionPresetName ?? "Quick Mix",
@@ -1416,7 +1529,7 @@ namespace SLSKDONET.Services
                 FilterSweepRising = pendingTransition?.FilterSweepRising ?? false,
                 BeatDurationSeconds = 60.0 / Math.Max(1.0, beatBpm),
             };
-            SetLiveMix(DescribeMix(current, next, scheduled, current.AudioFile.CurrentTime.TotalSeconds));
+            SetLiveMix(DescribeMix(current, next, scheduled, startSeconds));
             _mixBus.ScheduleTransition(scheduled);
 
             return true;
@@ -1433,6 +1546,7 @@ namespace SLSKDONET.Services
                 EnsureSessionBusRate();
                 var deck = CreateDeck(filePath, trackLoudnessLufs);
                 deck.FileBpm = fileBpm is > 0 ? fileBpm : null;
+                HoldTempoOf(deck, atItsOwnTempo: true);
                 if (deck.VariSpeed != null) deck.VariSpeed.Speed = RestSpeed(deck);
                 deck.Gain!.Volume = _masterVolumeFraction * deck.LoudnessGain;
                 _mixBus.MasterVolume = _masterVolumeFraction;

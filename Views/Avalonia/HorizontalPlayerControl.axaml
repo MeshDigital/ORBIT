@@ -181,6 +181,10 @@
                     ToolTip.Tip="Mix mode: beat-matched transitions between tracks">
                 <PathIcon Data="{StaticResource icon_mix}"/>
             </Button>
+            <Button Classes="icon" Classes.active="{Binding IsSyncEnabled}" Command="{Binding ToggleSyncCommand}"
+                    ToolTip.Tip="{Binding SyncStatus}" AutomationProperties.Name="Sync tempo and beats">
+                <PathIcon Data="{StaticResource icon_sync}"/>
+            </Button>
             <Button Classes="icon" Classes.active="{Binding IsCurrentTrackLiked}"
                     Command="{Binding ToggleLikeCommand}" ToolTip.Tip="Like">
                 <Panel>

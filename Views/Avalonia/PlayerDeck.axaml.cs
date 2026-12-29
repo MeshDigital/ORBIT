@@ -8,7 +8,7 @@ namespace SLSKDONET.Views.Avalonia;
 
 public partial class PlayerDeck : UserControl
 {
-    private const double NarrowWidth = 1080;
+    private const double NarrowWidth = 1200;
     private const double SlimWidth = 760;
 
     public PlayerDeck()

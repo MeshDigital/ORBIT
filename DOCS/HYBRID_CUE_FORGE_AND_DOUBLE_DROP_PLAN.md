@@ -79,6 +79,13 @@ loop runs before the next track takes over.
    - *Wrong grid or BPM:* a track with a low `GridConfidence` or no fitted grid is not beat-synced. It says
      "check the beat grid" and opens it in Cue Forge. Syncing to a wrong grid sounds worse than no sync.
    - *Pitch:* matching tempo also shifts the pitch today. Key lock stays a separate decision (HC5, licences).
+   - *Built.* **Sync** in every player, off by default, remembered. On: it takes over the tempo that is playing, and
+     next tracks within 6 % keep it instead of gliding back to their own ("Play the mix at one tempo" in Settings
+     wins when both are on). A mix starts at the nearest moment the beats of both tracks meet, at most half a beat
+     from its planned place; the bars stay the plan's, or yours. "Mix now" waits for the next bar. A track too far
+     away is not synced, and its tempo is held from there. A saved loop cue is never moved. The status is measured
+     on both grids when the mix starts (`MixSync`), and a doubtful grid gives "Check beat grid" (in the
+     mix timeline and the "…" menu), which opens the track in Cue Forge. `PlayerSyncTests` listens to the rendered clicks of both tracks.
 
 7. **CM7: find the pairs that clash, and fix their cues in a quick-shot round.** Asked for on 2026-12-28. It
    builds on CM1. Two parts, each its own pull request:

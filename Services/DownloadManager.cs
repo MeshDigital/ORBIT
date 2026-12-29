@@ -824,7 +824,16 @@ public partial class DownloadManager : INotifyPropertyChanged, IDisposable
         System.Net.NetworkInformation.NetworkChange.NetworkAvailabilityChanged -= OnNetworkAvailabilityChanged;
         _globalCts.Cancel();
         _globalCts.Dispose();
-        _processingTask?.Wait(1000);
+        try
+        {
+            _processingTask?.Wait(1000);
+        }
+        catch (AggregateException ex)
+        {
+            // The loop was cancelled just above. An error here would skip the rest of the clean-up, and that of every service after this one.
+            if (!ex.Flatten().InnerExceptions.All(e => e is OperationCanceledException))
+                _logger.LogWarning(ex, "The download loop ended with an error while closing");
+        }
         _downloadSemaphore.Dispose();
         _networkAvailabilitySignal.Dispose();
     }

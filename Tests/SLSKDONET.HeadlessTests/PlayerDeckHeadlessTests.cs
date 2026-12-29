@@ -63,6 +63,20 @@ public sealed class PlayerDeckHeadlessTests
                 Assert.InRange(deck.Bounds.Height, 65, 92);
                 AssertButtonsInside(deck);
 
+                // Sync on, with its tempo and a warning: the widest the row gets.
+                player.IsSyncEnabled = true;
+                Set(player, nameof(PlayerViewModel.SyncTempoText), "174.0");
+                Set(player, nameof(PlayerViewModel.HasSyncProblem), true);
+                foreach (double width in new double[] { 1500, 1240, 1200, 1190, 1000, 900 })
+                {
+                    deck.Width = width;
+                    s.PumpUi(5);
+                    AssertButtonsInside(deck);
+                }
+                deck.Width = double.NaN;
+                player.IsSyncEnabled = false;
+                s.PumpUi(5);
+
                 var stage = deck!.GetVisualDescendants().OfType<Border>().First(b => b.Name == "MixStage");
                 stage.Transitions = null;
                 var page = (Control)s.MainVm.CurrentPage!;
@@ -180,7 +194,8 @@ public sealed class PlayerDeckHeadlessTests
     {
         foreach (var b in deck.GetVisualDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible))
         {
-            var top = b.TranslatePoint(default, deck)!.Value.Y;
+            var (left, top) = b.TranslatePoint(default, deck)!.Value;
+            Assert.True(left >= 0 && left + b.Bounds.Width <= deck.Bounds.Width, $"{ToolTip.GetTip(b)} at {left}, {b.Bounds.Width} wide, deck {deck.Bounds.Width}");
             Assert.True(top >= 0 && top + b.Bounds.Height <= deck.Bounds.Height, $"{ToolTip.GetTip(b)} at {top}, {b.Bounds.Height} high, deck {deck.Bounds.Height}");
         }
     }

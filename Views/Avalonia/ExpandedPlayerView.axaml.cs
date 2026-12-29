@@ -96,7 +96,7 @@ public partial class ExpandedPlayerView : UserControl
         _nowPlayingHeader.Margin = dropRow ? new Thickness(0, 8, 0, 0) : default;
 
         // Narrow (a small window with the queue open): the side buttons go under the play buttons instead of into them.
-        bool narrow = mainColumnWidth < 860;
+        bool narrow = mainColumnWidth < 920;
         Grid.SetRow(PlayOptions, narrow ? 1 : 0);
         Grid.SetRow(VolumeControls, narrow ? 1 : 0);
         Grid.SetColumnSpan(PlayOptions, narrow ? 2 : 1);

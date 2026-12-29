@@ -125,6 +125,12 @@ internal sealed class AutoMixBusSampleProvider : ISampleProvider
         get { lock (_gate) return _speedRampRemainingFrames > 0; }
     }
 
+    /// <summary>The playing track's rest speed has changed: glide to it, so nobody hears a jump. After a mix this happens by itself.</summary>
+    public void GlideToRestSpeed()
+    {
+        lock (_gate) { if (_active != null && !_transitionActive) StartGlideLocked(_active); }
+    }
+
     /// <summary>User's target playback speed (matches <c>AudioPlayerService.Pitch</c>).</summary>
     public double TargetPlaybackSpeed
     {

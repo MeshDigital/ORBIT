@@ -17,6 +17,9 @@
             <Setter Property="Width" Value="{StaticResource IconSizeMd}"/>
             <Setter Property="Height" Value="{StaticResource IconSizeMd}"/>
         </Style>
+        <Style Selector="Button#SyncButton.active">
+            <Setter Property="Foreground" Value="{DynamicResource BrushAccent}"/>
+        </Style>
         <Style Selector="Border#MixStage">
             <Setter Property="Height" Value="0"/>
             <Setter Property="Opacity" Value="0"/>
@@ -26,7 +29,7 @@
             <Setter Property="Opacity" Value="1"/>
         </Style>
         <!-- Set by size in the code-behind: what gives way first when the window is narrow. -->
-        <Style Selector=":is(UserControl).narrow Slider#VolumeSlider, :is(UserControl).narrow TextBlock#NextLabel, :is(UserControl).narrow Border#Spectrum, :is(UserControl).narrow Button#LyricsButton">
+        <Style Selector=":is(UserControl).narrow Slider#VolumeSlider, :is(UserControl).narrow TextBlock#NextLabel, :is(UserControl).narrow TextBlock#SyncTempo, :is(UserControl).narrow Border#Spectrum, :is(UserControl).narrow Button#LyricsButton">
             <Setter Property="IsVisible" Value="False"/>
         </Style>
         <Style Selector="StackPanel#NarrowVolume">
@@ -166,6 +169,24 @@
                         </Button>
 
                         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
+                            <Button x:Name="SyncButton" Classes="ghost small" Classes.active="{Binding IsSyncEnabled}" VerticalAlignment="Center"
+                                    Command="{Binding ToggleSyncCommand}" ToolTip.Tip="{Binding SyncStatus}"
+                                    AutomationProperties.Name="Sync tempo and beats" AutomationProperties.HelpText="{Binding SyncStatus}">
+                                <StackPanel Orientation="Horizontal" Spacing="4">
+                                    <PathIcon Data="{StaticResource icon_sync}" Width="{StaticResource IconSizeSm}" Height="{StaticResource IconSizeSm}"/>
+                                    <TextBlock Text="Sync" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="SyncTempo" Classes="mono" Text="{Binding SyncTempoText}" VerticalAlignment="Center"
+                                               IsVisible="{Binding IsSyncEnabled}"/>
+                                    <Ellipse Classes="status-dot success" IsVisible="{Binding IsInSync}"/>
+                                    <Ellipse Classes="status-dot warning" IsVisible="{Binding HasSyncProblem}"/>
+                                </StackPanel>
+                                <Button.ContextMenu>
+                                    <ContextMenu>
+                                        <MenuItem Header="Sync" ToggleType="CheckBox" IsChecked="{Binding IsSyncEnabled, Mode=OneWay}" Command="{Binding ToggleSyncCommand}"/>
+                                        <MenuItem Header="Check beat grid in Cue Forge" Command="{Binding CheckSyncGridCommand}" IsVisible="{Binding CanCheckSyncGrid}"/>
+                                    </ContextMenu>
+                                </Button.ContextMenu>
+                            </Button>
                             <Button Classes="icon" Classes.active="{Binding IsMixSessionActive}"
                                     Command="{Binding ToggleCrossfadeCommand}"
                                     ToolTip.Tip="Mix mode: beat-matched transitions between tracks">
@@ -287,6 +308,7 @@
                                 <Button.Flyout>
                                     <MenuFlyout Placement="TopEdgeAlignedRight">
                                         <MenuItem Header="Mix now" Command="{Binding MixNowCommand}" IsVisible="{Binding CanMixNow}"/>
+                                        <MenuItem Header="Check beat grid in Cue Forge" Command="{Binding CheckSyncGridCommand}" IsVisible="{Binding CanCheckSyncGrid}"/>
                                         <MenuItem Header="Jump to">
                                             <MenuItem Header="Intro" Command="{Binding JumpToIntroCommand}"/>
                                             <MenuItem Header="Build" Command="{Binding JumpToBuildCommand}"/>
@@ -317,10 +339,12 @@
                 <Border x:Name="MixStage" Classes="mix-stage" Classes.open="{Binding IsDeckMixOpen}" ClipToBounds="True">
                     <!-- Disabled while closed: its buttons must not take keyboard focus at zero height. -->
                     <Grid RowDefinitions="Auto,*" IsEnabled="{Binding IsDeckMixOpen}">
-                        <Grid ColumnDefinitions="Auto,*,Auto,Auto" Height="28">
+                        <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" Height="28">
                             <TextBlock Classes="body-sm" FontWeight="SemiBold" Text="{Binding DeckMixTitle}" VerticalAlignment="Center"/>
                             <TextBlock Grid.Column="1" Classes="caption mono" Text="{Binding DeckMixStatus}" Margin="12,0"
                                        VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                            <Button Grid.Column="4" Classes="ghost small" Content="Check beat grid" Command="{Binding CheckSyncGridCommand}"
+                                    IsVisible="{Binding CanCheckSyncGrid}" ToolTip.Tip="{Binding SyncStatus}"/>
                             <Button Grid.Column="2" Classes="ghost small" Content="Edit transition"
                                     Command="{Binding EditDeckMixCommand}" IsVisible="{Binding CanEditDeckMix}"
                                     ToolTip.Tip="Open this transition in the mix editor"/>

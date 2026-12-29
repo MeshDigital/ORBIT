@@ -151,6 +151,8 @@ public class AppConfig
     public bool MixTargetTempoEnabled { get; set; } = false;
     public double MixTargetBpm { get; set; } = 174.0;
     public double PlaybackPitch { get; set; } = 1.0;
+    /// <summary>The player's Sync button: hold one tempo from track to track and start mixes on the beat.</summary>
+    public bool PlaybackSyncEnabled { get; set; }
     public bool ListeningEqEnabled { get; set; }
     public double ListeningEqLowDb { get; set; }
     public double ListeningEqMidDb { get; set; }

@@ -734,12 +734,16 @@ namespace SLSKDONET.ViewModels
                     _playerService.SetPendingTransitionForNext(
                         preloadedPath, decision.Model, decision.IncomingBpm, decision.SourceTriggerSeconds, decision.TargetTriggerSeconds,
                         decision.PresetName, decision.OutgoingBpm, decision.Enhanced);
+                    _ = PushSyncGridsAsync();
                 });
             }
             else
             {
-                Dispatcher.UIThread.Post(() => _playerService.SetPendingTransitionForNext(
-                    preloadedPath, null, null, null, null, null, null, null));
+                Dispatcher.UIThread.Post(() =>
+                {
+                    _playerService.SetPendingTransitionForNext(preloadedPath, null, null, null, null, null, null, null);
+                    _ = PushSyncGridsAsync();
+                });
             }
         }
 
@@ -759,6 +763,7 @@ namespace SLSKDONET.ViewModels
             else
             {
                 _playerService.SetPendingTransitionForNext(path, null, null, null, null, null, null);
+                _ = PushSyncGridsAsync();
             }
         }
 
