@@ -31,7 +31,9 @@ public sealed record LiveMixPlan
     public double OutgoingStartSeconds { get; init; }
     /// <summary>Where the incoming track comes in, in its own seconds.</summary>
     public double IncomingStartSeconds { get; init; }
-    /// <summary>Length of the mix in real (clock) seconds.</summary>
+    /// <summary>The loop the outgoing track is held in, in its own seconds; null without one.</summary>
+    public SLSKDONET.Engine.Transitions.HoldLoopSpan? Loop { get; init; }
+    /// <summary>Length of the mix in real (clock) seconds, with the loop's extra time when it runs during the mix.</summary>
     public double DurationSeconds { get; init; }
     /// <summary>Track seconds per real second of each track during the mix.</summary>
     public double OutgoingSpeed { get; init; } = 1;

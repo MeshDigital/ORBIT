@@ -55,8 +55,10 @@ internal sealed record ScheduledMixTransition
     /// <summary>Outgoing speed the length was worked out for, when it is a number of its beats. The bus
     /// stretches the mix to the speed the deck really has when it starts.</summary>
     public double? PlannedSpeed { get; init; }
-    /// <summary>Duration of the transition in output frames.</summary>
+    /// <summary>Duration of the transition in output frames, <see cref="HeldFrames"/> included.</summary>
     public required long DurationFrames { get; init; }
+    /// <summary>Frames a loop during the mix keeps the outgoing track on longer.</summary>
+    public long HeldFrames { get; init; }
     /// <summary>Optional preset-driven TransitionRegion; null uses equal-power cos/sin crossfade.</summary>
     public TransitionRegion? Region { get; init; }
     public string? PresetName { get; init; }
@@ -260,6 +262,7 @@ internal sealed class AutoMixBusSampleProvider : ISampleProvider
         {
             PlannedSpeed = speed,
             DurationFrames = Math.Max(1, (long)Math.Round(plan.DurationFrames * stretch)),
+            HeldFrames = (long)Math.Round(plan.HeldFrames * stretch),
             DurationSeconds = plan.DurationSeconds * stretch,
             BeatDurationSeconds = plan.BeatDurationSeconds * stretch,
         };
@@ -374,11 +377,12 @@ internal sealed class AutoMixBusSampleProvider : ISampleProvider
                             ? Math.Clamp(elapsedFrames / (double)_scheduled.DurationFrames, 0.0, 1.0)
                             : 1.0;
 
-                        ApplyBlockAutomation(_active, _scheduled.Incoming, _scheduled.Region, progress);
+                        var (outProgress, inProgress) = Progress(_scheduled, progress);
+                        ApplyBlockAutomation(_active, _scheduled.Incoming, _scheduled.Region, outProgress, inProgress);
                         if (_scheduled.Enhanced is { } enhanced)
                             // The plan's seconds are the outgoing file's; pitch and "Mix now" change how long the
                             // window really takes, so follow its progress like the base shape does.
-                            ApplyEnhancedAutomation(_active, _scheduled.Incoming, enhanced, progress * enhanced.Primary.DurationSeconds);
+                            ApplyEnhancedAutomation(_active, _scheduled.Incoming, enhanced, inProgress * enhanced.Primary.DurationSeconds);
 
                         int samplesToRead = blockFrames * Channels;
                         EnsureScratch(samplesToRead);
@@ -554,12 +558,35 @@ internal sealed class AutoMixBusSampleProvider : ISampleProvider
         return (outgoing, incoming);
     }
 
-    private void ApplyBlockAutomation(MixBusDeck outgoing, MixBusDeck incoming, TransitionRegion? region, double t)
+    /// <summary>
+    /// How far each track is through its fades at <paramref name="t"/> (0–1 of the whole mix). A loop makes the
+    /// mix longer. With a cue-timed shape the incoming track and the bass swap keep their moment, so the drops
+    /// stay together; the outgoing track waits where its fade begins and fades once the extra time is over.
+    /// Other shapes simply take longer.
+    /// </summary>
+    internal static (double Outgoing, double Incoming) Progress(ScheduledMixTransition plan, double t)
+    {
+        if (plan.HeldFrames <= 0 || plan.HeldFrames >= plan.DurationFrames || plan.Region?.EqConfig.DjShape is not { } shape) return (t, t);
+        double held = plan.HeldFrames / (double)plan.DurationFrames, own = 1 - held;
+        double fade = Math.Clamp(shape.OutgoingFadeStart, 0, 1) * own;
+        double outgoing = t < fade ? t : t < fade + held ? fade : t - held;
+        return (Math.Min(1, outgoing / own), Math.Min(1, t / own));
+    }
+
+    private void ApplyBlockAutomation(MixBusDeck outgoing, MixBusDeck incoming, TransitionRegion? region, double t, double incomingT)
     {
         if (region != null)
         {
             long samplePos = region.StartSample + (long)Math.Round(t * (region.EndSample - region.StartSample));
             var auto = _transitionEngine.CalculateAutomation(region, samplePos);
+            if (incomingT != t)
+            {
+                // Everything but the outgoing fader follows the incoming track: the bass changes hands for both at once.
+                float outgoingGain = auto.OutgoingGain;
+                auto = _transitionEngine.CalculateAutomation(region,
+                    region.StartSample + (long)Math.Round(incomingT * (region.EndSample - region.StartSample)));
+                auto.OutgoingGain = outgoingGain;
+            }
 
             bool hasRealEcho = region.Type == TransitionType.EchoOut && outgoing.Fx?.Mode == TransitionFxMode.EchoOut;
             bool hasRealFilterOut = region.Type == TransitionType.FilterSweep && outgoing.Fx?.Mode == TransitionFxMode.FilterSweepLowPass;
@@ -677,9 +704,10 @@ internal sealed class AutoMixBusSampleProvider : ISampleProvider
 
         void MoveTo(double t)
         {
-            bus.ApplyBlockAutomation(outgoing, incoming, plan.Region, t);
+            var (outProgress, inProgress) = Progress(plan, t);
+            bus.ApplyBlockAutomation(outgoing, incoming, plan.Region, outProgress, inProgress);
             if (plan.Enhanced is { } enhanced)
-                ApplyEnhancedAutomation(outgoing, incoming, enhanced, t * enhanced.Primary.DurationSeconds);
+                ApplyEnhancedAutomation(outgoing, incoming, enhanced, inProgress * enhanced.Primary.DurationSeconds);
         }
 
         var outGain = new float[ShapePoints];

@@ -57,7 +57,7 @@ namespace SLSKDONET.ViewModels
             // that Position already has.
             LiveMixPositionSeconds = _playerService.IsCrossfading
                 ? _playerService.CrossfadeProgress * model.WindowSeconds - _playerService.OutputDelaySeconds
-                : (Position * model.OutgoingDuration - model.SourceTrigger) / model.OutgoingRate;
+                : model.OutgoingSharedTime(Position * model.OutgoingDuration, LoopedSeconds);
             UpdateDeck();
         }
     }

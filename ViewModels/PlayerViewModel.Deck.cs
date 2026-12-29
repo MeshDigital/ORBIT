@@ -175,7 +175,8 @@ namespace SLSKDONET.ViewModels
         internal static string DescribeDeckStatus(TransitionOverlayModel model, double seconds)
         {
             var bpm = string.Create(CultureInfo.InvariantCulture, $"{model.ProjectBpm:0.0} BPM");
-            if (seconds < 0) return $"starts in {Bars(BarsUntil(-seconds, model))} · {bpm}";
+            if (seconds < 0) return (model.LoopRegion is { } loop && seconds >= loop.Start && seconds < loop.End ? "looping · " : "")
+                                    + $"starts in {Bars(BarsUntil(-seconds, model))} · {bpm}";
             int total = Math.Max(1, model.WindowBars);
             int bar = Math.Clamp((int)Math.Floor(seconds / model.BarSeconds + 1e-6) + 1, 1, total);
             foreach (var marker in model.Markers)

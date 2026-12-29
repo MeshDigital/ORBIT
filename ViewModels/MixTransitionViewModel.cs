@@ -850,6 +850,8 @@ public partial class MixTransitionViewModel : ReactiveObject, IDisposable
         RefreshCueRails();
         RefreshMissingCues();
         RefreshOverlay(); // it draws both tracks' cues
+        RefreshLoopOptions();
+        RaiseChain();
     }
 
     // The last cue move that took a mix point along, per track, so undoing the move brings it back.
@@ -992,7 +994,8 @@ public partial class MixTransitionViewModel : ReactiveObject, IDisposable
     // ── Mix-point undo (overlay drag, nudges, cue picks, fader handles) ──────────────────
     private readonly record struct MixPointState(
         double Source, double Nudge, double Target,
-        float? IncomingStartGain, double? RiseStart, double? RiseEnd, double? BassSwap, double? OutgoingFadeStart);
+        float? IncomingStartGain, double? RiseStart, double? RiseEnd, double? BassSwap, double? OutgoingFadeStart,
+        SLSKDONET.Engine.Transitions.HoldLoopSettings? Loop);
 
     private readonly Stack<MixPointState> _mixPointUndo = new();
 
@@ -1035,7 +1038,7 @@ public partial class MixTransitionViewModel : ReactiveObject, IDisposable
                 return;
         }
         RebuildLiveModel();
-        int bars = Math.Max(1, Overlay?.WindowBars ?? DurationBars);
+        int bars = Math.Max(1, Overlay?.ShapeBars ?? DurationBars);
         int bar = (int)Math.Round(share * bars) + 1;
         StatusMessage = $"{label} moved to bar {bar} · Ctrl+Z to undo";
     }
@@ -1051,7 +1054,7 @@ public partial class MixTransitionViewModel : ReactiveObject, IDisposable
         }
         _mixPointUndo.Push(new MixPointState(
             SourceTriggerSeconds, NudgeSeconds, TargetTriggerSeconds,
-            _djFaderIncomingStartGain, _djFaderRiseStart, _djFaderRiseEnd, _djFaderBassSwap, _djFaderOutgoingFadeStart));
+            _djFaderIncomingStartGain, _djFaderRiseStart, _djFaderRiseEnd, _djFaderBassSwap, _djFaderOutgoingFadeStart, _holdLoop));
         CanUndoMixPoint = true;
         _undoOrder.Add(null);
     }
@@ -1069,9 +1072,9 @@ public partial class MixTransitionViewModel : ReactiveObject, IDisposable
         _djFaderRiseEnd = state.RiseEnd;
         _djFaderBassSwap = state.BassSwap;
         _djFaderOutgoingFadeStart = state.OutgoingFadeStart;
-        RebuildLiveModel();
+        ApplyLoop(state.Loop);
         CanUndoMixPoint = _mixPointUndo.Count > 0;
-        StatusMessage = "Mix points and fader shape restored.";
+        StatusMessage = "Mix points, loop and fader shape restored.";
     }
 
     private void ClearMixPointUndo()
@@ -1093,7 +1096,7 @@ public partial class MixTransitionViewModel : ReactiveObject, IDisposable
         ? p - _activePreviewLeadInSeconds
         : OutgoingDeck is { IsPlaying: true } a ? LiveOverlaySeconds(Overlay, a.PlayPosition, null)
         : IncomingDeck is { IsPlaying: true } b ? LiveOverlaySeconds(Overlay, null, b.PlayPosition)
-        : LiveOverlaySeconds(Overlay, _liveOutgoingSeconds, _liveIncomingSeconds);
+        : LiveOverlaySeconds(Overlay, _liveOutgoingSeconds, _liveIncomingSeconds, PlayerLoopedSeconds);
 
     internal void RaiseOverlayPlayhead() => this.RaisePropertyChanged(nameof(OverlayPlayheadSeconds));
 
@@ -1101,7 +1104,8 @@ public partial class MixTransitionViewModel : ReactiveObject, IDisposable
     public double? PlayerOutgoingSeconds => _lastNowPlaying.SecondsOf(OutgoingTrack?.GlobalId, OutgoingDurationSeconds);
     public double? PlayerIncomingSeconds => _lastNowPlaying.SecondsOf(IncomingTrack?.GlobalId, IncomingDurationSeconds);
     public bool IsPlayerPlaying => _lastNowPlaying.IsPlaying;
-    public double? OverlayPlayerSeconds => LiveOverlaySeconds(Overlay, PlayerOutgoingSeconds, PlayerIncomingSeconds);
+    public double? OverlayPlayerSeconds => LiveOverlaySeconds(Overlay, PlayerOutgoingSeconds, PlayerIncomingSeconds, PlayerLoopedSeconds);
+    private double PlayerLoopedSeconds => _lastNowPlaying.CurrentHash == OutgoingTrack?.GlobalId ? _lastNowPlaying.LoopedSeconds : 0;
 
     // ── The app's player (NowPlayingClock) ──────────────────────────────────────────────
     private IDisposable? _nowPlaying;
@@ -1116,10 +1120,10 @@ public partial class MixTransitionViewModel : ReactiveObject, IDisposable
 
     /// <summary>The player's position on the overlay's shared timeline. A counts first: during the mix
     /// both are playing, and the mix is timed from A's mix-out point.</summary>
-    public static double? LiveOverlaySeconds(TransitionOverlayModel? overlay, double? outgoingSeconds, double? incomingSeconds)
+    public static double? LiveOverlaySeconds(TransitionOverlayModel? overlay, double? outgoingSeconds, double? incomingSeconds, double looped = 0)
     {
         if (overlay is null) return null;
-        if (outgoingSeconds is double a) return (a - overlay.SourceTrigger) / Math.Max(1e-6, overlay.OutgoingRate);
+        if (outgoingSeconds is double a) return overlay.OutgoingSharedTime(a, looped);
         if (incomingSeconds is double b) return (b - overlay.TargetTrigger) / Math.Max(1e-6, overlay.IncomingRate);
         return null;
     }
@@ -1153,7 +1157,7 @@ public partial class MixTransitionViewModel : ReactiveObject, IDisposable
 
     /// <summary>"16 bars · 30.0 s · B +1.6 %" under the overlay header.</summary>
     public string OverlaySummary => Overlay is not { } o ? string.Empty
-        : $"{DescribeWindow(o.WindowBars)} blend · " +
+        : $"{DescribeWindow(o.ShapeBars)} blend · " + (o.Loop is null ? string.Empty : $"{o.LoopLabel} · ") +
           $"A out {FormatTimestamp(o.SourceTrigger)}–{FormatTimestamp(o.OutgoingTrackTime(o.WindowSeconds))} · B in {FormatTimestamp(o.TargetTrigger)}" +
           (OutgoingBpm > 0 && IncomingBpm > 0 ? $" · B at {o.IncomingRate.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture)}×" : string.Empty);
 
@@ -1174,10 +1178,10 @@ public partial class MixTransitionViewModel : ReactiveObject, IDisposable
     {
         if (!HasLoadedPair) { Overlay = null; this.RaisePropertyChanged(nameof(OverlaySummary)); return; }
         var overlay = TransitionOverlayModel.Build(
-            OutgoingBpm, IncomingBpm, EffectiveSourceTriggerSeconds, TargetTriggerSeconds, TransitionWindowSeconds,
+            OutgoingBpm, IncomingBpm, EffectiveSourceTriggerSeconds, TargetTriggerSeconds, MixSeconds,
             PreviewLeadInSeconds, OutgoingDurationSeconds, IncomingDurationSeconds, IncomingEditor.Session.GridOffset,
             OutgoingAutomationCurve as IReadOnlyList<float>, IncomingAutomationCurve as IReadOnlyList<float>, OverlayMarkers(),
-            IncomingPlaybackRate, faderShape: LiveModel.EqDjShape);
+            IncomingPlaybackRate, faderShape: LiveModel.EqDjShape, loop: LoopSpan);
         // Cue snap targets need the overlay's own tempo ratio, so they're added once it exists.
         Overlay = overlay with
         {
@@ -1197,7 +1201,8 @@ public partial class MixTransitionViewModel : ReactiveObject, IDisposable
     /// <summary>EQ hand-over points of the current blend (drawn on the overlay).</summary>
     private IReadOnlyList<OverlayMarker> OverlayMarkers()
     {
-        double w = TransitionWindowSeconds;
+        // Without a cue-timed shape the whole mix is stretched over the loop, its hand-over with it.
+        double w = LiveModel.EqDjShape is null ? MixSeconds : TransitionWindowSeconds;
         if (LiveModel.Type.ToAutomationType() != SLSKDONET.Services.Audio.TransitionType.EqSwap || w <= 0) return Array.Empty<OverlayMarker>();
         if (LiveModel.EqSwapLow && LiveModel.EqHardLowSwap && LiveModel.EqHardLowSwapAtEnd)
             return new[] { new OverlayMarker(w, "Bass swap") };
@@ -1638,8 +1643,10 @@ public partial class MixTransitionViewModel : ReactiveObject, IDisposable
         // LoopEnabled isn't its own saved field — Type=="DoubleDrop" IS the saved "loop was on"
         // signal, same as every other preset here.
         _customLoopEnabled = applied?.Type == SLSKDONET.Models.Timeline.TransitionType.DoubleDrop;
-        _customLoopBars = applied?.LoopBars;
-        _customLoopRepeats = applied?.LoopRepeats;
+        _holdLoop = applied?.HoldLoop;
+        _neighbours = null;
+        _customLoopBars = _holdLoop is null ? applied?.LoopBars : null;
+        _customLoopRepeats = _holdLoop is null ? applied?.LoopRepeats : null;
         _djFaderIncomingStartGain = applied?.DjFaderIncomingStartGain;
         _djFaderRiseStart = applied?.DjFaderRiseStart;
         _djFaderRiseEnd = applied?.DjFaderRiseEnd;
@@ -1694,6 +1701,7 @@ public partial class MixTransitionViewModel : ReactiveObject, IDisposable
 
         if (generation != _loadGeneration) return;
         RebuildLiveModel();
+        RefreshLoopOptions();
         // The state as loaded is the clean baseline: the saved transition, or the Auto plan.
         _baselineSnapshot = BuildSnapshot();
         RefreshDirtyState();
@@ -1900,11 +1908,11 @@ public partial class MixTransitionViewModel : ReactiveObject, IDisposable
                 LiveModel, CustomEchoDecayFactor, CustomFilterStartFrequency, CustomFilterEndFrequency,
                 CustomWaveDuckDepth, CustomFilterSweepRising,
                 CustomEqSwapLow, CustomEqSwapMid, CustomEqSwapHigh, CustomEqLowCrossoverHz, CustomEqHighCrossoverHz,
-                CustomLoopEnabled, CustomLoopBars, CustomLoopRepeats);
+                CustomLoopEnabled == true && _holdLoop is null, CustomLoopBars, CustomLoopRepeats);
         }
+        LiveModel.HoldLoop = _holdLoop;
         ApplyFaderShapeOverrides();
         this.RaisePropertyChanged(nameof(LiveModel));
-        RebuildAutomationCurves();
         RaiseRegionChanged();
         RefreshDirtyState();
     }
@@ -1922,11 +1930,18 @@ public partial class MixTransitionViewModel : ReactiveObject, IDisposable
 
         var outgoingCurve = new float[samplePoints];
         var incomingCurve = new float[samplePoints];
+        // As the bus does it: a loop during the mix holds the outgoing fader, not the incoming one.
+        const int frames = 100_000;
+        var timing = new SLSKDONET.Services.Audio.ScheduledMixTransition
+        {
+            Incoming = null!, StartFrame = 0, DurationSeconds = 1, Region = region, DurationFrames = frames,
+            HeldFrames = MixSeconds > 0 ? (long)(frames * HeldSeconds / MixSeconds) : 0,
+        };
         for (int i = 0; i < samplePoints; i++)
         {
-            var automation = engine.CalculateAutomation(region, i);
-            outgoingCurve[i] = automation.OutgoingGain;
-            incomingCurve[i] = automation.IncomingGain;
+            var (outgoing, incoming) = SLSKDONET.Services.Audio.AutoMixBusSampleProvider.Progress(timing, i / (double)samplePoints);
+            outgoingCurve[i] = engine.CalculateAutomation(region, (long)Math.Round(outgoing * samplePoints)).OutgoingGain;
+            incomingCurve[i] = engine.CalculateAutomation(region, (long)Math.Round(incoming * samplePoints)).IncomingGain;
         }
 
         OutgoingAutomationCurve = outgoingCurve;
@@ -1959,10 +1974,14 @@ public partial class MixTransitionViewModel : ReactiveObject, IDisposable
         IsPlaying = true;
         StatusMessage = $"Rendering {SelectedPreset} preview…";
         var leadIn = Math.Min(PreviewLeadInSeconds, Math.Max(0, EffectiveSourceTriggerSeconds));
+        double requestedLeadIn = leadIn;
+        _activePreviewLoop = LoopSpan;
+        if (_activePreviewLoop is { } loop) // the whole loop plays before B comes in
+            leadIn = loop.PlayedTime(EffectiveSourceTriggerSeconds) - loop.PreviewStart(EffectiveSourceTriggerSeconds - leadIn, projectBpm);
         _activePreviewLeadInSeconds = leadIn;
         _activePreviewSourceSeconds = EffectiveSourceTriggerSeconds;
         _activePreviewTargetSeconds = TargetTriggerSeconds;
-        _activePreviewWindowSeconds = TransitionWindowSeconds;
+        _activePreviewWindowSeconds = MixSeconds;
         _activePreviewIncomingRate = IncomingPlaybackRate;
         double startAt = PreviewStartSeconds(leadIn);
         try
@@ -1970,7 +1989,7 @@ public partial class MixTransitionViewModel : ReactiveObject, IDisposable
             await _previewPlayer.StartTransitionPreviewAsync(
                 OutgoingTrack.Title, OutgoingTrack.Model.ResolvedFilePath, EffectiveSourceTriggerSeconds,
                 IncomingTrack.Title, IncomingTrack.Model.ResolvedFilePath, TargetTriggerSeconds,
-                LiveModel, projectBpm, default, leadIn, PreviewLeadInSeconds, IncomingPlaybackRate, startAt);
+                LiveModel, projectBpm, default, requestedLeadIn, PreviewLeadInSeconds, IncomingPlaybackRate, startAt);
             StatusMessage = startAt > 0
                 ? $"Previewing {SelectedPreset} from {PreviewBarsBeforeSwap} bars before the bass swap. Drag the slider back to hear B come in."
                 : $"Previewing {SelectedPreset} from {PreviewLeadInBars} bars before the mix-out";
@@ -1989,6 +2008,7 @@ public partial class MixTransitionViewModel : ReactiveObject, IDisposable
     private double? _previewPositionSeconds;
     private double _activePreviewLeadInSeconds, _activePreviewSourceSeconds, _activePreviewTargetSeconds, _activePreviewWindowSeconds;
     private double _activePreviewIncomingRate = 1.0;
+    private SLSKDONET.Engine.Transitions.HoldLoopSpan? _activePreviewLoop;
 
     public static IReadOnlyList<int> LeadInBarOptions { get; } = new[] { 4, 8, 16 };
 
@@ -2025,7 +2045,8 @@ public partial class MixTransitionViewModel : ReactiveObject, IDisposable
     internal double PreviewStartSeconds(double leadIn)
     {
         var swap = OverlayMarkers().FirstOrDefault(m => m.Label == "Bass swap");
-        if (!PreviewStartsNearSwap || swap.Label is null) return 0;
+        // A loop before the mix is what there is to check: start with it.
+        if (!PreviewStartsNearSwap || swap.Label is null || (LoopSpan != null && HeldSeconds == 0)) return 0;
         return Math.Max(0, leadIn + swap.Seconds - PreviewBarsBeforeSwap * 4 * BeatSeconds(ProjectBpm));
     }
 
@@ -2064,7 +2085,10 @@ public partial class MixTransitionViewModel : ReactiveObject, IDisposable
 
     /// <summary>Where the preview playhead is in the outgoing track, or null when A isn't sounding.</summary>
     public double? PreviewPlayheadOutgoingSeconds => _previewPositionSeconds is double p
-        ? MapPreviewToOutgoing(p, _activePreviewLeadInSeconds, _activePreviewSourceSeconds, _activePreviewWindowSeconds)
+        ? _activePreviewLoop is { } loop
+            ? p <= _activePreviewLeadInSeconds + _activePreviewWindowSeconds
+                ? loop.TrackTime(loop.PlayedTime(_activePreviewSourceSeconds) - _activePreviewLeadInSeconds + p) : null
+            : MapPreviewToOutgoing(p, _activePreviewLeadInSeconds, _activePreviewSourceSeconds, _activePreviewWindowSeconds)
         : null;
 
     /// <summary>Where the preview playhead is in the incoming track, or null when B isn't sounding yet.</summary>
@@ -2108,18 +2132,21 @@ public partial class MixTransitionViewModel : ReactiveObject, IDisposable
 
     public double TransitionWindowSeconds => LiveModel.DurationBeats * BeatSeconds(ProjectBpm);
     public double OutgoingRegionEndSeconds => EffectiveSourceTriggerSeconds + TransitionWindowSeconds;
-    public double IncomingRegionEndSeconds => TargetTriggerSeconds + TransitionWindowSeconds * IncomingPlaybackRate;
+    public double IncomingRegionEndSeconds => TargetTriggerSeconds + MixSeconds * IncomingPlaybackRate;
     public double OutgoingDurationSeconds => WaveformDataA?.DurationSeconds is > 0 and var d ? d : OutgoingTrack?.Model?.Duration is > 0 and var m ? m : _outStructure?.DurationSeconds ?? 0;
     public double IncomingDurationSeconds => WaveformDataB?.DurationSeconds is > 0 and var d ? d : IncomingTrack?.Model?.Duration is > 0 and var m ? m : _inStructure?.DurationSeconds ?? 0;
     public string TransitionWindowDisplay => NumFormat.Seconds(TransitionWindowSeconds);
 
     private void RaiseRegionChanged()
     {
+        RebuildAutomationCurves(); // a loop's share of the mix depends on where the mix starts
+        RefreshLoopOptions();
         this.RaisePropertyChanged(nameof(TransitionWindowSeconds));
         this.RaisePropertyChanged(nameof(OutgoingRegionEndSeconds));
         this.RaisePropertyChanged(nameof(IncomingRegionEndSeconds));
         this.RaisePropertyChanged(nameof(TransitionWindowDisplay));
         RefreshOverlay();
+        RaiseChain();
     }
 
     public static double BeatSeconds(double bpm) => bpm > 0 ? 60.0 / bpm : 0.25;
@@ -2228,7 +2255,7 @@ public partial class MixTransitionViewModel : ReactiveObject, IDisposable
         IsCustomMode ? string.Join(",", CustomEchoDecayFactor, CustomFilterStartFrequency, CustomFilterEndFrequency, CustomWaveDuckDepth,
             CustomFilterSweepRising, CustomEqSwapLow, CustomEqSwapMid, CustomEqSwapHigh, CustomEqLowCrossoverHz, CustomEqHighCrossoverHz,
             CustomLoopEnabled, CustomLoopBars, CustomLoopRepeats) : string.Empty,
-        string.Join(",", _djFaderIncomingStartGain, _djFaderRiseStart, _djFaderRiseEnd, _djFaderBassSwap, _djFaderOutgoingFadeStart));
+        string.Join(",", _djFaderIncomingStartGain, _djFaderRiseStart, _djFaderRiseEnd, _djFaderBassSwap, _djFaderOutgoingFadeStart), _holdLoop);
 
     private void RefreshDirtyState()
     {
@@ -2438,6 +2465,7 @@ public partial class MixTransitionViewModel : ReactiveObject, IDisposable
             TargetTriggerSeconds = TargetTriggerSeconds,
             UseAsPairDefault = !ThisPlaylistOnly,
         };
+        if (_holdLoop != null) transition.HoldLoop = _holdLoop;
 
         try
         {

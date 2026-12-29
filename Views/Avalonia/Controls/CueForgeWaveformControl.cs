@@ -269,6 +269,11 @@ public class CueForgeWaveformControl : Control
         AvaloniaProperty.Register<CueForgeWaveformControl, double>(nameof(MixRegionEndSeconds));
     public double MixRegionEndSeconds { get => GetValue(MixRegionEndSecondsProperty); set => SetValue(MixRegionEndSecondsProperty, value); }
 
+    /// <summary>The part that repeats around the mix (start, end and how often), or null.</summary>
+    public static readonly StyledProperty<SLSKDONET.Engine.Transitions.HoldLoopSpan?> MixLoopProperty =
+        AvaloniaProperty.Register<CueForgeWaveformControl, SLSKDONET.Engine.Transitions.HoldLoopSpan?>(nameof(MixLoop));
+    public SLSKDONET.Engine.Transitions.HoldLoopSpan? MixLoop { get => GetValue(MixLoopProperty); set => SetValue(MixLoopProperty, value); }
+
     public static readonly StyledProperty<string?> MixPointLabelProperty =
         AvaloniaProperty.Register<CueForgeWaveformControl, string?>(nameof(MixPointLabel));
     public string? MixPointLabel { get => GetValue(MixPointLabelProperty); set => SetValue(MixPointLabelProperty, value); }
@@ -313,6 +318,24 @@ public class CueForgeWaveformControl : Control
         double left = Math.Max(0, x), right = Math.Min(size.Width, end), bottom = size.Height - PhraseMapHeight;
         if (right > left && MixFill is { } fill) ctx.FillRectangle(fill, new Rect(left, RulerHeight, right - left, bottom - RulerHeight));
         if (_mixPen is null || MixBrush is not { } brush) return;
+        if (MixLoop is { } loop && !dragging) // it follows once the mix point is dropped
+        {
+            double l0 = TimeToX(loop.Start, size.Width), l1 = TimeToX(loop.End, size.Width);
+            if (l1 > 0 && l0 < size.Width)
+            {
+                double from = Math.Max(0, l0), to = Math.Min(size.Width, l1);
+                if (MixFill is { } loopFill) ctx.FillRectangle(loopFill, new Rect(from, RulerHeight, to - from, bottom - RulerHeight));
+                ctx.FillRectangle(brush, new Rect(from, RulerHeight, to - from, 3));
+                if (l0 >= 0) ctx.FillRectangle(brush, new Rect(l0, RulerHeight, 3, 12));
+                if (l1 <= size.Width) ctx.FillRectangle(brush, new Rect(l1 - 3, RulerHeight, 3, 12));
+                var text = GetText($"Loop, plays {loop.Repeats + 1} times", UiTypeface, 10, LabelTextBrush);
+                if (to - from > text.Width + 12)
+                {
+                    ctx.FillRectangle(LabelBgBrush, new Rect(from + 6, RulerHeight + 5, text.Width + 6, text.Height + 2), 2);
+                    ctx.DrawText(text, new Point(from + 9, RulerHeight + 6));
+                }
+            }
+        }
         if (end >= 0 && end <= size.Width) ctx.DrawLine(_mixPen, new Point(end, bottom - 8), new Point(end, bottom));
         if (x < 0 || x > size.Width) return;
         ctx.DrawLine(_mixPen, new Point(x, RulerHeight), new Point(x, size.Height));
@@ -1470,7 +1493,7 @@ public class CueForgeWaveformControl : Control
             InvalidateVisual();
             return;
         }
-        if (change.Property == MixPointSecondsProperty || change.Property == MixRegionEndSecondsProperty || change.Property == MixFillProperty)
+        if (change.Property == MixPointSecondsProperty || change.Property == MixRegionEndSecondsProperty || change.Property == MixLoopProperty || change.Property == MixFillProperty)
         {
             InvalidateVisual();
             return;

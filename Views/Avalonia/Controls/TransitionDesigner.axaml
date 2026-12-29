@@ -60,6 +60,34 @@
                     </Border>
                     <TextBlock Classes="mono muted" Text="{Binding TransitionWindowDisplay}" VerticalAlignment="Center"/>
                 </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="0,4,16,4">
+                    <TextBlock Classes="caption" Text="Loop" VerticalAlignment="Center"
+                               ToolTip.Tip="Repeats a part of the outgoing track to hold it longer. Before the mix: the next track comes in later. During the mix: the next track plays on and the outgoing one stops later."/>
+                    <ComboBox Classes="small" Width="160" x:Name="LoopPicker" ItemsSource="{Binding LoopOptions}" SelectedItem="{Binding SelectedLoopOption}"
+                              ToolTip.Tip="Which part of the outgoing track repeats. Saved loops that lie before or inside the mix are listed too.">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:LoopOption">
+                                <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis"/>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding CanChooseLoopLength}">
+                        <ComboBox Classes="small" Width="72" ItemsSource="{x:Static vm:MixTransitionViewModel.LoopLengths}" SelectedItem="{Binding LoopLengthBars}"
+                                  ToolTip.Tip="Length of the loop in bars"/>
+                        <TextBlock Classes="caption" Text="bars" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding HasLoop}">
+                        <TextBlock Classes="caption" Text="Loop for" VerticalAlignment="Center"/>
+                        <ComboBox Classes="small" Width="104" ItemsSource="{Binding LoopHoldOptions}" SelectedItem="{Binding SelectedLoopHold}"
+                                  ToolTip.Tip="How much longer the outgoing track stays because of the loop">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:LoopHoldOption">
+                                    <TextBlock Classes="mono" Text="{Binding Label}"/>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                    </StackPanel>
+                </StackPanel>
                 <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" Margin="0,4,12,4">
                     <Button Classes="icon small" Command="{Binding ZoomOutCommand}" ToolTip.Tip="Zoom both decks out to the same level">
                         <PathIcon Data="{StaticResource ws_zoom_out_regular}" Width="14" Height="14"/>
@@ -111,6 +139,30 @@
                     <Button Classes="secondary small" Content="{Binding SetIncomingDropText}"
                             Command="{Binding SetMissingDropCommand}" CommandParameter="in"
                             IsVisible="{Binding CanSetIncomingDrop}" ToolTip.Tip="Puts the drop at the bottom track's playhead"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- ── A loop that can't play, or a mix that runs into the one before or after it ── -->
+        <Border Margin="16,12,16,0" Padding="12,8" CornerRadius="{StaticResource RadiusMd}"
+                Background="{StaticResource BrushWarningSubtle}" BorderBrush="{StaticResource BrushWarningBorder}" BorderThickness="1"
+                IsVisible="{Binding LoopMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+            <Grid ColumnDefinitions="Auto,*">
+                <PathIcon Data="{StaticResource icon_alert}" Width="16" Height="16" Foreground="{StaticResource BrushWarning}" Margin="0,0,8,0"/>
+                <TextBlock Grid.Column="1" Classes="body-sm" Text="{Binding LoopMessage}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+            </Grid>
+        </Border>
+        <Border Margin="16,12,16,0" Padding="12,8" CornerRadius="{StaticResource RadiusMd}"
+                Background="{StaticResource BrushWarningSubtle}" BorderBrush="{StaticResource BrushWarningBorder}" BorderThickness="1"
+                IsVisible="{Binding ChainMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+                <PathIcon Data="{StaticResource icon_alert}" Width="16" Height="16" Foreground="{StaticResource BrushWarning}" Margin="0,0,8,0"/>
+                <TextBlock Grid.Column="1" Classes="body-sm" Text="{Binding ChainMessage}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" Margin="12,0,0,0">
+                    <Button Classes="secondary small" Content="{Binding NextFittingCueText}" Command="{Binding UseNextFittingCueCommand}"
+                            IsVisible="{Binding CanUseNextFittingCue}" ToolTip.Tip="Moves the mix-out to the first cue after the previous mix"/>
+                    <Button Classes="secondary small" Content="Open the next transition" Command="{Binding OpenNextTransitionCommand}"
+                            IsVisible="{Binding CanOpenNextTransition}" ToolTip.Tip="Its mix-out can move to a later cue there"/>
                 </StackPanel>
             </Grid>
         </Border>
@@ -274,6 +326,14 @@
                                                         ViewOffset="{Binding OutgoingViewOffset}"
                                                         Fill="{StaticResource BrushAccentSubtle}"
                                                         EdgeBrush="{StaticResource BrushAccentBorder}"/>
+                            <controls:TimeRegionOverlay DurationSeconds="{Binding OutgoingDurationSeconds}"
+                                                        StartSeconds="{Binding LoopStartSeconds}"
+                                                        EndSeconds="{Binding LoopEndSeconds}"
+                                                        ZoomLevel="{Binding OutgoingZoomLevel}"
+                                                        ViewOffset="{Binding OutgoingViewOffset}"
+                                                        Fill="{StaticResource BrushAccentSubtle}"
+                                                        EdgeBrush="{StaticResource BrushAccent}"
+                                                        IsVisible="{Binding HasLoopRegion}"/>
                             <controls:WaveformControl
                                 WaveformData="{Binding WaveformDataA}"
                                 Progress="{Binding ProgressA}"
@@ -562,8 +622,8 @@
                         <NumericUpDown Grid.Row="6" Grid.Column="1" Value="{Binding CustomEqLowCrossoverHz}" Minimum="60" Maximum="1000" Increment="10" FormatString="0"/>
                         <TextBlock Grid.Row="7" Classes="body" Text="Mid / high crossover (Hz)"/>
                         <NumericUpDown Grid.Row="7" Grid.Column="1" Value="{Binding CustomEqHighCrossoverHz}" Minimum="1000" Maximum="16000" Increment="100" FormatString="0"/>
-                        <TextBlock Grid.Row="8" Classes="body" Text="Double drop (loop the outgoing tail first)"/>
-                        <CheckBox Grid.Row="8" Grid.Column="1" IsChecked="{Binding CustomLoopEnabled}" IsThreeState="False"/>
+                        <TextBlock Grid.Row="8" Classes="body" Text="Old double-drop loop (preview only; use Loop above)" IsVisible="{Binding CustomLoopEnabled}"/>
+                        <CheckBox Grid.Row="8" Grid.Column="1" IsChecked="{Binding CustomLoopEnabled}" IsThreeState="False" IsVisible="{Binding CustomLoopEnabled}"/>
                         <TextBlock Grid.Row="9" Classes="body" Text="Loop length (bars)" IsVisible="{Binding CustomLoopEnabled}"/>
                         <NumericUpDown Grid.Row="9" Grid.Column="1" Value="{Binding CustomLoopBars}" Minimum="8" Maximum="16" Increment="8" FormatString="0" IsVisible="{Binding CustomLoopEnabled}"/>
                         <TextBlock Grid.Row="10" Classes="body" Text="Loop repeats" IsVisible="{Binding CustomLoopEnabled}"/>

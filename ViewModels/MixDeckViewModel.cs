@@ -59,6 +59,7 @@ public sealed class MixDeckViewModel : ReactiveObject, IDisposable
     public string MixPointLabel => IsOutgoing ? "Mix out" : "Mix in";
     public double? MixPointSeconds => _mix.HasLoadedPair ? MixPoint : null;
     public double MixRegionEndSeconds => IsOutgoing ? _mix.OutgoingRegionEndSeconds : _mix.IncomingRegionEndSeconds;
+    public SLSKDONET.Engine.Transitions.HoldLoopSpan? MixLoop => IsOutgoing ? _mix.LoopSpan : null;
     private double MixPoint => IsOutgoing ? _mix.EffectiveSourceTriggerSeconds : _mix.TargetTriggerSeconds;
 
     /// <summary>The mix point handle was dropped, already snapped by the waveform.</summary>
@@ -350,6 +351,7 @@ public sealed class MixDeckViewModel : ReactiveObject, IDisposable
             case nameof(MixTransitionViewModel.IncomingRegionEndSeconds) when !IsOutgoing:
                 this.RaisePropertyChanged(nameof(MixPointSeconds));
                 this.RaisePropertyChanged(nameof(MixRegionEndSeconds));
+                this.RaisePropertyChanged(nameof(MixLoop));
                 if (!_placed && !IsPlaying) Place(MixPoint);
                 break;
             case nameof(MixTransitionViewModel.OutgoingZoomLevel) when IsOutgoing:

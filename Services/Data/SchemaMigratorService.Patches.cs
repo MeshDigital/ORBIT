@@ -2810,6 +2810,13 @@ public partial class SchemaMigratorService
                     command.CommandText = @"ALTER TABLE ""Transitions"" ADD COLUMN ""DjFaderOutgoingFadeStart"" REAL NULL;";
                     await command.ExecuteNonQueryAsync();
                 }
+                foreach (var (column, type) in new[] { ("LoopPlacement", "TEXT"), ("LoopStartSeconds", "REAL"), ("LoopEndSeconds", "REAL") })
+                {
+                    if (ColumnExists("Transitions", column)) continue;
+                    _logger.LogInformation("Patching Schema: Adding {Column} to Transitions...", column);
+                    command.CommandText = $@"ALTER TABLE ""Transitions"" ADD COLUMN ""{column}"" {type} NULL;";
+                    await command.ExecuteNonQueryAsync();
+                }
             }
 
             // Backfill legacy tables whenever Transitions was just created OR is still empty (handles

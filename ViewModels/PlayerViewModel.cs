@@ -370,6 +370,9 @@ namespace SLSKDONET.ViewModels
         /// <summary>Output delay (Bluetooth) the shown <see cref="Position"/> trails the decoder by, in seconds.</summary>
         public double OutputDelaySeconds => _playerService.OutputDelaySeconds;
 
+        /// <summary>See <see cref="IAudioPlayerService.LoopedSeconds"/>.</summary>
+        public double LoopedSeconds => _playerService.LoopedSeconds;
+
         /// <summary>Where the decoder is (seconds): ahead of the shown <see cref="Position"/> by
         /// <see cref="OutputDelaySeconds"/>. Use it to time actions on the audio, such as a loop jump.</summary>
         public double DecoderPositionSeconds => _playerService.Time / 1000.0;
