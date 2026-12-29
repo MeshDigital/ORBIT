@@ -51,6 +51,77 @@ public sealed class PlayerViewModelTransportAndMixTests : IDisposable
         });
     }
 
+    /// <summary>
+    /// Listening to a cue in the Mix view pauses the player and starts it again afterwards. Started and paused
+    /// by hand in between, it has to stay paused.
+    /// </summary>
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public async Task ThePlayerGoesOnAfterListeningToACue_UnlessYouUsedItMeanwhile(bool usedMeanwhile, bool playsAfter)
+    {
+        var sut = CreateSut(out var engine, out _);
+        SetField(sut, "<TogglePlayPauseCommand>k__BackingField", new RelayCommand(() => Invoke(sut, "TogglePlayPause")));
+        SetField(sut, "_currentFilePath", "C:/music/playing.flac");
+        bool plays = true;
+        engine.SetupGet(e => e.IsPlaying).Returns(() => plays);
+        engine.SetupGet(e => e.Length).Returns(200_000);
+        engine.Setup(e => e.Pause()).Callback(() => plays = !plays); // a toggle, like the real one
+        SetField(sut, "_isPlaying", true);
+
+        var services = new Mock<IServiceProvider>();
+        services.Setup(s => s.GetService(typeof(PlayerViewModel))).Returns(sut);
+        var transitions = new Mock<SLSKDONET.Services.Repositories.ITransitionRepository>();
+        var cues = new Mock<ICuePointService>();
+        cues.Setup(c => c.GetByTrackIdAsync(It.IsAny<string>(), It.IsAny<System.Threading.CancellationToken>()))
+            .ReturnsAsync(new List<SLSKDONET.Data.Entities.CuePointEntity>());
+        var preview = new Mock<SLSKDONET.Services.Audio.ILibraryPreviewPlayer>();
+        preview.SetupGet(p => p.CurrentPreviewPath).Returns("C:/music/A.flac");
+        preview.SetupGet(p => p.IsPreviewPlaying).Returns(true);
+        var mix = new MixTransitionViewModel(NullLogger<MixTransitionViewModel>.Instance, new Mock<ILibraryService>().Object,
+            new EventBusService(), null!, transitions.Object, new Mock<SLSKDONET.Services.Audio.ITransitionPreviewPlayer>().Object,
+            new Mock<SLSKDONET.Services.Repositories.ITrackRepository>().Object, cues.Object, services.Object, preview.Object);
+        var playlist = Guid.NewGuid();
+        PlaylistTrack Row(string t) => new() { Id = Guid.NewGuid(), PlaylistId = playlist, Title = t, Artist = "x", TrackUniqueHash = t, BPM = 128, CanonicalDuration = 300_000, ResolvedFilePath = $"C:/music/{t}.flac" };
+        await mix.LoadPairAsync(playlist, Row("A"), Row("B"));
+
+        mix.OutgoingDeck.PlayFrom(30);
+        Assert.False(plays);
+        if (usedMeanwhile)
+        {
+            sut.TogglePlayPauseCommand.Execute(null);
+            Assert.True(plays);
+            sut.TogglePlayPauseCommand.Execute(null);
+        }
+        mix.OutgoingDeck.Stop();
+
+        Assert.Equal(playsAfter, plays);
+    }
+
+    /// <summary>Tracks of the saved queue have no waveform: the player bar was a flat line without a position.</summary>
+    [Fact]
+    public void ARestoredTrack_GetsItsWaveformAndLength_AndAnExistingOneIsKept()
+    {
+        var track = new PlaylistTrackViewModel(new PlaylistTrack { Title = "A", Artist = "x", TrackUniqueHash = "a" });
+        int raised = 0;
+        track.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(track.WaveformData)) raised++; };
+        Assert.True(track.WaveformData.IsEmpty);
+        static SLSKDONET.Data.Entities.AudioFeaturesEntity Features(byte level) => new()
+        {
+            WaveformBlob = Enumerable.Repeat(level, 300).ToArray(), WaveformBlobSampleCount = 100, TrackDuration = 200,
+        };
+
+        track.FillWaveform(null);
+        Assert.Equal(0, raised);
+        track.FillWaveform(Features(90));
+        Assert.False(track.WaveformData.IsEmpty);
+        Assert.Equal(100, track.WaveformData.LowData.Length);
+        Assert.Equal(200, track.WaveformData.DurationSeconds);
+        track.FillWaveform(Features(10));
+        Assert.Equal(90, track.WaveformData.LowData[0]);
+        Assert.Equal(1, raised);
+    }
+
     private static PlayerViewModel CreateSut(
         out Mock<IAudioPlayerService> playerService,
         out FlowModeService flowService,

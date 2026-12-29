@@ -436,7 +436,7 @@ public partial class LibraryService
         };
     }
 
-    private static (byte[] PeakData, byte[] RmsData, byte[] LowData, byte[] MidData, byte[] HighData) ResolveWaveformBands(
+    internal static (byte[] PeakData, byte[] RmsData, byte[] LowData, byte[] MidData, byte[] HighData) ResolveWaveformBands(
         byte[]? peakData,
         byte[]? rmsData,
         byte[]? lowData,

@@ -92,6 +92,11 @@ public sealed class MixDeckViewModel : ReactiveObject, IDisposable
         }
     }
 
+    /// <summary>Where the app's player is in this track, also when paused there; null on another track.
+    /// Its own line: placing the playhead or listening here doesn't move it, nor the other way round.</summary>
+    public double? PlayerSeconds => IsOutgoing ? _mix.PlayerOutgoingSeconds : _mix.PlayerIncomingSeconds;
+    public bool IsPlayerPlaying => _mix.IsPlayerPlaying;
+
     public ReactiveCommand<double, Unit> SeekCommand { get; }
     public ReactiveCommand<Unit, Unit> TogglePlayCommand { get; }
 
@@ -155,6 +160,8 @@ public sealed class MixDeckViewModel : ReactiveObject, IDisposable
 
     private bool _shownPlaying;
     private double _shownPosition = -1;
+    private bool _onOverlay;
+    private double? _livePageFrom;
 
     /// <summary>The view's timer: playhead, following, and remembering where playback stopped.</summary>
     public void Tick()
@@ -165,8 +172,24 @@ public sealed class MixDeckViewModel : ReactiveObject, IDisposable
         bool previewed = _mix.IsPlaying && Preview is { } p && p >= 0 && p <= TrackDuration;
         if (FollowPlayhead && !_scrubbing && (IsPlaying || previewed) && TrackDuration > 0)
             ScrollOffset = CueForgeGrid.FollowScroll(at / TrackDuration, ScrollOffset, ZoomLevel);
+        else FollowPlayer();
         if (IsPlaying != _shownPlaying || Math.Abs(at - _shownPosition) > 1e-6) RaisePlayhead();
+        // Listening here shows on the overlay too, and once more when it stops.
+        if (IsPlaying || _onOverlay) _mix.RaiseOverlayPlayhead();
+        _onOverlay = IsPlaying;
     }
+
+    /// <summary>The player's line runs out of the view: turn the page with it. Not when you looked elsewhere
+    /// first, and not once you put the playhead somewhere: then the view is yours.</summary>
+    private void FollowPlayer()
+    {
+        double? now = FollowPlayhead && !_scrubbing && !_placed && IsPlayerPlaying && TrackDuration > 0 ? PlayerSeconds / TrackDuration : null;
+        if (now is { } to && _livePageFrom is { } from && InView(from) && !InView(to))
+            ScrollOffset = CueForgeGrid.FollowScroll(to, ScrollOffset, ZoomLevel);
+        _livePageFrom = now;
+    }
+
+    private bool InView(double fraction) => fraction >= ScrollOffset && fraction <= ScrollOffset + 1 / ZoomLevel;
 
     private void RaisePlayhead()
     {
@@ -340,6 +363,10 @@ public sealed class MixDeckViewModel : ReactiveObject, IDisposable
             case nameof(MixTransitionViewModel.OutgoingVocalSections) when IsOutgoing:
             case nameof(MixTransitionViewModel.IncomingVocalSections) when !IsOutgoing:
                 this.RaisePropertyChanged(nameof(VocalSections));
+                break;
+            case nameof(MixTransitionViewModel.OverlayPlayerSeconds):
+                this.RaisePropertyChanged(nameof(PlayerSeconds));
+                this.RaisePropertyChanged(nameof(IsPlayerPlaying));
                 break;
             case nameof(MixTransitionViewModel.OverlayPlayheadSeconds):
                 RaisePlayhead();

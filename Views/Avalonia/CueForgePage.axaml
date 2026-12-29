@@ -223,6 +223,9 @@
                                     </StackPanel.ContextMenu>
                                     <TextBlock Classes="body" Text="{Binding Title}" TextTrimming="CharacterEllipsis"/>
                                     <TextBlock Classes="caption" Text="{Binding Artist}" TextTrimming="CharacterEllipsis"/>
+                                    <!-- Playing, or mixing in: how far the player is. -->
+                                    <ProgressBar Classes="meter" Minimum="0" Maximum="100" Value="{Binding PlayingPercent}" Margin="0,4,0,0"
+                                                 IsVisible="{Binding IsPlaying}" ToolTip.Tip="Playing now"/>
                                     <!-- Connector to the next track (#911 HC1): what playback will do; click to choose. -->
                                     <Button Classes="ghost small" Margin="-4,0,0,0" Padding="4,2"
                                             HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
@@ -621,6 +624,7 @@
                     WaveformLow="{Binding WaveformLow}" WaveformMid="{Binding WaveformMid}" WaveformHigh="{Binding WaveformHigh}"
                     Cues="{Binding Session.Cues}" Revision="{Binding Session.CueRevision}"
                     CurrentPlayPosition="{Binding CurrentPlayPosition}" TrackDuration="{Binding TrackDuration}"
+                    PlayerPosition="{Binding PlayerSeconds}" IsPlayerPlaying="{Binding IsPlayerPlaying}" PlayerBrush="{StaticResource BrushAccent}"
                     ZoomLevel="{Binding WaveformZoom}" ScrollOffset="{Binding WaveformScroll, Mode=TwoWay}"
                     SeekCommand="{Binding SeekPlayheadCommand}"
                     CueClickedCommand="{Binding Session.PrelistenCueCommand}"
@@ -638,6 +642,9 @@
                         Revision="{Binding Session.CueRevision}"
                         PhraseSegments="{Binding PhraseSegments}"
                         CurrentPlayPosition="{Binding CurrentPlayPosition}"
+                        PlayerPosition="{Binding PlayerSeconds}"
+                        IsPlayerPlaying="{Binding IsPlayerPlaying}"
+                        PlayerBrush="{StaticResource BrushAccent}"
                         Bpm="{Binding Bpm}"
                         GridBpm="{Binding GridBpm}"
                         GridOffset="{Binding GridOffset}"

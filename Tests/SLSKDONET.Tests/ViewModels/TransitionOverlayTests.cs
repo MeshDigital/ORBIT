@@ -516,6 +516,30 @@ public class TransitionOverlayTests
         Assert.Null(vm.OverlayPlayheadSeconds);
     }
 
+    /// <summary>Listening to one track of the pair shows on the overlay, next to where the paused player is.</summary>
+    [Fact]
+    public async Task ListeningToOneTrack_ShowsOnTheOverlay_BesideThePausedPlayer()
+    {
+        bool plays = false;
+        double at = 0;
+        var preview = new Mock<ILibraryPreviewPlayer>();
+        preview.SetupGet(p => p.CurrentPreviewPath).Returns("C:/music/B.flac");
+        preview.SetupGet(p => p.IsPreviewPlaying).Returns(() => plays);
+        preview.SetupGet(p => p.PositionSeconds).Returns(() => plays ? at : null);
+        var vm = await LoadedEditorAsync(preview.Object);
+        var o = vm.Overlay!;
+        vm.ApplyNowPlaying(new NowPlayingSample("hash-A", 0.5, 300, null, 0, false));
+
+        plays = true;
+        vm.IncomingDeck.PlayFrom(o.TargetTrigger + 5);
+        at = o.TargetTrigger + 5.5;
+        vm.IncomingDeck.Tick();
+
+        Assert.Equal(5.5 / o.IncomingRate, vm.OverlayPlayheadSeconds!.Value, 3);
+        Assert.Equal((150 - o.SourceTrigger) / o.OutgoingRate, vm.OverlayPlayerSeconds!.Value, 3);
+        Assert.False(vm.IsPlayerPlaying);
+    }
+
     [Fact]
     public void NowPlayingSample_FindsTheTrack_AsCurrentOrMixingIn()
     {

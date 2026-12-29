@@ -219,6 +219,7 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
         {
             this.RaiseAndSetIfChanged(ref _trackDuration, value);
             this.RaisePropertyChanged(nameof(TrackDurationDisplay));
+            this.RaisePropertyChanged(nameof(PlayerSeconds));
             Session.UpdateDuration(value);
         }
     }
@@ -310,7 +311,41 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
             this.RaiseAndSetIfChanged(ref _currentPlayPosition, value);
             this.RaisePropertyChanged(nameof(CurrentPlayPositionDisplay));
             this.RaisePropertyChanged(nameof(CurrentBarBeatDisplay));
+            if (FollowsPlayerPosition) this.RaisePropertyChanged(nameof(PlayerSeconds));
         }
+    }
+
+    // ── The player's own line ──────────────────────────────────────────────
+
+    private Services.Audio.NowPlayingSample _nowPlaying = Services.Audio.NowPlayingSample.Nothing;
+
+    /// <summary>The playhead is the player's: it has this track and Cue Forge hasn't taken over.</summary>
+    private bool FollowsPlayerPosition => IsAttachedToPlayer && !_transport.IsInterrupted;
+
+    /// <summary>Where the player is in the open track: playing it, mixing it in, or paused in it while you
+    /// listen here. Null when it is on another track.</summary>
+    public double? PlayerSeconds => FollowsPlayerPosition ? CurrentPlayPosition : _nowPlaying.SecondsOf(TrackHash, TrackDuration);
+    public bool IsPlayerPlaying => _nowPlaying.IsPlaying;
+
+    private readonly List<CueBrowserItem> _playingRows = new();
+    private (object? List, string? Current, string? Incoming) _playingRowsFor;
+
+    internal void ApplyNowPlaying(Services.Audio.NowPlayingSample sample)
+    {
+        _nowPlaying = sample;
+        this.RaisePropertyChanged(nameof(PlayerSeconds));
+        this.RaisePropertyChanged(nameof(IsPlayerPlaying));
+
+        // The list: which rows is it, looked up only when the track or the list changed.
+        var shown = sample.IsPlaying ? (BrowserTracks, sample.CurrentHash, sample.IncomingHash) : ((object?)null, (string?)null, (string?)null);
+        if (shown != _playingRowsFor)
+        {
+            _playingRowsFor = shown;
+            foreach (var row in _playingRows) row.ShowPlaying(null);
+            _playingRows.Clear();
+            if (sample.IsPlaying) _playingRows.AddRange(BrowserTracks.Where(t => sample.FractionOf(t.GlobalId) != null));
+        }
+        foreach (var row in _playingRows) row.ShowPlaying(sample.FractionOf(row.GlobalId));
     }
 
     public string CurrentPlayPositionDisplay => CueForgeGrid.FormatTime(CurrentPlayPosition);
@@ -1648,6 +1683,8 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
                cueSessions, ui: null, restoreSession: true, rekordbox: rekordbox, gridEditService: gridEditService,
                vocalActivity: vocalActivity, lyricsService: lyricsService, componentManager: componentManager)
     {
+        if (serviceProvider?.GetService(typeof(Services.Audio.NowPlayingClock)) is Services.Audio.NowPlayingClock clock)
+            clock.Samples.ObserveOn(RxApp.MainThreadScheduler).Subscribe(ApplyNowPlaying).DisposeWith(_disposables);
         // Transitions between the playlist's tracks (#911): the same decision playback makes.
         if (transitionResolver != null || transitionRepository != null)
         {
@@ -2070,7 +2107,8 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
         this.RaisePropertyChanged(nameof(IsPlaying));
         if (track == null) return; // player stopped: keep the current draft open
         if (string.Equals(track.Hash, TrackHash, StringComparison.OrdinalIgnoreCase)) return;
-        if (TrackHash is not null && !_followsPlayer)
+        // Nor under the Mix view: it stays on its transition, so the list must too.
+        if (TrackHash is not null && (!_followsPlayer || Transitions is { IsMixView: true }))
         {
             RefreshPlayingOtherTrack(_transport.PositionFraction, _transport.LengthSeconds);
             return;
