@@ -53,6 +53,8 @@
                 <ToggleButton Classes="chip" Content="Mix" IsChecked="{Binding IsMixSessionActive, Mode=OneWay}"
                               Command="{Binding ToggleCrossfadeCommand}"
                               ToolTip.Tip="Mix mode: beat-matched transitions between tracks"/>
+                <ToggleButton Classes="chip" Content="Sync" IsChecked="{Binding IsSyncEnabled, Mode=OneWay}"
+                              Command="{Binding ToggleSyncCommand}" ToolTip.Tip="{Binding SyncStatus}"/>
                 <ToggleButton Classes="chip" Content="Smart order" IsChecked="{Binding IsFlowMode, Mode=OneWay}"
                               Command="{Binding ToggleFlowModeCommand}"
                               ToolTip.Tip="Picks the next track by key, tempo, energy and mood"/>

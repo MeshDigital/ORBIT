@@ -121,6 +121,16 @@ namespace SLSKDONET.Services
         /// tempo matching in a mix and the mix target tempo.</summary>
         double CurrentPlaybackSpeed => 1.0;
 
+        /// <summary>Sync: every next track within reach keeps the tempo that is playing, and a mix starts where the
+        /// beats of both tracks meet. Off: a track is matched during the mix and then returns to its own tempo.</summary>
+        bool SyncEnabled { get => false; set { } }
+
+        /// <summary>The tempo Sync holds, as heard; null while it is off or the playing track's BPM isn't known.</summary>
+        double? SyncBpm => null;
+
+        /// <summary>The beat grids of the playing and the preloaded track, for <see cref="SyncEnabled"/>; null when unknown.</summary>
+        void SetSyncGrids(string nextFilePath, SLSKDONET.Engine.Transitions.SyncGrid? outgoing, SLSKDONET.Engine.Transitions.SyncGrid? incoming) { }
+
         /// <summary>Re-applies the mix target tempo setting to what is playing.</summary>
         void ApplyTargetTempo() { }
 

@@ -30,6 +30,7 @@ namespace SLSKDONET.ViewModels
                 OnPropertyChanged(nameof(DeckNextLabel));
                 OnPropertyChanged(nameof(CanEditDeckMix));
                 OnPropertyChanged(nameof(ShowDeckNext));
+                RefreshSync();
                 _ = LoadWaveformAsync(value);
             }
         }
@@ -158,7 +159,7 @@ namespace SLSKDONET.ViewModels
             if (key != _deckStatusKey)
             {
                 _deckStatusKey = key;
-                DeckMixStatus = DescribeDeckStatus(model, t);
+                DeckMixStatus = DescribeDeckStatus(model, t) + (IsInSync ? " · in sync" : HasSyncProblem ? " · not in sync" : string.Empty);
             }
             IsDeckMixOpen = true;
         }

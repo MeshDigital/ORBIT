@@ -1034,6 +1034,7 @@ namespace SLSKDONET.ViewModels
                 if (SetProperty(ref _pitch, value))
                 {
                     _playerService.Pitch = value;
+                    RefreshSync();
                     PersistPlaybackSettings(c => c.PlaybackPitch = value);
                 }
             }
@@ -1310,6 +1311,8 @@ namespace SLSKDONET.ViewModels
                 _playerService.CrossfadeSeconds = _config.PlaybackCrossfadeSeconds;
                 _pitch = _config.PlaybackPitch;
                 _playerService.Pitch = _config.PlaybackPitch;
+                _playerService.SyncEnabled = _config.PlaybackSyncEnabled;
+                RefreshSync(); // remembered as on: say so before anything plays
                 _isListeningEqEnabled = _config.ListeningEqEnabled;
                 _listeningEqLowDb = Math.Clamp(_config.ListeningEqLowDb, -12.0, 12.0);
                 _listeningEqMidDb = Math.Clamp(_config.ListeningEqMidDb, -12.0, 12.0);
@@ -1550,6 +1553,10 @@ namespace SLSKDONET.ViewModels
 
             Observable.FromEventPattern(h => _playerService.LiveMixChanged += h, h => _playerService.LiveMixChanged -= h)
                 .Subscribe(_ => Dispatcher.UIThread.Post(RefreshLiveMix))
+                .DisposeWith(_disposables);
+
+            _eventBus.GetEvent<TrackAnalysisUpdatedEvent>()
+                .Subscribe(e => Dispatcher.UIThread.Post(() => OnSyncTrackAnalysed(e.TrackGlobalId)))
                 .DisposeWith(_disposables);
 
             Observable.FromEventPattern<double>(h => _playerService.CrossfadeProgressChanged += h, h => _playerService.CrossfadeProgressChanged -= h)
