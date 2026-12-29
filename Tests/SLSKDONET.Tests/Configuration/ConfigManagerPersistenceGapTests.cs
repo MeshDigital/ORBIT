@@ -20,6 +20,22 @@ namespace SLSKDONET.Tests.Configuration;
 
 public class ConfigManagerPersistenceGapTests
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void SaveLoad_RoundTripsTheCueForgeV2Switch(bool on)
+    {
+        var tempPath = Path.Combine(Path.GetTempPath(), $"orbit-config-v2-{Guid.NewGuid():N}.ini");
+        try
+        {
+            var manager = new ConfigManager(tempPath);
+            manager.Save(new AppConfig { CueForgeV2 = on, CueForgeOneTrack = on, CueForgeTracksOpen = on, CueForgeBoardHeight = on ? 410 : 0 });
+            var loaded = manager.Load();
+            Assert.Equal((on, on, on, on ? 410 : 0), (loaded.CueForgeTracksOpen, loaded.CueForgeV2, loaded.CueForgeOneTrack, loaded.CueForgeBoardHeight));
+        }
+        finally { File.Delete(tempPath); }
+    }
+
     [Fact]
     public void SaveLoad_RoundTripsHowTheLibraryOpens()
     {

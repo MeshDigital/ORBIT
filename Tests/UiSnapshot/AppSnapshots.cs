@@ -264,6 +264,62 @@ static partial class AppSnapshots
                 break;
             case "CueForge":
                 yield return ("loaded", () => _ = provider.GetRequiredService<CueForgeViewModel>().LoadTrackAsync("t0", "Solar System", "Sub Focus", autoMeasureVocals: false));
+                var forge = provider.GetRequiredService<CueForgeViewModel>();
+                // V2: this playlist's second track with the mix after it, closed, opening, open on every tool tab, and before it.
+                yield return ("v2", () =>
+                {
+                    forge.SetPlaylistContext(new PlaylistJob { Id = playlist, SourceTitle = "Friday DnB warm-up" });
+                    forge.IsBrowserOpen = false;
+                    forge.Stage!.IsEnabled = true;
+                    WorkstationSnapshots.Settle(() => Dispatcher.UIThread.RunJobs(), 1500);
+                    var second = forge.BrowserTracks[1];
+                    _ = forge.LoadTrackAsync(second.GlobalId, second.Title, second.Artist, autoMeasureVocals: false);
+                });
+                yield return ("v2-open", () => forge.Stage!.Open());
+                foreach (var tool in Enum.GetValues<CueForgeTool>().Skip(1)) yield return ($"v2-{tool}", () => forge.Stage!.Tool = tool);
+                yield return ("v2-one", () => { forge.Stage!.ShowsOutgoingOnly = true; forge.Session.SelectedCue = forge.Session.Cues.FirstOrDefault(); });
+                yield return ("v2-close", () =>
+                {
+                    if (forge.Session.Cues.FirstOrDefault(c => c.Name.Contains("Drop")) is not { } drop) return;
+                    forge.Session.SelectedCue = drop;
+                    forge.WaveformZoom = 24;
+                    forge.WaveformScroll = drop.Timestamp / forge.TrackDuration - 0.5 / 24;
+                });
+                yield return ("v2-one-tracks", () => forge.IsBrowserOpen = true);
+                yield return ("v2-good", () =>
+                {
+                    void Good() { forge.GoodNextTrackCommand.Execute().Subscribe(); WorkstationSnapshots.Settle(() => Dispatcher.UIThread.RunJobs(), 1500); }
+                    forge.Stage!.ShowsBoth = true;
+                    Good();
+                    Good();
+                    if (forge.Session.Cues.FirstOrDefault(c => c.Name.Contains("Drop")) is not { } drop) return;
+                    drop.Confidence = 0.5; // a drop it barely found
+                    Good();
+                });
+                // Every pad and a row of cues without one; the cue list and the rules open; no cues at all.
+                yield return ("v2-full", () =>
+                {
+                    forge.IsBrowserOpen = false;
+                    (forge.Stage!.ShowsBoth, forge.Stage.Tool) = (true, CueForgeTool.Cues);
+                    for (var i = 0; i < 9; i++)
+                        forge.Session.Cues.Add(new OrbitCue { Name = i % 3 == 0 ? "[VOX IN] a rather long memory cue name" : $"Memory {i}", Timestamp = 20 + i * 25, SlotIndex = -1, Color = "#46DC82" });
+                    for (var i = 4; i < 8; i++)
+                        forge.Session.Cues.Add(new OrbitCue { Name = $"A long hot cue name {i}", Timestamp = 200 + i * 9, SlotIndex = i, Color = "#46DC82" });
+                    forge.Session.SelectedCue = forge.Session.Cues.Last(c => c.SlotIndex < 0);
+                });
+                yield return ("v2-list", () => Fly("AllCuesButton", true));
+                yield return ("v2-rules", () => { Fly("AllCuesButton", false); Fly("RulesButton", true); });
+                yield return ("v2-empty", () => { Fly("RulesButton", false); forge.Stage!.ShowsOutgoingOnly = true; forge.ClearCuesCommand.Execute().Subscribe(); });
+                void Fly(string name, bool open)
+                {
+                    var button = window.GetVisualDescendants().OfType<Button>().First(b => b.Name == name && b.IsEffectivelyVisible);
+                    if (open) button.Flyout!.ShowAt(button); else button.Flyout!.Hide();
+                }
+                yield return ("v2-one-second", () => { forge.IsBrowserOpen = false; forge.Stage!.ShowsIncomingOnly = true; });
+                yield return ("v2-back", () => { forge.Stage!.ShowsOutgoingOnly = true; WorkstationSnapshots.Settle(() => Dispatcher.UIThread.RunJobs(), 1500); forge.Stage.ShowsBoth = true; });
+                yield return ("v2-before", () => { forge.Stage!.Tool = CueForgeTool.Mix; forge.Stage.MixBeforeCommand.Execute().Subscribe(); });
+                yield return ("v2-details", () => forge.Stage!.ShowsCueDetails = true);
+                yield return ("v2-halfway", () => { forge.Stage!.IsOpen = false; window.GetVisualDescendants().OfType<FoldingStage>().Single().Transitions = null; window.GetVisualDescendants().OfType<FoldingStage>().Single().Fold = 0.45; });
                 break;
             case "Analysis":
                 var analysis = provider.GetRequiredService<AnalysisPageViewModel>();
@@ -535,7 +591,9 @@ static partial class AppSnapshots
             var title = baseTitle + versions[i / Music.Length];
             var flac = i % 4 != 2;
             var path = Path.Combine(folder, $"{i:00}.{(flac ? "flac" : "mp3")}");
-            File.WriteAllBytes(path, new byte[4096]);
+            // SNAP_SOUND: the first tracks can really be heard, for the views that show the sound itself.
+            if (i < 4 && Environment.GetEnvironmentVariable("SNAP_SOUND") != null) WriteDrums(path = Path.ChangeExtension(path, ".wav"), bpm);
+            else File.WriteAllBytes(path, new byte[4096]);
             var analysed = i % 9 != 8;
             db.LibraryEntries.Add(new LibraryEntryEntity
             {
@@ -575,7 +633,7 @@ static partial class AppSnapshots
                 {
                     Id = Guid.NewGuid(), PlaylistId = list.Id, TrackUniqueHash = missing ? $"{list.SourceTitle}-{i}" : $"t{index}", Artist = artist,
                     Title = missing ? $"{title} (Edit {i})" : title + versions[index / Music.Length], Album = album, SortOrder = i, BPM = missing ? null : bpm, MusicalKey = missing ? null : key,
-                    Energy = missing ? null : energy / 10.0, PrimaryGenre = genre, ResolvedFilePath = missing ? "" : Path.Combine(folder, $"{index:00}.{(index % 4 != 2 ? "flac" : "mp3")}"),
+                    Energy = missing ? null : energy / 10.0, PrimaryGenre = genre, ResolvedFilePath = missing ? "" : Path.Combine(folder, $"{index:00}.{(index < 4 && Environment.GetEnvironmentVariable("SNAP_SOUND") != null ? "wav" : index % 4 != 2 ? "flac" : "mp3")}"),
                     Format = index % 4 != 2 ? "flac" : "mp3", Bitrate = index % 4 != 2 ? 987 : 320, Status = missing ? TrackStatus.Missing : TrackStatus.Downloaded,
                     AvailabilityState = missing ? TrackAvailabilityState.Ghost : TrackAvailabilityState.Ready, AlbumArtUrl = covers[index % covers.Length],
                     CanonicalDuration = (int)Duration * 1000, AddedAt = DateTime.UtcNow.AddDays(-3), CompletedAt = missing ? null : DateTime.UtcNow.AddDays(-2), CuePointCount = missing ? 0 : 4,
@@ -650,6 +708,22 @@ static partial class AppSnapshots
             foreach (var (text, count) in _seen.ToArray().OrderByDescending(p => p.Value))
                 Console.WriteLine($"PROBLEM {page} x{count} {text[..Math.Min(text.Length, 400)]}");
             _seen.Clear();
+        }
+    }
+
+    /// <summary>Five minutes of kick, bass and hats at this tempo, the first beat at 0.</summary>
+    private static void WriteDrums(string path, double bpm)
+    {
+        const int Rate = 22050;
+        var random = new Random(1);
+        using var writer = new NAudio.Wave.WaveFileWriter(path, new NAudio.Wave.WaveFormat(Rate, 16, 1));
+        for (int i = 0; i < 300 * Rate; i++)
+        {
+            double t = (double)i / Rate, beat = t * bpm / 60, inBeat = beat % 1 * 60 / bpm, inHalf = beat % 0.5 * 60 / bpm;
+            double kick = Math.Sin(2 * Math.PI * (50 * inBeat + 6 * (1 - Math.Exp(-inBeat * 30)))) * Math.Exp(-inBeat * 14);
+            double hat = (random.NextDouble() * 2 - 1) * Math.Exp(-inHalf * 60) * 0.25;
+            double pad = Math.Sin(2 * Math.PI * 440 * t) * 0.08;
+            writer.WriteSample((float)Math.Clamp(kick * 0.7 + hat + pad, -1, 1));
         }
     }
 }
