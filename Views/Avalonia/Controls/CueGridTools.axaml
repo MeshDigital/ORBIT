@@ -7,7 +7,7 @@
 
     <!-- Beat grid and tempo repair of the track open in Cue Forge. -->
     <WrapPanel Margin="12,8,0,0">
-        <StackPanel Spacing="4" Width="280" Margin="0,0,16,12">
+        <StackPanel Spacing="4" Width="264" Margin="0,0,12,12">
             <TextBlock Classes="caption" Text="{Binding GridStatusDisplay}" TextWrapping="Wrap"/>
             <TextBlock Classes="caption muted" TextWrapping="Wrap" Text="Put the playhead on the real downbeat and press Bar 1 here. Grid changes save to the track immediately; cues are not moved."/>
             <StackPanel Orientation="Horizontal" Spacing="4">
@@ -23,7 +23,7 @@
             </StackPanel>
         </StackPanel>
 
-        <StackPanel Spacing="4" Width="280" Margin="0,0,16,12">
+        <StackPanel Spacing="4" Width="264" Margin="0,0,12,12">
             <TextBlock Classes="section" Text="TEMPO"/>
             <StackPanel Orientation="Horizontal" Spacing="4">
                 <Button Classes="ghost small" Content="Tap" Command="{Binding TapTempoCommand}" ToolTip.Tip="Tap the tempo (T)"/>
@@ -47,7 +47,7 @@
             </StackPanel>
         </StackPanel>
 
-        <StackPanel Spacing="4" Width="280" Margin="0,0,16,12">
+        <StackPanel Spacing="4" Width="264" Margin="0,0,12,12">
             <TextBlock Classes="section" Text="VERIFY"/>
             <StackPanel Orientation="Horizontal" Spacing="4">
                 <ToggleButton Classes="chip small" Content="Metronome" IsChecked="{Binding MetronomeEnabled}" ToolTip.Tip="Audition the beat grid with a click (M)"/>

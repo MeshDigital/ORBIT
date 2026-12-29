@@ -51,7 +51,11 @@ public partial class CueForgePage : UserControl
         // the dock below it, but never hides it.
         PreparationSplitter.DragCompleted += (_, _) =>
         {
-            if (_vm != null && PreparationRow.Height.Value > ToolTabsHeight) _vm.PreferredDockHeight = PreparationRow.Height.Value - (IsStage ? ToolTabsHeight : 0);
+            if (_vm != null && PreparationRow.Height.Value > ToolTabsHeight)
+            {
+                if (IsBoard) _vm.PreferredBoardHeight = PreparationRow.Height.Value;
+                else _vm.PreferredDockHeight = PreparationRow.Height.Value - (IsStage ? ToolTabsHeight : 0);
+            }
         };
         // Clicking anywhere that isn't a text field returns keyboard focus to the page, so the
         // shortcuts (Space, A, D, 1–8…) keep working after using a button or the waveform.
@@ -80,7 +84,7 @@ public partial class CueForgePage : UserControl
         _stageSubscription?.Dispose();
         if (_vm != null)
         {
-            _stageSubscription = _vm.Stage?.WhenAnyValue(x => x.IsEnabled, x => x.Tool).Subscribe(_ => OnToolChosen());
+            _stageSubscription = _vm.Stage?.WhenAnyValue(x => x.IsEnabled, x => x.Tool, x => x.ShowsBoard).Subscribe(_ => OnToolChosen());
             _trackSubscription = _vm.WhenAnyValue(x => x.TrackHash)
                 .Skip(1)
                 .Subscribe(_ => Dispatcher.UIThread.Post(() => Focus()));
@@ -125,16 +129,29 @@ public partial class CueForgePage : UserControl
         DockToggleButton.IsVisible = !compactToolbar;
         ToolbarOverflowButton.IsVisible = compactToolbar;
 
-        PreparationColumns.ColumnDefinitions[2].Width = new GridLength(CueForgeResponsiveLayout.InspectorWidth(WorkspaceGrid.Bounds.Width));
-
-        bool tabs = CueForgeResponsiveLayout.UseTabs(WorkspaceGrid.Bounds.Width);
+        bool tabs = !IsBoard && CueForgeResponsiveLayout.UseTabs(WorkspaceGrid.Bounds.Width);
         if (tabs != _usingTabs)
         {
             _usingTabs = tabs;
             ReparentPreparationPanels();
         }
 
+        ArrangePanels();
         ApplyDockVisibility();
+    }
+
+    /// <summary>Pads | cue list | side panel; on the board the side panel is all tool columns, and the pads move above
+    /// the list when the width is short.</summary>
+    private void ArrangePanels()
+    {
+        double width = WorkspaceGrid.Bounds.Width;
+        var (columns, columnWidth, beside) = IsBoard ? CueForgeResponsiveLayout.Board(width) : (0, 0, true);
+        Tools.Columns = columns;
+        PreparationColumns.ColumnDefinitions[0].Width = new GridLength(beside ? 360 : 0);
+        PreparationColumns.ColumnDefinitions[2].Width = new GridLength(IsBoard ? columns * columnWidth : CueForgeResponsiveLayout.InspectorWidth(width));
+        PreparationColumns.RowDefinitions[0].Height = beside ? new GridLength(0) : GridLength.Auto;
+        Grid.SetColumn(PadsPanel, beside ? 0 : 1);
+        Grid.SetRow(PadsPanel, beside ? 1 : 0);
     }
 
     /// <summary>One header row: the title gets what the facts leave (it trims, with the full name as tooltip), and
@@ -162,9 +179,6 @@ public partial class CueForgePage : UserControl
             PreparationColumns.Children.Add(PadsPanel);
             PreparationColumns.Children.Add(CueListPanel);
             PreparationColumns.Children.Add(InspectorPanel);
-            Grid.SetColumn(PadsPanel, 0);
-            Grid.SetColumn(CueListPanel, 1);
-            Grid.SetColumn(InspectorPanel, 2);
         }
         ApplyDockVisibility();
     }
@@ -173,6 +187,7 @@ public partial class CueForgePage : UserControl
 
     private bool _overlayPressed;
     private bool IsStage => _vm?.Stage?.IsEnabled == true;
+    private bool IsBoard => _vm?.Stage?.ShowsBoard == true;
 
     private void SetPartnerActive(bool active) { if (_vm?.Stage is { HasPair: true } stage) stage.IsPartnerActive = active; }
 
@@ -194,17 +209,17 @@ public partial class CueForgePage : UserControl
         // A tab you click must show something, also when the dock was closed.
         if (_vm?.Stage is { IsEnabled: true } stage && stage.Tool != _shownTool) _vm.IsPreparationDockOpen = true;
         _shownTool = _vm?.Stage?.Tool ?? default;
-        ApplyDockVisibility();
+        ApplyResponsiveLayout();
     }
 
     private const double ToolTabsHeight = 40;
 
     private void ApplyDockVisibility()
     {
-        bool stage = IsStage;
+        bool board = IsBoard, stage = IsStage && !board;
         bool cues = !stage || _vm!.Stage!.Tool == CueForgeTool.Cues;
         bool open = _vm?.IsPreparationDockOpen == true;
-        double chosen = _vm?.PreferredDockHeight ?? 0; // 0: never dragged, size to the window
+        double chosen = (board ? _vm?.PreferredBoardHeight : _vm?.PreferredDockHeight) ?? 0; // 0: never dragged, size to the window
         double height = chosen > 0 ? chosen : 272;
         if (open && WorkspaceGrid.Bounds.Height > 0)
         {
@@ -215,7 +230,7 @@ public partial class CueForgePage : UserControl
                 - WorkspaceGrid.RowDefinitions[1].ActualHeight
                 - 14; // the waveform's vertical margins + the splitter.
             if (stage) room -= ToolTabsHeight;
-            if (chosen <= 0) height = CueForgeResponsiveLayout.AutoDockHeight(room, _usingTabs);
+            if (chosen <= 0) height = board ? CueForgeResponsiveLayout.AutoBoardHeight(room) : CueForgeResponsiveLayout.AutoDockHeight(room, _usingTabs);
             height = CueForgeResponsiveLayout.DockHeight(room, height);
         }
         // V2's tool tabs stay in reach while the dock is closed.
@@ -422,7 +437,7 @@ public partial class CueForgePage : UserControl
             case Key.Z when ctrl: stage.Undo(); return true;
             case Key.PageUp or Key.PageDown when none: return false;
             case Key.Left or Key.Right when alt: return false;
-            case Key.Escape when none && stage.IsOpen && (stage.IsPartnerActive ? stage.Partner?.Session : vm.Session)?.SelectedCue == null:
+            case Key.Escape when none && stage.OffersClose && (stage.IsPartnerActive ? stage.Partner?.Session : vm.Session)?.SelectedCue == null:
                 stage.IsOpen = false;
                 return true;
         }

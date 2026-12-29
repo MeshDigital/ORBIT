@@ -50,6 +50,26 @@ public static class CueForgeResponsiveLayout
     public static double DockHeight(double roomForWaveformAndDock, double preferred) =>
         Math.Max(MinDockHeight, Math.Min(preferred, roomForWaveformAndDock - MinWaveformHeight));
 
+    // ── The board: every tool in sight (Cue Forge V2, one waveform) ────────
+
+    /// <summary>One tool column; every control in it fits this width.</summary>
+    public const double ToolColumnWidth = 292;
+    /// <summary>The pads with the cue list below them need this much.</summary>
+    private const double MinCuesWidth = 400;
+    /// <summary>From here the pads and the cue list stand side by side.</summary>
+    private const double PadsBesideListWidth = 760;
+
+    /// <summary>How the board divides its width: tool columns, how wide they are, and whether the pads stand beside the cue list.</summary>
+    public static (int Columns, double ColumnWidth, bool PadsBesideList) Board(double width)
+    {
+        int columns = Math.Clamp((int)((width - MinCuesWidth) / ToolColumnWidth), 2, 3);
+        double column = Math.Clamp((width - MinCuesWidth) / columns, 220, ToolColumnWidth);
+        return (columns, column, width - columns * column >= PadsBesideListWidth);
+    }
+
+    /// <summary>The board's height before you drag it: the larger part, since there is one waveform to share with.</summary>
+    public static double AutoBoardHeight(double roomForWaveformAndDock) => Math.Clamp(Math.Round(roomForWaveformAndDock * 0.58), MinAutoDockHeight, 480);
+
     /// <summary>The dock's height before you ever drag it: about a third of the room, 184–400 px. The
     /// waveform gets most of the height (UI uplift U5); a bigger screen also gives the cue list more rows.</summary>
     public static double AutoDockHeight(double roomForWaveformAndDock, bool tabs = false) =>

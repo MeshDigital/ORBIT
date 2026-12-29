@@ -72,4 +72,24 @@ public class CueForgeResponsiveLayoutTests
     {
         Assert.Equal(expected, CueForgeResponsiveLayout.UseCompactToolbar(width));
     }
+
+    [Theory]
+    [InlineData(1000, 2, false)]
+    [InlineData(1364, 3, false)]
+    [InlineData(1580, 3, false)]
+    [InlineData(1840, 3, true)]
+    public void TheBoard_LeavesRoomForThePadsAndCues(double width, int columns, bool padsBesideList)
+    {
+        var board = CueForgeResponsiveLayout.Board(width);
+        Assert.Equal((columns, padsBesideList), (board.Columns, board.PadsBesideList));
+        Assert.InRange(width - board.Columns * board.ColumnWidth, 400, width);
+    }
+
+    [Theory]
+    [InlineData(100, 100, 400, 100)] // both fit: the lower one gets the rest
+    [InlineData(300, 150, 400, 250)]       // the upper one is too tall, the lower one keeps what it needs
+    [InlineData(150, 300, 400, 150)]
+    [InlineData(300, 300, 400, 200)]
+    public void TwoPanelsInOneColumn_ShareItsHeight(double top, double bottom, double height, double split) =>
+        Assert.Equal(split, SLSKDONET.Views.Avalonia.Controls.ToolBoard.Split(top, bottom, height));
 }

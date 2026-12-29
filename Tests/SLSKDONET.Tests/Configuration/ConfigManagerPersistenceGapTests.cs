@@ -29,8 +29,9 @@ public class ConfigManagerPersistenceGapTests
         try
         {
             var manager = new ConfigManager(tempPath);
-            manager.Save(new AppConfig { CueForgeV2 = on });
-            Assert.Equal(on, manager.Load().CueForgeV2);
+            manager.Save(new AppConfig { CueForgeV2 = on, CueForgeOneTrack = on, CueForgeTracksOpen = on, CueForgeBoardHeight = on ? 410 : 0 });
+            var loaded = manager.Load();
+            Assert.Equal((on, on, on, on ? 410 : 0), (loaded.CueForgeTracksOpen, loaded.CueForgeV2, loaded.CueForgeOneTrack, loaded.CueForgeBoardHeight));
         }
         finally { File.Delete(tempPath); }
     }

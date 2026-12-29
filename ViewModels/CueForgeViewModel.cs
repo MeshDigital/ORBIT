@@ -598,6 +598,20 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
         }
     }
 
+    /// <summary>The same for V2's board, where all tools stand side by side and need more height.</summary>
+    public double PreferredBoardHeight
+    {
+        get => _config.CueForgeBoardHeight;
+        set
+        {
+            int height = (int)Math.Round(Math.Clamp(value, CueForgeResponsiveLayout.MinDockHeight, CueForgeResponsiveLayout.MaxDockHeight));
+            if (height == _config.CueForgeBoardHeight) return;
+            _config.CueForgeBoardHeight = height;
+            this.RaisePropertyChanged();
+            SaveLayoutChoice();
+        }
+    }
+
     // ── Side panel: Cue | Generate | Grid ───────────────────────────────────
     private readonly CueForgeSidePanelState _sidePanel = new();
 
@@ -609,6 +623,11 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
 
     /// <summary>Beat grid and tempo repair.</summary>
     public bool IsGridTab { get => _sidePanel.Tab == CueForgeSideTab.Grid; set { if (value) ChooseSideTab(CueForgeSideTab.Grid); } }
+
+    /// <summary>On the board every panel shows; else its tab decides.</summary>
+    public bool ShowsCuePanel => IsCueTab || Stage is { ShowsBoard: true };
+    public bool ShowsGeneratePanel => IsGenerateTab || Stage is { ShowsBoard: true };
+    public bool ShowsGridPanel => IsGridTab || Stage is { ShowsBoard: true };
 
     private void ChooseSideTab(CueForgeSideTab tab)
     {
@@ -622,6 +641,9 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
         this.RaisePropertyChanged(nameof(IsCueTab));
         this.RaisePropertyChanged(nameof(IsGenerateTab));
         this.RaisePropertyChanged(nameof(IsGridTab));
+        this.RaisePropertyChanged(nameof(ShowsCuePanel));
+        this.RaisePropertyChanged(nameof(ShowsGeneratePanel));
+        this.RaisePropertyChanged(nameof(ShowsGridPanel));
     }
 
     private void SaveWaveformPreferences()
@@ -717,9 +739,19 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
         private set => this.RaiseAndSetIfChanged(ref _browserTracks, value);
     }
 
-    private bool _isBrowserOpen = true;
-    /// <summary>The docked track browser on the left (playlist + its tracks, current one highlighted).</summary>
-    public bool IsBrowserOpen { get => _isBrowserOpen; set => this.RaiseAndSetIfChanged(ref _isBrowserOpen, value); }
+    /// <summary>The docked track browser on the left (playlist + its tracks, current one highlighted). Closed until
+    /// you open it, then as you left it, also after a restart.</summary>
+    public bool IsBrowserOpen
+    {
+        get => _config.CueForgeTracksOpen;
+        set
+        {
+            if (_config.CueForgeTracksOpen == value) return;
+            _config.CueForgeTracksOpen = value;
+            this.RaisePropertyChanged();
+            SaveLayoutChoice();
+        }
+    }
 
     /// <summary>True while the docked list's items are being replaced programmatically. The ListBox
     /// reports its transient selection back through the two-way binding during a rebuild (often
@@ -1295,7 +1327,7 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
     public double WaveformScroll
     {
         get => _waveformScroll;
-        set => this.RaiseAndSetIfChanged(ref _waveformScroll, Stage is { HasPair: true } ? CueForgeGrid.ClampLinkedScroll(value, _waveformZoom) : CueForgeGrid.ClampScroll(value, _waveformZoom));
+        set => this.RaiseAndSetIfChanged(ref _waveformScroll, Stage is { IsLinked: true } ? CueForgeGrid.ClampLinkedScroll(value, _waveformZoom) : CueForgeGrid.ClampScroll(value, _waveformZoom));
     }
 
     public double WaveformScrollMaximum => CueForgeGrid.MaxScroll(_waveformZoom);
@@ -1312,7 +1344,7 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
     private void Follow(double seconds)
     {
         if (FollowPlayhead && TrackDuration > 0)
-            WaveformScroll = _follower.Follow(seconds / TrackDuration, WaveformScroll, WaveformZoom, Stage is { HasPair: true });
+            WaveformScroll = _follower.Follow(seconds / TrackDuration, WaveformScroll, WaveformZoom, Stage is { IsLinked: true });
     }
 
     /// <summary>Zooms around a point of the view (0..1 across), keeping that point fixed.</summary>
@@ -1713,7 +1745,11 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
                     $"You changed the transition {pair} and haven't saved it.", "Save", "Don't save"),
                 PairOpened = OnMixPairOpened,
             };
-            Stage = new CueForgeStageViewModel(this, Transitions, logger) { IsEnabled = config.CueForgeV2, EnabledChanged = SaveStageChoice };
+            Stage = new CueForgeStageViewModel(this, Transitions, logger);
+            Stage.StartWithOneTrack(config.CueForgeOneTrack);
+            Stage.IsEnabled = config.CueForgeV2;
+            Stage.EnabledChanged = SaveStageChoice;
+            Stage.OneTrackChanged = on => { _config.CueForgeOneTrack = on; SaveLayoutChoice(); };
             Stage.PropertyChanged += OnStageChanged;
         }
     }
@@ -1733,9 +1769,14 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
     private void SaveStageChoice(bool on)
     {
         _config.CueForgeV2 = on;
-        try { _configManager?.Save(_config); }
-        catch (Exception ex) { _logger.LogWarning(ex, "CueForge: could not save the choice for the new Cue Forge"); }
+        SaveLayoutChoice();
         if (!on) WaveformScroll = _waveformScroll; // back inside the track
+    }
+
+    private void SaveLayoutChoice()
+    {
+        try { _configManager?.Save(_config); }
+        catch (Exception ex) { _logger.LogWarning(ex, "CueForge: could not save the layout choice"); }
     }
 
     private void OnStageChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
@@ -1747,6 +1788,7 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
             else if (!IsPlaying) _follower.Reset();
         }
         else if (e.PropertyName is nameof(CueForgeStageViewModel.ArrangesTrack)) this.RaisePropertyChanged(nameof(WaveformCueClickedCommand));
+        else if (e.PropertyName is nameof(CueForgeStageViewModel.ShowsBoard)) RaiseSideTabs();
     }
 
     /// <summary>The playhead on the waveform: the mix test while that plays, else this track's own.</summary>

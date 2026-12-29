@@ -241,6 +241,109 @@ public sealed class CueForgeStageHeadlessTests
         Assert.True(lanes[0].IsHitTestVisible && lanes[1].IsHitTestVisible);
     });
 
+    // ── One waveform, every tool in sight ─────────────────────────────────
+
+    [Fact]
+    public void OneTrack_HasTheWholeWaveformAreaAndEveryTool_AndTheOtherTrackIsOneClickAway() => InStage(m =>
+    {
+        var stage = m.Page.FindControl<FoldingStage>("MixStage")!;
+        m.Click("BothButton");
+        m.Settle(open: true);
+        double lane = m.Own.Bounds.Height;
+        if (m.Stage.IsBefore) { m.Click("MixAfterButton"); m.Until(() => m.Stage.IsAfter); } // an earlier test's choice
+
+        m.Click("FirstOnlyButton");
+        m.S.PumpUi(10);
+        Assert.True(m.Stage.ShowsOneTrack);
+        Assert.True(m.Own.IsEffectivelyVisible);
+        Assert.False(m.Other.IsEffectivelyVisible || m.Overlay.IsEffectivelyVisible);
+        Assert.Equal(m.Hash(2), m.Vm.TrackHash);
+        Assert.True(m.Own.Bounds.Height > lane, $"{m.Own.Bounds.Height} is no more than {lane}");
+        Assert.Equal((1d, 0d), (m.Vm.WaveformZoom, m.Vm.WaveformScroll)); // the whole track
+        Assert.False(m.Page.FindControl<Border>("ToolTabs")!.IsEffectivelyVisible);
+        foreach (var name in new[] { "PadsPanel", "CueListPanel", "GenerateTab", "GridTab" }) AssertInSight(m, name);
+        Assert.True(m.Page.FindControl<Button>("GenerateButton")!.IsEffectivelyVisible);
+
+        // Its waveform works as it always did: a drag scrolls, it doesn't move the mix.
+        Assert.False(m.Stage.ArrangesTrack);
+        string meets = m.Stage.MeetingText;
+        m.Drag(m.Own, 500, 300);
+        Assert.Equal(meets, m.Stage.MeetingText);
+
+        // The other track of the same mix, with an edit on this one kept.
+        m.Vm.Session.AddCueAtPlayheadCommand.Execute().Subscribe();
+        int cues = m.Vm.Session.Cues.Count;
+        m.Click("SecondOnlyButton");
+        m.Until(() => m.Vm.TrackHash == m.Hash(3) && m.Stage.HasPair && m.Stage.IsBefore);
+        m.S.PumpUi(10);
+        Assert.True(m.Stage.ShowsOneTrack && m.Stage.ShowsIncomingOnly);
+        Assert.Equal(m.Hash(2), m.Editor.OutgoingEditor.Session.TrackHash);
+        m.Until(() => m.Editor.OutgoingEditor.Session.Cues.Count == cues);
+
+        m.Click("BothButton");
+        m.Settle(open: true);
+        Assert.True(stage.IsSplit && m.Other.IsEffectivelyVisible);
+        Assert.True(m.Page.FindControl<Border>("ToolTabs")!.IsEffectivelyVisible);
+        m.AssertLinked();
+        m.Click("OverlapButton");
+        m.Settle(open: false);
+        Assert.True(m.Overlay.IsEffectivelyVisible);
+    });
+
+    [Theory]
+    [InlineData(1200)]
+    [InlineData(1440)]
+    [InlineData(1920)]
+    public void TheViewsAndTheMixButtons_AreInTheMiddle_AndNothingFallsOffTheBoard(double width) => InStage(m =>
+    {
+        m.S.Window.Width = width;
+        m.S.PumpUi(10);
+        var controls = m.Page.GetVisualDescendants().OfType<WrapPanel>().Single(p => p.Name == "StageControls");
+        var strip = (Control)controls.Parent!;
+        double left = controls.TranslatePoint(default, strip)!.Value.X, right = strip.Bounds.Width - left - controls.Bounds.Width;
+        Assert.InRange(left - right, -2, 2);
+        m.Click("FirstOnlyButton");
+        m.S.PumpUi(10);
+        foreach (var name in new[] { "PadsPanel", "CueListPanel", "GenerateTab", "GridTab" }) AssertInSight(m, name);
+    });
+
+    [Fact]
+    public void TheTrackList_StaysClosed_UntilYouOpenIt() => InStage(m =>
+    {
+        var config = m.S.Provider.GetRequiredService<SLSKDONET.Configuration.AppConfig>();
+        Assert.False(new SLSKDONET.Configuration.AppConfig().CueForgeTracksOpen);
+        m.Vm.IsBrowserOpen = false;
+        m.Stage.Open();
+        m.S.WaitFor(m.Vm.LoadTrackAsync(m.Hash(1), "Mix 1", "x"));
+        m.S.Navigation.NavigateTo("Library");
+        m.S.PumpUi(10);
+        m.S.Navigation.NavigateTo("CueForge");
+        m.S.PumpUi(10);
+        Assert.False(m.Vm.IsBrowserOpen);
+        m.Vm.IsBrowserOpen = true;
+        Assert.True(config.CueForgeTracksOpen); // remembered
+        m.Vm.IsBrowserOpen = false;
+    });
+
+    [Fact]
+    public void ATrackWithNothingToMixWith_ShowsAllItsTools() => InStage(m =>
+    {
+        m.S.WaitFor(m.Vm.LoadTrackAsync($"alone-{m.Tag}", "Alone", "x")); // in no playlist
+        m.Until(() => m.Stage.HasNoPair && m.Stage.ShowsBoard);
+        m.S.PumpUi(10);
+        Assert.False(m.Page.FindControl<Border>("ToolTabs")!.IsEffectivelyVisible);
+        foreach (var name in new[] { "PadsPanel", "CueListPanel", "GenerateTab", "GridTab" }) AssertInSight(m, name);
+    });
+
+    private static void AssertInSight(Stage2 m, string name)
+    {
+        var panel = m.Page.FindControl<Control>(name)!;
+        Assert.True(panel.IsEffectivelyVisible, name);
+        var at = panel.TranslatePoint(default, m.Page)!.Value;
+        Assert.True(panel.Bounds is { Width: >= 200, Height: >= 80 }, $"{name}: {panel.Bounds}");
+        Assert.True(at.X >= 0 && at.X + panel.Bounds.Width <= m.Page.Bounds.Width + 1 && at.Y + panel.Bounds.Height <= m.Page.Bounds.Height + 1, $"{name} at {at}, {panel.Bounds}");
+    }
+
     // ── Nothing of the classic page may be lost ───────────────────────────
 
     /// <summary>Classic controls that V2 has in another form: the classic text, and the V2 control that does it.</summary>
@@ -285,6 +388,24 @@ public sealed class CueForgeStageHeadlessTests
             if (tool == CueForgeTool.Cues) { m.Vm.IsGenerateTab = true; m.S.PumpUi(5); m.Collect(v2); m.Vm.IsCueTab = true; }
             if (tool == CueForgeTool.Mix) { m.Stage.ShowsCueDetails = true; m.S.PumpUi(5); m.Collect(v2); m.Stage.ShowsCueDetails = false; }
         }
+        // Without tabs, one track shows everything the tabs had for it.
+        m.Stage.Tool = CueForgeTool.Mix;
+        var tabbed = new HashSet<string>();
+        foreach (var tool in new[] { CueForgeTool.Cues, CueForgeTool.Grid, CueForgeTool.Layers })
+        {
+            m.Stage.Tool = tool;
+            m.S.PumpUi(5);
+            m.Collect(tabbed);
+        }
+        m.Stage.ShowsOutgoingOnly = true;
+        m.S.PumpUi(10);
+        var board = new HashSet<string>();
+        m.Collect(board);
+        static string Text(string c) => c[(c.IndexOf(": ", StringComparison.Ordinal) + 2)..]; // a layer's check box is a chip there
+        var shown = board.Select(Text).Append("Vocals lane").Append("Lyrics lane").ToHashSet(); // the Vocals and Lyrics chips
+        var hidden = tabbed.Where(c => !shown.Contains(Text(c)) && !c.StartsWith("RadioButton: ") && c != "Button: Show the whole mix").ToList();
+        Assert.True(hidden.Count == 0, "not in sight with one track: " + string.Join(", ", hidden));
+        m.Stage.ShowsBoth = true;
 
         m.Page.FindControl<ToggleButton>("StageSwitch")!.IsChecked = false;
         m.S.PumpUi(10);
@@ -426,7 +547,8 @@ public sealed class CueForgeStageHeadlessTests
             {
                 vm.Transitions!.AskToSave = null;
                 vm.Transitions.IsCuesView = true;
-                vm.Stage!.IsEnabled = false;
+                if (vm.Stage!.ShowsOneTrack) vm.Stage.ShowsBoth = true;
+                vm.Stage.IsEnabled = false;
             }
             Motion.State.IsOn = moves; // as it was: later tests must not wait for animations
             s.PumpUi(10);

@@ -58,7 +58,7 @@ public sealed class CueForgeStageViewModel : ReactiveObject, IMixLane, IDisposab
         MixBeforeCommand = ReactiveCommand.CreateFromTask(() => OpenSideAsync(before: true), this.WhenAnyValue(x => x.HasBefore));
         MixAfterCommand = ReactiveCommand.CreateFromTask(() => OpenSideAsync(before: false), this.WhenAnyValue(x => x.HasAfter));
         EditCommand = ReactiveCommand.Create(Open, hasPair);
-        SaveMixCommand = ReactiveCommand.CreateFromTask(async () => { if (await SaveAsync()) IsOpen = false; }, hasPair);
+        SaveMixCommand = ReactiveCommand.CreateFromTask(async () => { if (await SaveAsync() && !_oneTrack) IsOpen = false; }, hasPair);
         TestMixCommand = ReactiveCommand.Create(ToggleTest, hasPair);
         UndoCommand = ReactiveCommand.Create(Undo);
         CloseCommand = ReactiveCommand.Create(() => { IsOpen = false; });
@@ -94,6 +94,69 @@ public sealed class CueForgeStageViewModel : ReactiveObject, IMixLane, IDisposab
 
     /// <summary>The user switched; the host remembers it.</summary>
     internal Action<bool>? EnabledChanged { get; set; }
+
+    // ── One track or both ─────────────────────────────────────────────────
+
+    private bool _oneTrack;
+    /// <summary>Only the open track's waveform, with all its tools side by side.</summary>
+    public bool ShowsOneTrack => _oneTrack;
+
+    /// <summary>The user chose one waveform or both; the host remembers it.</summary>
+    internal Action<bool>? OneTrackChanged { get; set; }
+    internal void StartWithOneTrack(bool on) => _oneTrack = on;
+
+    /// <summary>The two lanes are shown together, on one time scale.</summary>
+    public bool IsLinked => HasPair && !_oneTrack;
+
+    /// <summary>All tools at once instead of behind tabs: for one waveform, and for a track that has nothing to mix with.</summary>
+    public bool ShowsBoard => IsEnabled && (_oneTrack || (_before == null && _after == null));
+    public bool ShowsTabs => IsEnabled && !ShowsBoard;
+
+    public string OutgoingTitle => HasPair ? _editor!.OutgoingTrack?.Title ?? "" : "";
+    public string IncomingTitle => HasPair ? _editor!.IncomingTrack?.Title ?? "" : "";
+
+    /// <summary>Both tracks as one waveform.</summary>
+    public bool ShowsOverlap { get => HasPair && IsClosed; set { if (value) { SetOneTrack(false); IsOpen = false; } } }
+    /// <summary>Both tracks, each on its own lane.</summary>
+    public bool ShowsBoth { get => HasPair && !_oneTrack && IsOpen; set { if (value) { SetOneTrack(false); Open(); } } }
+    public bool ShowsOutgoingOnly { get => _oneTrack && EditsOutgoing; set { if (value) _ = ShowOnlyAsync(outgoing: true); } }
+    public bool ShowsIncomingOnly { get => _oneTrack && EditsIncoming; set { if (value) _ = ShowOnlyAsync(outgoing: false); } }
+
+    private void SetOneTrack(bool on)
+    {
+        if (_oneTrack == on) return;
+        _oneTrack = on;
+        _partnerActive = false;
+        if (on)
+        {
+            Partner?.Stop();
+            (_host.WaveformZoom, _host.WaveformScroll) = (1, 0); // the whole track; zoom in from there
+        }
+        else ShowWholeMix();
+        RaiseAll();
+        OneTrackChanged?.Invoke(on);
+    }
+
+    /// <summary>Shows one track of the mix by itself. The other one is opened as Cue Forge's track, so every tool works on it.</summary>
+    public async Task ShowOnlyAsync(bool outgoing)
+    {
+        try
+        {
+            if (!HasPair) return;
+            var track = outgoing ? _editor!.OutgoingTrack : _editor!.IncomingTrack;
+            if (outgoing != EditsOutgoing && track is not null)
+            {
+                await _editor.FlushCueEditsAsync();
+                if (Partner is { Session.IsDirty: true } other) { Say(other.Session.StatusText); RaiseSides(); return; }
+                _wantsBefore = !outgoing; // the same mix, seen from its other track
+                SetOneTrack(true);
+                await _host.LoadTrackAsync(track.GlobalId, track.Title, track.Artist);
+                RaiseSides(); // it stays on this track when its cues couldn't be saved
+            }
+            else SetOneTrack(true);
+        }
+        catch (Exception ex) { Failed(ex); }
+    }
 
     // ── Which mix ─────────────────────────────────────────────────────────
 
@@ -207,7 +270,7 @@ public sealed class CueForgeStageViewModel : ReactiveObject, IMixLane, IDisposab
         PushGrid();
         PushPlayhead();
         Measure();
-        if (fresh) ShowWholeMix();
+        if (fresh && !_oneTrack) ShowWholeMix();
     }
 
     private void ReleaseLanes()
@@ -263,11 +326,11 @@ public sealed class CueForgeStageViewModel : ReactiveObject, IMixLane, IDisposab
     /// <summary>Two lanes for editing; closed is one overlapping waveform.</summary>
     public bool IsOpen
     {
-        get => _isOpen || !HasPair; // a track without a mix is always shown on its own
+        get => _isOpen || _oneTrack || !HasPair; // a track on its own is always open
         set
         {
             if (_isOpen == value) return;
-            if (value) ShowWholeMix(); // the lanes take over exactly what the overlay shows
+            if (value && !_oneTrack) ShowWholeMix(); // the lanes take over exactly what the overlay shows
             _isOpen = value;
             if (!value)
             {
@@ -300,6 +363,9 @@ public sealed class CueForgeStageViewModel : ReactiveObject, IMixLane, IDisposab
         IsPartnerActive = !own;
     }
 
+    /// <summary>Close and "whole mix" are about the two lanes.</summary>
+    public bool OffersClose => IsLinked && IsOpen;
+
     public ReactiveCommand<Unit, Unit> EditCommand { get; }
     public ReactiveCommand<Unit, Unit> SaveMixCommand { get; }
     public ReactiveCommand<Unit, Unit> TestMixCommand { get; }
@@ -314,7 +380,7 @@ public sealed class CueForgeStageViewModel : ReactiveObject, IMixLane, IDisposab
     public bool ShowsCueDetails
     {
         get => HasPair && _editor!.IsCueEditMode;
-        set { if (HasPair) { _editor!.IsCueEditMode = value; if (value) { Tool = CueForgeTool.Mix; Open(); } this.RaisePropertyChanged(); } }
+        set { if (HasPair) { _editor!.IsCueEditMode = value; if (value) { ShowsBoth = true; Tool = CueForgeTool.Mix; Open(); } this.RaisePropertyChanged(); } }
     }
 
     /// <summary>The meeting place on the overlay's timeline.</summary>
@@ -383,7 +449,7 @@ public sealed class CueForgeStageViewModel : ReactiveObject, IMixLane, IDisposab
 
     /// <summary>The Mix tab arranges the open track: dragging slides it, a click on a cue makes the tracks meet there.
     /// On the other tabs its waveform works as it always did.</summary>
-    public bool ArrangesTrack => HasPair && IsMixTool;
+    public bool ArrangesTrack => IsLinked && IsMixTool;
 
     /// <summary>The open track's moment on the meeting line.</summary>
     public double? TrackMeetSeconds => HasPair ? MeetOf(outgoing: EditsOutgoing) : null;
@@ -406,7 +472,7 @@ public sealed class CueForgeStageViewModel : ReactiveObject, IMixLane, IDisposab
 
     public bool HasUnsavedChanges => HasPair && (_editor!.IsDirty || _host.Session.IsDirty || Partner!.Session.IsDirty);
     public string StateText => !HasPair ? "" : (HasUnsavedChanges ? "Unsaved changes" : _editor!.SaveStateText)
-        + (IsClosed ? " · click a cue to edit" : IsMixTool ? " · drag a track or click a cue to set where they meet" : "");
+        + (IsClosed ? " · click a cue to edit" : ArrangesTrack ? " · drag a track or click a cue to set where they meet" : "");
 
     /// <summary>A cue on the open track's waveform was clicked in the Mix tab.</summary>
     public void MeetTrackAt(double seconds) => MeetAt(EditsOutgoing, seconds);
@@ -554,7 +620,7 @@ public sealed class CueForgeStageViewModel : ReactiveObject, IMixLane, IDisposab
     /// <summary>The other track was touched last: the keys act on it.</summary>
     public bool IsPartnerActive
     {
-        get => _partnerActive && HasPair && IsOpen;
+        get => _partnerActive && IsLinked && IsOpen;
         set
         {
             _partnerActive = value;
@@ -635,14 +701,16 @@ public sealed class CueForgeStageViewModel : ReactiveObject, IMixLane, IDisposab
 
     private void RaiseOpen()
     {
-        foreach (var name in new[] { nameof(IsOpen), nameof(IsClosed), nameof(Fold), nameof(ShowsTrackTools), nameof(IsPartnerActive) })
+        foreach (var name in new[] { nameof(IsOpen), nameof(IsClosed), nameof(Fold), nameof(ShowsTrackTools), nameof(IsPartnerActive), nameof(OffersClose), nameof(ShowsOverlap), nameof(ShowsBoth) })
             this.RaisePropertyChanged(name);
         RaiseState();
     }
 
     private void RaiseSides()
     {
-        foreach (var name in new[] { nameof(HasBefore), nameof(HasAfter), nameof(BeforeTitle), nameof(AfterTitle), nameof(IsBefore), nameof(IsAfter), nameof(EmptyText) })
+        foreach (var name in new[] { nameof(HasBefore), nameof(HasAfter), nameof(BeforeTitle), nameof(AfterTitle), nameof(IsBefore), nameof(IsAfter), nameof(EmptyText),
+                     nameof(IsLinked), nameof(ShowsOneTrack), nameof(ShowsBoard), nameof(ShowsTabs), nameof(OutgoingTitle), nameof(IncomingTitle),
+                     nameof(ShowsOutgoingOnly), nameof(ShowsIncomingOnly) })
             this.RaisePropertyChanged(name);
     }
 

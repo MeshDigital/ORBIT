@@ -461,6 +461,12 @@ public class AppConfig
     public int CueForgeDockHeight { get; set; }
     /// <summary>The new Cue Forge (one page for a track and its mixes). Off: the classic one.</summary>
     public bool CueForgeV2 { get; set; }
+    /// <summary>Cue Forge's track list on the left is open, as you left it.</summary>
+    public bool CueForgeTracksOpen { get; set; }
+    /// <summary>The new Cue Forge shows only the open track, with all its tools side by side.</summary>
+    public bool CueForgeOneTrack { get; set; }
+    /// <summary>Height of those tools as you last dragged it; 0 until then.</summary>
+    public int CueForgeBoardHeight { get; set; }
 
     /// <summary>Selected Cue Lab generation profile id (see Engine.Cueing.CueGenerationProfiles).
     /// Sticky across tracks and saved with the rest of the config.</summary>

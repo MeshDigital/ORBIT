@@ -56,7 +56,7 @@ public class XamlCommandParameterTypeTests
         Assert.DoesNotMatch(new Regex(@"CommandParameter=""-?\d+(?:\.\d+)?"""), xaml);
         // 19 since the Generate tab: the grid strip's duplicate beat-jump buttons are gone (the toolbar keeps them).
         Assert.Equal(19, Regex.Matches(xaml, @"<x:Int32>-?\d+</x:Int32>").Count);
-        Assert.Equal(3, Regex.Matches(xaml, @"<x:Double>\d+(?:\.\d+)?</x:Double>").Count);
+        Assert.Equal(6, Regex.Matches(xaml, @"<x:Double>\d+(?:\.\d+)?</x:Double>").Count); // the layer tools and V2's waveform strip
     }
 
     private static string FindRepoFile(string relative)

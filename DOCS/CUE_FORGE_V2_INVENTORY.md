@@ -62,6 +62,18 @@ track you touched last: on this track they are the Cues view's, on the other tra
 The follow button (F) works for both tracks, because they share one view. In both looks the view turns the page only
 when the playhead itself runs out of it; a view you zoomed or dragged away stays where you put it.
 
+## Views
+
+Four pictures of the two waveforms, in the middle above the waveform, choose the view: only the first track, the
+overlap, both on their own lanes, or only the second track. Test, undo and Edit/Save stand beside them.
+
+With one track there are no tool tabs: pads, loops, cue list, selected cue, generate and beat grid stand side by side
+under the waveform, and the layers are switches on the waveform's bottom strip. A track without a mix looks the same.
+A test checks that nothing from the tabs is missing there. The mix's own tools (technique, length, the loop that holds
+a track) need both tracks and stay in the Mix and Loop tabs of the other two views.
+
+The track list on the left starts closed and is remembered as you leave it.
+
 ## The same in V2
 
 - Button: 1-bar loop from the selected cue or playhead (resizes a selected loop)

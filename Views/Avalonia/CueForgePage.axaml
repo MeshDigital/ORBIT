@@ -633,7 +633,7 @@
 
             <!-- Detail waveform -->
             <ctrl:FoldingStage x:Name="MixStage" Classes="folds" Grid.Row="2" Margin="16,4,16,4" MinHeight="120"
-                               IsSplit="{Binding Stage.HasPair, FallbackValue=False}" Fold="{Binding Stage.Fold, FallbackValue=1}"
+                               IsSplit="{Binding Stage.IsLinked, FallbackValue=False}" Fold="{Binding Stage.Fold, FallbackValue=1}"
                                EditedIsLower="{Binding Stage.IsBefore, FallbackValue=False}">
             <Border views:DarkScope.IsOn="True" x:Name="WaveformBorder" Classes="inset" Padding="0" ClipToBounds="True">
                 <Grid RowDefinitions="*,Auto,Auto,Auto">
@@ -775,6 +775,25 @@
                                         IsVisible="{Binding IsLyricsOfferVisible}"/>
                                 <Button Classes="secondary small" Content="Try again" Command="{Binding RetryLyricsCommand}"
                                         IsVisible="{Binding CanRetryLyrics}"/>
+                                <!-- V2's board has no Layers tab: what the waveform shows is chosen right here. -->
+                                <StackPanel x:Name="LayerStrip" Orientation="Horizontal" Spacing="4" IsVisible="{Binding Stage.ShowsBoard, FallbackValue=False}">
+                                    <Border Classes="divider vertical" Height="20" Margin="4,0,8,0"/>
+                                    <ToggleButton Classes="chip" Content="Energy" IsChecked="{Binding ShowEnergyCurve}" ToolTip.Tip="Energy curve"/>
+                                    <ToggleButton Classes="chip" Content="Onsets" IsChecked="{Binding ShowOnsetDensity}" ToolTip.Tip="Onset density"/>
+                                    <ToggleButton Classes="chip" Content="Phrases" IsChecked="{Binding ShowPhraseSections}" ToolTip.Tip="Phrase sections"/>
+                                    <ToggleButton Classes="chip" Content="Grid" IsChecked="{Binding ShowBeatGrid}" ToolTip.Tip="Beat grid"/>
+                                    <TextBlock Classes="caption" Text="Height" VerticalAlignment="Center" Margin="8,0,0,0"
+                                               ToolTip.Tip="How tall the waveform is drawn; changes only the display"/>
+                                    <Button Classes="ghost small" Content="Fit" Command="{Binding SetWaveformGainCommand}">
+                                        <Button.CommandParameter><x:Double>1</x:Double></Button.CommandParameter>
+                                    </Button>
+                                    <Button Classes="ghost small" Content="150%" Command="{Binding SetWaveformGainCommand}">
+                                        <Button.CommandParameter><x:Double>1.5</x:Double></Button.CommandParameter>
+                                    </Button>
+                                    <Button Classes="ghost small" Content="200%" Command="{Binding SetWaveformGainCommand}">
+                                        <Button.CommandParameter><x:Double>2</x:Double></Button.CommandParameter>
+                                    </Button>
+                                </StackPanel>
                             </WrapPanel>
                             <!-- How the waveform is shown: beside it, not between the cue tools. -->
                             <StackPanel x:Name="ViewGroup" Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Top">
@@ -831,7 +850,7 @@
 
             <!-- Bottom: pads + loops | cue list | inspector; narrow workspaces use tabs. -->
             <Border Grid.Row="4" x:Name="ToolTabs" VerticalAlignment="Top" Height="40" Classes="panel" BorderThickness="0,1,0,0" Padding="16,0"
-                    IsVisible="{Binding Stage.IsEnabled, FallbackValue=False}">
+                    IsVisible="{Binding Stage.ShowsTabs, FallbackValue=False}">
                 <Border Classes="segmented" HorizontalAlignment="Left" VerticalAlignment="Center">
                     <StackPanel Orientation="Horizontal" Spacing="2">
                         <RadioButton Classes="chip" GroupName="cf-tool" Content="Mix" IsChecked="{Binding Stage.IsMixTool, Mode=TwoWay, FallbackValue=False}"
@@ -881,10 +900,10 @@
                     <ctrl:CueLayerTools Margin="16,8"/>
                 </ScrollViewer>
             </Panel>
-            <Grid x:Name="PreparationColumns" Grid.Row="4" ColumnDefinitions="360,*,320">
+            <Grid x:Name="PreparationColumns" Grid.Row="4" ColumnDefinitions="360,*,320" RowDefinitions="0,*">
 
                 <!-- Hot cues + loops -->
-                <Border x:Name="PadsPanel" Grid.Column="0" Classes="panel" BorderThickness="0,1,1,0">
+                <Border x:Name="PadsPanel" Grid.Row="1" Grid.Column="0" Classes="panel" BorderThickness="0,1,1,0">
                     <DockPanel>
                         <Border DockPanel.Dock="Top" Classes="panel-header">
                             <Grid ColumnDefinitions="*,Auto">
@@ -933,7 +952,7 @@
                 </Border>
 
                 <!-- Cue list -->
-                <Border x:Name="CueListPanel" Grid.Column="1" Classes="panel" BorderThickness="0,1,1,0">
+                <Border x:Name="CueListPanel" Grid.Row="1" Grid.Column="1" Classes="panel" BorderThickness="0,1,1,0">
                     <DockPanel>
                         <Border DockPanel.Dock="Top" Classes="panel-header">
                             <Grid ColumnDefinitions="*,Auto">
@@ -1026,9 +1045,9 @@
                 </Border>
 
                 <!-- Inspector -->
-                <Border x:Name="InspectorPanel" Grid.Column="2" Classes="panel" BorderThickness="0,1,0,0">
+                <Border x:Name="InspectorPanel" Grid.RowSpan="2" Grid.Column="2" Classes="panel" BorderThickness="0,1,0,0">
                     <DockPanel>
-                        <Border DockPanel.Dock="Top" Classes="panel-header">
+                        <Border DockPanel.Dock="Top" Classes="panel-header" IsVisible="{Binding !Stage.ShowsBoard, FallbackValue=True}">
                             <!-- One side panel, three tabs. The cue's actions live in the header, so a short
                                  dock never hides them. -->
                             <Grid ColumnDefinitions="*,Auto">
@@ -1060,15 +1079,32 @@
                                 </StackPanel>
                             </Grid>
                         </Border>
-                        <Panel>
-                          <Panel IsVisible="{Binding IsCueTab}">
+                        <!-- Tabs show one of these; V2's board shows all three, each under its own heading. -->
+                        <ctrl:ToolBoard x:Name="Tools">
+                          <DockPanel IsVisible="{Binding ShowsCuePanel}">
+                          <Border DockPanel.Dock="Top" Classes="panel-header" IsVisible="{Binding Stage.ShowsBoard, FallbackValue=False}">
+                              <Grid ColumnDefinitions="*,Auto">
+                                  <TextBlock Classes="section" Text="SELECTED CUE" VerticalAlignment="Center"/>
+                                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" IsVisible="{Binding Session.HasSelectedCue}">
+                                      <Button Classes="icon small" Command="{Binding AuditionCueCommand}" CommandParameter="{Binding Session.SelectedCue}"
+                                              ToolTip.Tip="Audition: play from 4 beats before the cue (Enter)">
+                                          <PathIcon Data="{StaticResource icon_play}" Width="12" Height="12"/>
+                                      </Button>
+                                      <Button Classes="icon small danger" Command="{Binding Session.DeleteSelectedCueCommand}"
+                                              ToolTip.Tip="Delete the cue (Delete key). Ctrl+Z brings it back.">
+                                          <PathIcon Data="{StaticResource cf_delete}" Width="12" Height="12"/>
+                                      </Button>
+                                  </StackPanel>
+                              </Grid>
+                          </Border>
+                          <Panel>
                             <StackPanel Margin="12,16,12,12" Spacing="8" IsVisible="{Binding !Session.HasSelectedCue}">
                                 <TextBlock Classes="caption muted" TextWrapping="Wrap"
                                            Text="Select a cue on the waveform, in the list, or on a pad to rename, recolour, assign a pad, nudge, or delete it."/>
                                 <TextBlock Classes="caption muted" TextWrapping="Wrap"
                                            Text="Tip: press D at the playhead to place a Drop with the countdown cues from the Generate tab (Shift+1 / Shift+2 for Drop 1 / Drop 2)."/>
                             </StackPanel>
-                            <ScrollViewer IsVisible="{Binding Session.HasSelectedCue}" VerticalScrollBarVisibility="Auto">
+                            <ScrollViewer IsVisible="{Binding Session.HasSelectedCue}" VerticalScrollBarVisibility="Auto" AllowAutoHide="{Binding !Stage.ShowsBoard, FallbackValue=True}">
                                 <StackPanel Margin="12,8,12,12" Spacing="12">
                                     <StackPanel Spacing="4">
                                         <TextBox x:Name="CueNameBox" Text="{Binding Session.EditingCueName}" Watermark="Cue name"
@@ -1152,10 +1188,14 @@
                                 </StackPanel>
                             </ScrollViewer>
                           </Panel>
+                          </DockPanel>
 
                           <!-- Generate: everything that decides what Generate (and D) places, with the button
                                pinned at the bottom. Rule changes update the open track's drops live. -->
-                          <DockPanel x:Name="GenerateTab" IsVisible="{Binding IsGenerateTab}">
+                          <DockPanel x:Name="GenerateTab" IsVisible="{Binding ShowsGeneratePanel}">
+                            <Border DockPanel.Dock="Top" Classes="panel-header" IsVisible="{Binding Stage.ShowsBoard, FallbackValue=False}">
+                                <TextBlock Classes="section" Text="GENERATE CUES" VerticalAlignment="Center"/>
+                            </Border>
                             <StackPanel DockPanel.Dock="Bottom" Margin="12,8,12,12" Spacing="4">
                                 <Button x:Name="GenerateButton" Classes="secondary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                                         Command="{Binding AutoGenerateCuesCommand}"
@@ -1168,7 +1208,7 @@
                                     </StackPanel>
                                 </Button>
                             </StackPanel>
-                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" AllowAutoHide="{Binding !Stage.ShowsBoard, FallbackValue=True}">
                                 <StackPanel Margin="12,8,12,8" Spacing="8">
                                     <!-- One row per setting, label left, so the whole rule fits a 240 px dock. -->
                                     <Grid ColumnDefinitions="64,*">
@@ -1271,10 +1311,15 @@
                           </DockPanel>
 
                           <!-- Grid: beat grid and tempo repair, one place (was split between a strip and Preparation). -->
-                          <ScrollViewer x:Name="GridTab" IsVisible="{Binding IsGridTab}" VerticalScrollBarVisibility="Auto">
-                              <ctrl:CueGridTools/>
-                          </ScrollViewer>
-                        </Panel>
+                          <DockPanel x:Name="GridTab" IsVisible="{Binding ShowsGridPanel}">
+                              <Border DockPanel.Dock="Top" Classes="panel-header" IsVisible="{Binding Stage.ShowsBoard, FallbackValue=False}">
+                                  <TextBlock Classes="section" Text="BEAT GRID" VerticalAlignment="Center"/>
+                              </Border>
+                              <ScrollViewer VerticalScrollBarVisibility="Auto" AllowAutoHide="{Binding !Stage.ShowsBoard, FallbackValue=True}">
+                                  <ctrl:CueGridTools/>
+                              </ScrollViewer>
+                          </DockPanel>
+                        </ctrl:ToolBoard>
                     </DockPanel>
                 </Border>
             </Grid>

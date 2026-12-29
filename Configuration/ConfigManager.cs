@@ -291,6 +291,9 @@ public class ConfigManager
                 CueForgeLastTrackTitle = config["CueForge:LastTrackTitle"],
                 CueForgeLastTrackArtist = config["CueForge:LastTrackArtist"],
                 CueForgeV2 = bool.TryParse(config["CueForge:V2"], out var cueForgeV2) && cueForgeV2,
+                CueForgeTracksOpen = bool.TryParse(config["CueForge:TracksOpen"], out var cfTracks) && cfTracks,
+                CueForgeOneTrack = bool.TryParse(config["CueForge:OneTrack"], out var cueForgeOne) && cueForgeOne,
+                CueForgeBoardHeight = int.TryParse(config["CueForge:BoardHeight"], out var cfbh) && cfbh is >= 160 and <= 900 ? cfbh : 0,
                 CueForgeDockHeight = int.TryParse(config["CueForge:DockHeight"], out var cfdh) && cfdh is >= 160 and <= 900 ? cfdh : 0,
 
                 // [Discover]
@@ -596,6 +599,9 @@ public class ConfigManager
             iniContent.AppendLine($"LastTrackArtist = {config.CueForgeLastTrackArtist}");
         iniContent.AppendLine($"DockHeight = {config.CueForgeDockHeight}");
         iniContent.AppendLine($"V2 = {config.CueForgeV2}");
+        iniContent.AppendLine($"TracksOpen = {config.CueForgeTracksOpen}");
+        iniContent.AppendLine($"OneTrack = {config.CueForgeOneTrack}");
+        iniContent.AppendLine($"BoardHeight = {config.CueForgeBoardHeight}");
 
         iniContent.AppendLine();
         iniContent.AppendLine("[Layout]");

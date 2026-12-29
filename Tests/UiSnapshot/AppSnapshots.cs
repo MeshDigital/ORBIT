@@ -277,6 +277,10 @@ static partial class AppSnapshots
                 });
                 yield return ("v2-open", () => forge.Stage!.Open());
                 foreach (var tool in Enum.GetValues<CueForgeTool>().Skip(1)) yield return ($"v2-{tool}", () => forge.Stage!.Tool = tool);
+                yield return ("v2-one", () => { forge.Stage!.ShowsOutgoingOnly = true; forge.Session.SelectedCue = forge.Session.Cues.FirstOrDefault(); });
+                yield return ("v2-one-tracks", () => forge.IsBrowserOpen = true);
+                yield return ("v2-one-second", () => { forge.IsBrowserOpen = false; forge.Stage!.ShowsIncomingOnly = true; });
+                yield return ("v2-back", () => { forge.Stage!.ShowsOutgoingOnly = true; WorkstationSnapshots.Settle(() => Dispatcher.UIThread.RunJobs(), 1500); forge.Stage.ShowsBoth = true; });
                 yield return ("v2-before", () => { forge.Stage!.Tool = CueForgeTool.Mix; forge.Stage.MixBeforeCommand.Execute().Subscribe(); });
                 yield return ("v2-details", () => forge.Stage!.ShowsCueDetails = true);
                 yield return ("v2-halfway", () => { forge.Stage!.IsOpen = false; window.GetVisualDescendants().OfType<FoldingStage>().Single().Transitions = null; window.GetVisualDescendants().OfType<FoldingStage>().Single().Fold = 0.45; });
