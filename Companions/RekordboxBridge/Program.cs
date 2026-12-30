@@ -19,7 +19,7 @@ namespace RekordboxBridge;
 ///
 /// JSON goes to stdout, a one-line reason to stderr. Exit codes: 0 ok, 1 usage, 2 database not
 /// found, 3 couldn't decrypt (wrong key / unsupported Rekordbox), 4 unexpected schema or error,
-/// 5 unsupported database version (write-cues), 6 database in use (write-cues).
+/// 5 unsupported database version (write-cues), 6 database in use (write-cues), 7 a name that is there twice (write-cues).
 /// Every command except a real write-cues opens the database read-only. --plain opens an
 /// unencrypted SQLite file (test fixtures only).
 /// </summary>
@@ -230,7 +230,7 @@ internal static class Program
 
     /// <summary>
     /// The whole collection with the details an import would overwrite, and every playlist with its tracks in order:
-    /// { tracks: [{ id, path, … }], playlists: [{ id, name, tracks: [contentId] }] }.
+    /// { tracks: [{ id, path, … }], playlists: [{ id, name, folder, tracks: [contentId] }] }.
     /// </summary>
     private static void Collection(SqliteConnection c, Utf8JsonWriter json)
     {
@@ -269,7 +269,8 @@ internal static class Program
         using (var cmd = c.CreateCommand())
         {
             cmd.CommandText = """
-                SELECT p.ID, p.Name, s.ContentID FROM djmdPlaylist p
+                SELECT p.ID, p.Name, s.ContentID, f.Name FROM djmdPlaylist p
+                LEFT JOIN djmdPlaylist f ON f.ID = p.ParentID
                 LEFT JOIN djmdSongPlaylist s ON s.PlaylistID = p.ID AND s.rb_local_deleted = 0
                 WHERE p.rb_local_deleted = 0 AND coalesce(p.Attribute, 0) = 0
                 ORDER BY p.ID, s.TrackNo
@@ -286,6 +287,7 @@ internal static class Program
                     json.WriteStartObject();
                     json.WriteString("id", id);
                     json.WriteString("name", Str(r, 1));
+                    json.WriteString("folder", Str(r, 3));
                     json.WriteStartArray("tracks");
                 }
                 if (Str(r, 2) is { } track) json.WriteStringValue(track);

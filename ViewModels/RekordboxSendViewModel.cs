@@ -97,7 +97,8 @@ public sealed class RekordboxSendViewModel : INotifyPropertyChanged, IDisposable
 {
     private readonly RekordboxSendService _service;
     private readonly ILogger _logger;
-    private readonly string? _playlistName;
+    private readonly string? _playlistName, _inFolder;
+    private readonly RekordboxListNode? _folder;
     private readonly IReadOnlyList<PlaylistTrack> _tracks;
     private readonly CancellationTokenSource _cts = new();
     private RekordboxSendPlan? _plan;
@@ -106,13 +107,18 @@ public sealed class RekordboxSendViewModel : INotifyPropertyChanged, IDisposable
     private double _progress;
 
     /// <param name="playlistName">Null sends the tracks without a playlist.</param>
-    public RekordboxSendViewModel(RekordboxSendService service, string? playlistName, IReadOnlyList<PlaylistTrack> tracks, ILogger logger)
+    /// <param name="inFolder">The playlist's folder in ORBIT, if any.</param>
+    public RekordboxSendViewModel(RekordboxSendService service, string? playlistName, IReadOnlyList<PlaylistTrack> tracks, ILogger logger, string? inFolder = null)
     {
-        (_service, _playlistName, _tracks, _logger) = (service, playlistName, tracks, logger);
+        (_service, _playlistName, _tracks, _logger, _inFolder) = (service, playlistName, tracks, logger, inFolder);
         SendCommand = new AsyncRelayCommand(SendAsync, () => CanSend);
     }
 
-    public string Heading => _playlistName != null ? $"Send \"{_playlistName}\" to Rekordbox"
+    /// <summary>Sends a whole folder with everything in it.</summary>
+    public RekordboxSendViewModel(RekordboxSendService service, RekordboxListNode folder, ILogger logger)
+        : this(service, null, folder.All.SelectMany(n => n.Tracks).ToList(), logger) => _folder = folder;
+
+    public string Heading => _folder != null ? $"Send the folder \"{_folder.Name}\" to Rekordbox" : _playlistName != null ? $"Send \"{_playlistName}\" to Rekordbox"
         : _tracks.Count == 1 ? $"Send \"{_tracks[0].Title}\" to Rekordbox" : $"Send {CountFormat.Of(_tracks.Count, "track")} to Rekordbox";
 
     public ObservableCollection<RekordboxSendRow> Rows { get; } = new();
@@ -190,7 +196,7 @@ public sealed class RekordboxSendViewModel : INotifyPropertyChanged, IDisposable
     }
 
     public bool HasOthers => IsChoosing && Direct && _plan!.OnlyInTheirPlaylist.Count > 0;
-    public string OthersText => $"Remove {CountFormat.Of(_plan?.OnlyInTheirPlaylist.Count ?? 0, "track")} from Rekordbox's playlist that {(_plan?.OnlyInTheirPlaylist.Count == 1 ? "isn't" : "aren't")} in ORBIT's";
+    public string OthersText => $"Remove {CountFormat.Of(_plan?.OnlyInTheirPlaylist.Count ?? 0, "track")} from Rekordbox's {(_folder != null ? "playlists" : "playlist")} that {(_plan?.OnlyInTheirPlaylist.Count == 1 ? "isn't" : "aren't")} in ORBIT's";
     public string OthersTip => string.Join(Environment.NewLine, (_plan?.OnlyInTheirPlaylist ?? Array.Empty<string>()).Take(12));
     public bool RemoveOthers { get => _removeOthers; set { if (Set(ref _removeOthers, value)) Refresh(); } }
 
@@ -207,12 +213,40 @@ public sealed class RekordboxSendViewModel : INotifyPropertyChanged, IDisposable
             Add(_plan.Items.Count(i => i.Grid == RekordboxGridChoice.Orbit), "with ORBIT's beat grid");
             Add(_plan.Items.Count(i => i.Grid == RekordboxGridChoice.Rekordbox), "where ORBIT takes over Rekordbox's grid");
             Add(_plan.Items.Count(i => i.Verdict == GridVerdict.Unclear && i.Grid == RekordboxGridChoice.LeaveAlone), "to check by ear");
-            string list = _plan.PlaylistName == null ? "" : _plan.PlaylistIsAmbiguous
+            string list = _folder != null ? " " + FolderText : _plan.PlaylistName == null ? "" : _plan.PlaylistIsAmbiguous
                 ? " Rekordbox has several playlists with this name, so ORBIT leaves them alone."
                 : !_plan.PlaylistDiffers ? " The playlist is already the same." : _plan.PlaylistExists ? " The playlist gets ORBIT's order." : " The playlist is new in Rekordbox.";
             return $"{CountFormat.Of(_plan.Items.Count, "track")}: {(parts.Count > 0 ? string.Join(", ", parts) : "nothing to change")}.{list}";
         }
     }
+
+    /// <summary>What happens to the folder's playlists, in a sentence.</summary>
+    private string FolderText
+    {
+        get
+        {
+            var all = _folder!.All.ToList();
+            string lists = CountFormat.Of(all.Count(n => n.Kind == RekordboxListKind.Playlist), "playlist");
+            int lines = all.Count(n => n.Kind == RekordboxListKind.Divider);
+            string with = lines > 0 ? $" and {CountFormat.Of(lines, "divider")}" : "";
+            if (_plan!.FolderProblem != null) return "";
+            if (_plan.ReadProblem != null) return $"The folder goes with {lists}{with}.";
+            if (!_plan.FolderDiffers) return "The folder is already the same.";
+            var changes = _plan.FolderChanges.Where(c => c.Kind == RekordboxListKind.Playlist).ToList();
+            var parts = new List<string>();
+            void Add(int n, string text) { if (n > 0) parts.Add($"{CountFormat.N(n)} {text}"); }
+            Add(changes.Count(c => c.Created), "new");
+            Add(changes.Count(c => c.Moved), "moved into the folder");
+            Add(changes.Count(c => !c.Created && !c.Moved && c.TracksChanged), "changed");
+            Add(changes.Count(c => !c.Created && !c.Moved && !c.TracksChanged), "with the same tracks");
+            return $"The folder{(_plan.FolderChanges.Any(c => c is { Kind: RekordboxListKind.Folder, Created: true } && c.Name == _folder.Name) ? ", new in Rekordbox," : "")} gets {lists}{(parts.Count > 0 ? $" ({string.Join(", ", parts)})" : "")}{with}, in ORBIT's order.";
+        }
+    }
+
+    /// <summary>Every playlist of the folder with what happens to it.</summary>
+    public string? SummaryTip => _plan is not { FolderChanges.Count: > 0 } ? null : string.Join(Environment.NewLine, _plan.FolderChanges
+        .Where(c => c.Kind is RekordboxListKind.Playlist or RekordboxListKind.Divider)
+        .Select(c => $"{c.Name}: {(c.Created ? "new" : c.Deleted ? "goes" : c.Moved ? "moves into the folder" : c.Renamed ? "new name" : c.TracksChanged ? "changes" : c.Touched ? "other place" : "stays as it is")}").Take(40));
 
     public string LeftOutText => _plan is not { LeftOut.Count: > 0 } ? "" : $"{CountFormat.Of(_plan.LeftOut.Count, "entry", "entries")} can't be sent";
     public string LeftOutTip => string.Join(Environment.NewLine, (_plan?.LeftOut ?? Array.Empty<string>()).Take(20));
@@ -234,7 +268,7 @@ public sealed class RekordboxSendViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
-    private bool HasWork => _plan != null && (_plan.PlaylistDiffers
+    private bool HasWork => _plan is { FolderProblem: null } && (_plan.PlaylistDiffers || _plan.FolderDiffers || (RemoveOthers && HasOthers)
         || _plan.Items.Any(i => i.IsNew || i.Grid is RekordboxGridChoice.Orbit or RekordboxGridChoice.Rekordbox || SendsCues(i)));
     public bool CanSend => IsChoosing && HasWork && !IsRekordboxOpen;
     public string SendLabel => Direct ? "Back up and send" : "Make import file";
@@ -251,8 +285,10 @@ public sealed class RekordboxSendViewModel : INotifyPropertyChanged, IDisposable
                 Status = $"Listening to the tracks whose beat grids differ: {p.Done} of {p.Total}";
                 Progress = 100.0 * p.Done / p.Total;
             });
-            var plan = await Task.Run(() => _service.PlanAsync(_playlistName, _tracks, progress, _cts.Token), _cts.Token);
+            var plan = await Task.Run(() => _folder != null ? _service.PlanFolderAsync(_folder, progress, _cts.Token)
+                : _service.PlanAsync(_playlistName, _tracks, progress, _cts.Token, _inFolder), _cts.Token);
             _plan = plan;
+            Problem = plan.FolderProblem ?? "";
             _rekordboxOpen = Direct ? await Task.Run(_service.RekordboxOpenText) : "";
             foreach (var row in plan.Items.Select(i => new RekordboxSendRow(i, Refresh, () => ReplaceOwnCues)).OrderBy(r => r.Order)) Rows.Add(row);
         }
@@ -309,6 +345,8 @@ public sealed class RekordboxSendViewModel : INotifyPropertyChanged, IDisposable
             ? "Open Rekordbox. If the new tracks have no waveform yet, select them, right-click → Analyze Track." : "";
         if (result.ImportFile == null) return newTracks;
         if (newTracks.Length > 0) newTracks += Environment.NewLine + Environment.NewLine + "Then, for ORBIT's beat grids:" + Environment.NewLine;
+        if (!result.WroteDirectly && plan.Folder is { } folder)
+            return RekordboxImportHelp.FolderSteps(result.ImportFile, folder.Name, plan.Items.Any(i => !i.IsNew) ? folder.Name + Services.Library.Rekordbox.RekordboxImportFile.UpdateSuffix : null);
         if (result.WroteDirectly || result.ImportList != plan.PlaylistName) return newTracks + RekordboxImportHelp.TrackSteps(result.ImportFile!, result.ImportList!);
         return RekordboxImportHelp.Steps(result.ImportFile!);
     }
@@ -321,7 +359,7 @@ public sealed class RekordboxSendViewModel : INotifyPropertyChanged, IDisposable
 
     private void Refresh()
     {
-        foreach (var name in new[] { nameof(IsChoosing), nameof(IsRekordboxOpen), nameof(RekordboxOpen), nameof(HasOwnCues), nameof(OwnCuesText), nameof(HasOthers), nameof(OthersText), nameof(OthersTip), nameof(Summary),
+        foreach (var name in new[] { nameof(IsChoosing), nameof(IsRekordboxOpen), nameof(RekordboxOpen), nameof(HasOwnCues), nameof(OwnCuesText), nameof(HasOthers), nameof(OthersText), nameof(OthersTip), nameof(Summary), nameof(SummaryTip),
                      nameof(LeftOutText), nameof(LeftOutTip), nameof(HasLeftOut), nameof(RouteText), nameof(CanSend), nameof(SendLabel), nameof(CloseLabel) }) Raise(name);
         (SendCommand as AsyncRelayCommand)?.RaiseCanExecuteChanged();
     }

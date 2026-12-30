@@ -49,21 +49,59 @@ public partial class LibraryViewModel
     public ICommand SendToRekordboxCommand => _sendToRekordboxCommand ??= new AsyncRelayCommand<object>(async param =>
     {
         if (param is not PlaylistJob project) return;
-        await SendToRekordboxAsync(project.SourceTitle, (await _libraryService.LoadPlaylistTracksAsync(project.Id)).ToList());
+        await SendToRekordboxAsync(project.SourceTitle, (await _libraryService.LoadPlaylistTracksAsync(project.Id)).ToList(),
+            Projects.AllFolders.FirstOrDefault(f => f.Id == project.FolderId)?.Name);
     });
+
+    private ICommand? _sendFolderToRekordboxCommand;
+
+    /// <summary>"Send to Rekordbox…" on a folder: every playlist, subfolder and divider in it, in the sidebar's order.</summary>
+    public ICommand SendFolderToRekordboxCommand => _sendFolderToRekordboxCommand ??= new AsyncRelayCommand<Library.PlaylistTreeFolderNodeViewModel>(async node =>
+    {
+        if (node is null || _serviceProvider?.GetService<RekordboxSendService>() is not { } sender) return;
+        try
+        {
+            var folder = await Projects.ReadFolderAsync(node.Folder);
+            if (!folder.All.Any(n => n.Kind == RekordboxListKind.Playlist))
+            {
+                _notificationService.Show("Nothing to send", "This folder has no playlists.", NotificationType.Information);
+                return;
+            }
+            await _dialogService.ShowRekordboxSendAsync(new RekordboxSendViewModel(sender, folder, _logger));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Couldn't open Send to Rekordbox for folder {Folder}", node.Folder.Id);
+            _notificationService.Show("Send to Rekordbox", $"The folder couldn't be read: {ex.Message}", NotificationType.Error);
+        }
+    });
+
+    /// <summary>"Send to Rekordbox…" on a smart playlist: the tracks that fit now, as a normal playlist.</summary>
+    private async void OnSmartListSendRequested(object? sender, Library.SmartPlaylist list)
+    {
+        try
+        {
+            await SendToRekordboxAsync(list.Name, await SmartPlaylists.LoadTracksAsync(list, _libraryService));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Couldn't send smart list {Name} to Rekordbox", list.Name);
+            _notificationService.Show($"Couldn't send {list.Name}", ex.Message, NotificationType.Error);
+        }
+    }
 
     public ICommand BatchSendToRekordboxCommand => _batchSendToRekordboxCommand ??= new AsyncRelayCommand(
         () => SendToRekordboxAsync(null, Tracks.SelectedTracks.Select(t => t.Model).ToList()));
 
-    private async Task SendToRekordboxAsync(string? playlistName, IReadOnlyList<PlaylistTrack> tracks)
+    private async Task SendToRekordboxAsync(string? playlistName, IReadOnlyList<PlaylistTrack> tracks, string? inFolder = null)
     {
         if (tracks.Count == 0)
         {
-            _notificationService.Show("Nothing to send", "This playlist has no tracks.", NotificationType.Information);
+            _notificationService.Show("Nothing to send", "There are no tracks in it.", NotificationType.Information);
             return;
         }
         if (_serviceProvider?.GetService<RekordboxSendService>() is not { } sender) return;
-        await _dialogService.ShowRekordboxSendAsync(new RekordboxSendViewModel(sender, playlistName, tracks, _logger));
+        await _dialogService.ShowRekordboxSendAsync(new RekordboxSendViewModel(sender, playlistName, tracks, _logger, inFolder));
     }
 
     private void OnRekordboxDbWriteSettingChanged() =>

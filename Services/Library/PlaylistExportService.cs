@@ -254,7 +254,9 @@ public class PlaylistExportService
             var playlistTrackIds = sourceTracks.Select(track => trackIdsByIdentity[GetTrackIdentityKey(track)]).ToList();
 
             var folderChainLeafToRoot = await ResolveFolderChainNamesAsync(folderId, playlistName, db);
-            var playlistsElement = BuildPlaylistsElement(playlistName, playlistTrackIds, folderChainLeafToRoot);
+            var playlistsElement = importFile?.Folder is { } sentFolder
+                ? RekordboxImportFile.FolderPlaylists(sentFolder, track => trackIdsByIdentity[GetTrackIdentityKey(track)])
+                : BuildPlaylistsElement(playlistName, playlistTrackIds, folderChainLeafToRoot);
             if (importFile != null)
                 importFile.AddUpdateList(playlistsElement, playlistName, rbSources.Select((s, i) => ((string?)s.ResolvedFilePath, rbTracks[i].TrackID)));
 

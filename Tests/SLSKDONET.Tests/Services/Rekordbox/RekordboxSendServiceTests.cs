@@ -344,6 +344,160 @@ public sealed class RekordboxSendServiceTests : IAsyncLifetime
         Assert.Equal(0L, Scalar("SELECT count(*) FROM djmdCue"));
     }
 
+    // ── Whole folders ────────────────────────────────────────────────────
+
+    private static readonly RekordboxSendOptions Keep = new(false, false);
+    private const string Line = "\u2500\u2500\u2500\u2500";
+
+    /// <summary>"name(track, track)" for everything in a folder, in Rekordbox's order; checks the numbering.</summary>
+    private List<string> InFolder(string folderName)
+    {
+        using var c = Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = $"""
+            SELECT p.Name || CASE WHEN p.Attribute = 1 THEN '/' ELSE '(' || coalesce((SELECT group_concat(t, ',') FROM (SELECT ContentID t FROM djmdSongPlaylist WHERE PlaylistID = p.ID ORDER BY TrackNo)), '') || ')' END, p.Seq
+            FROM djmdPlaylist p JOIN djmdPlaylist f ON f.ID = p.ParentID AND f.Attribute = 1 AND f.Name = '{folderName}' ORDER BY p.Seq
+            """;
+        using var r = cmd.ExecuteReader();
+        var names = new List<string>();
+        while (r.Read()) { names.Add(r.GetString(0)); Assert.Equal(names.Count, r.GetInt32(1)); }
+        return names;
+    }
+
+    [Fact]
+    public async Task AFolder_GoesInOneSend_WithItsPlaylistsDividersAndOrder()
+    {
+        var (a, b) = (await TrackAsync("a", 0, 0), await TrackAsync("b", 0, 0));
+        Playlist("900", "Warm up", "id-b");      // sent by itself before: moves into the folder
+        Playlist("901", "Elsewhere", "id-a");    // not in this folder: stays
+        File.WriteAllText(Path.Combine(_dir, "masterPlaylists6.xml"), """
+            <?xml version="1.0" encoding="UTF-8"?>
+
+            <MASTER_PLAYLIST Version="3.0.0" AutomaticSync="0">
+              <PLAYLISTS>
+                <NODE Id="384" ParentId="0" Attribute="0" Timestamp="1" Lib_Type="0" CheckType="0"/>
+              </PLAYLISTS>
+            </MASTER_PLAYLIST>
+            """);
+        RekordboxListNode Sets(params RekordboxListNode[] nodes) => RekordboxListNode.Folder("Sets", nodes);
+        var folder = Sets(RekordboxListNode.Folder("Old", new[] { RekordboxListNode.Playlist("2025", new[] { a }) }),
+            RekordboxListNode.Playlist("Peak", new[] { a, b }), RekordboxListNode.Divider("House"), RekordboxListNode.Playlist("Warm up", new[] { a, b }),
+            RekordboxListNode.Divider(null), RekordboxListNode.Divider(""));
+
+        var plan = await _send.PlanFolderAsync(folder);
+        Assert.Null(plan.FolderProblem);
+        Assert.True(plan.FolderDiffers);
+        Assert.Equal(2, plan.Items.Count); // every track once
+        Assert.Equal(0L, Scalar("SELECT count(*) FROM djmdPlaylist WHERE Attribute = 1")); // comparing writes nothing
+        var result = await _send.SendAsync(plan, Keep);
+
+        Assert.True(result.Success, result.Message);
+        Assert.Equal(new[] { "Old/", "Peak(id-a,id-b)", $"{Line} House {Line}()", "Warm up(id-a,id-b)", new string('\u2500', 16) + "()", new string('\u2500', 17) + "()" }, InFolder("Sets"));
+        Assert.Equal(new[] { "2025(id-a)" }, InFolder("Old"));
+        Assert.Equal(1L, Scalar("SELECT count(*) FROM djmdPlaylist WHERE Name = 'Warm up'"));
+        Assert.Equal(1L, Scalar("SELECT Seq FROM djmdPlaylist WHERE ID = '901'"));
+        Assert.Equal(Scalar("SELECT max(rb_local_usn) FROM djmdPlaylist UNION SELECT max(rb_local_usn) FROM djmdSongPlaylist ORDER BY 1 DESC LIMIT 1"),
+            Scalar("SELECT int_1 FROM agentRegistry WHERE registry_id = 'localUpdateCount'"));
+        Assert.Single(Directory.GetDirectories(Path.Combine(_dir, "backups")));
+
+        // Rekordbox's own list of playlists says the same.
+        var xml = XDocument.Load(Path.Combine(_dir, "masterPlaylists6.xml")).Descendants("NODE").ToDictionary(n => (string)n.Attribute("Id")!);
+        string sets = Scalar("SELECT ID FROM djmdPlaylist WHERE Name = 'Sets'").ToString("X");
+        Assert.Equal(("0", "1"), ((string?)xml[sets].Attribute("ParentId"), (string?)xml[sets].Attribute("Attribute")));
+        Assert.Equal(sets, (string?)xml["384"].Attribute("ParentId"));
+        Assert.Equal(8, xml.Count(n => n.Key != "385"));
+
+        // Again: nothing left to do. Then other names and places in ORBIT, and a playlist Rekordbox alone has.
+        plan = await _send.PlanFolderAsync(folder);
+        Assert.False(plan.FolderDiffers, string.Join("; ", plan.FolderChanges.Where(c => c.Any)));
+        Execute($"INSERT INTO djmdPlaylist (ID, Seq, Name, Attribute, ParentID, UUID, created_at, updated_at) VALUES ('902', 7, 'Mine', 0, '{Scalar("SELECT ID FROM djmdPlaylist WHERE Name = 'Sets'")}', 'u', '2025-01-01', '2025-01-01')");
+        folder = Sets(RekordboxListNode.Playlist("Warm up", new[] { b }), RekordboxListNode.Divider("Techno"), RekordboxListNode.Playlist("Peak", new[] { a, b }));
+        plan = await _send.PlanFolderAsync(folder);
+        Assert.Equal(new[] { "Warm up: a" }, plan.OnlyInTheirPlaylist);
+        Assert.True((await _send.SendAsync(plan, new RekordboxSendOptions(false, RemoveOthersFromPlaylist: true))).Success);
+        Assert.Equal(new[] { "Warm up(id-b)", $"{Line} Techno {Line}()", "Peak(id-a,id-b)", "Old/", "Mine()" }, InFolder("Sets"));
+        Assert.Equal(6, XDocument.Load(Path.Combine(_dir, "masterPlaylists6.xml")).Descendants("NODE").Count(n => (string?)n.Attribute("Id") != "386"));
+    }
+
+    [Fact]
+    public async Task ATrackThatIsNew_IsInTheFoldersPlaylistsAtOnce()
+    {
+        if (!OperatingSystem.IsWindows()) return; // new tracks only go in directly on Windows
+        var (a, b) = (await TrackAsync("a", 0, 0), await TrackAsync("new", 0, theirs: null));
+        var plan = await _send.PlanFolderAsync(RekordboxListNode.Folder("Sets", new[] { RekordboxListNode.Playlist("Peak", new[] { b, a }) }));
+        Assert.Equal(2, plan.FolderChanges.Single(c => c.Name == "Peak").TracksAdded);
+        var result = await _send.SendAsync(plan, Keep);
+        Assert.True(result.Success, result.Message);
+        Assert.Equal(2L, Scalar("SELECT count(*) FROM djmdSongPlaylist"));
+    }
+
+    [Fact]
+    public async Task AFolderWithOneNameTwice_IsNotSent_AndSaysWhy()
+    {
+        var a = await TrackAsync("a", 0, 0);
+        Execute("INSERT INTO djmdPlaylist (ID, Seq, Name, Attribute, ParentID, UUID, created_at, updated_at) VALUES ('800', 1, 'Sets', 1, 'root', 'u', '2025-01-01', '2025-01-01')");
+        Playlist("801", "Peak");
+        Playlist("802", "Peak");
+        Execute("UPDATE djmdPlaylist SET ParentID = '800' WHERE Name = 'Peak'");
+        var folder = RekordboxListNode.Folder("Sets", new[] { RekordboxListNode.Playlist("Peak", new[] { a }) });
+        using var vm = new RekordboxSendViewModel(_send, folder, NullLogger.Instance);
+        await vm.LoadAsync();
+        Assert.Contains("more than one playlist called 'Peak'", vm.Problem);
+        Assert.False(vm.CanSend);
+        Assert.False((await _send.SendAsync(await _send.PlanFolderAsync(folder), Keep)).Success);
+        Assert.Equal(0L, Scalar("SELECT count(*) FROM djmdSongPlaylist"));
+    }
+
+    [Fact]
+    public async Task AFolderInsideItself_IsNeverMade()
+    {
+        var a = await TrackAsync("a", 0, 0);
+        var plan = await _send.PlanFolderAsync(RekordboxListNode.Folder("Sets", new[] { RekordboxListNode.Folder("Sets", new[] { RekordboxListNode.Playlist("Peak", new[] { a }) }) }));
+        Assert.True((await _send.SendAsync(plan, Keep)).Success);
+        Assert.Equal(1L, Scalar("SELECT count(*) FROM djmdPlaylist WHERE Name = 'Sets' AND ParentID = 'root'"));
+        Assert.Equal(1L, Scalar("SELECT count(*) FROM djmdPlaylist i JOIN djmdPlaylist o ON o.ID = i.ParentID WHERE i.Name = 'Sets' AND o.Name = 'Sets'"));
+        plan = await _send.PlanFolderAsync(RekordboxListNode.Folder("Sets", new[] { RekordboxListNode.Folder("Sets", new[] { RekordboxListNode.Playlist("Peak", new[] { a }) }) }));
+        Assert.False(plan.FolderDiffers);
+    }
+
+    [Fact]
+    public async Task WithoutDirectWriting_TheImportFileHasTheFolder()
+    {
+        _config.EnableRekordboxDbWrite = false;
+        var (a, b) = (await TrackAsync("a", 0, 0), await TrackAsync("b", 0, theirs: null));
+        var folder = RekordboxListNode.Folder("Sets", new[]
+        {
+            RekordboxListNode.Folder("Old", new[] { RekordboxListNode.Playlist("2025", new[] { a }) }),
+            RekordboxListNode.Playlist("Peak", new[] { a, b }), RekordboxListNode.Divider("House"), RekordboxListNode.Playlist("Empty", Array.Empty<PlaylistTrack>()),
+        });
+        var result = await _send.SendAsync(await _send.PlanFolderAsync(folder), Keep);
+        Assert.True(result.Success, result.Message);
+        var xml = XDocument.Load(result.ImportFile!);
+        Assert.Equal(2, xml.Descendants("COLLECTION").Single().Elements("TRACK").Count());
+        var sets = xml.Descendants("NODE").Single(n => (string?)n.Attribute("Name") == "Sets");
+        Assert.Equal(new[] { "Old:0:", "Peak:1:2", $"{Line} House {Line}:1:0", "Empty:1:0" },
+            sets.Elements("NODE").Select(n => $"{(string?)n.Attribute("Name")}:{(string?)n.Attribute("Type")}:{(string?)n.Attribute("Entries")}"));
+        Assert.Contains(xml.Descendants("NODE"), n => (string?)n.Attribute("Name") == "Sets (update these tracks)");
+        Assert.Equal(0L, Scalar("SELECT count(*) FROM djmdPlaylist"));
+    }
+
+    [Fact]
+    public async Task OnePlaylist_WhoseNameIsThereTwice_IsTheOneInItsOwnFolder()
+    {
+        var a = await TrackAsync("a", 0, 0);
+        Execute("INSERT INTO djmdPlaylist (ID, Seq, Name, Attribute, ParentID, UUID, created_at, updated_at) VALUES ('800', 1, 'Sets', 1, 'root', 'u', '2025-01-01', '2025-01-01')");
+        Playlist("p1", "Friday");
+        Playlist("p2", "Friday");
+        Execute("UPDATE djmdPlaylist SET ParentID = '800' WHERE ID = 'p2'");
+        Assert.True((await _send.PlanAsync("Friday", new[] { a })).PlaylistIsAmbiguous);
+        var plan = await _send.PlanAsync("Friday", new[] { a }, inFolder: "Sets");
+        Assert.False(plan.PlaylistIsAmbiguous);
+        var result = await _send.SendAsync(plan, Keep);
+        Assert.True(result.Success, result.Message);
+        Assert.Equal(new[] { "id-a" }, ListOf("p2"));
+        Assert.Empty(ListOf("p1"));
+    }
+
     private void OwnCue()
     {
         Execute("INSERT INTO djmdCue (ID, ContentID, InMsec, InFrame, OutMsec, Kind, Color, ColorTableIndex, ContentUUID, UUID, created_at, updated_at) VALUES ('own', 'id-a', 5000, 750, -1, 1, 255, 22, 'uuid-a', 'u', '2025-01-01', '2025-01-01')");

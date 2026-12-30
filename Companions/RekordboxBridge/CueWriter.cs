@@ -30,10 +30,11 @@ internal static class CueWriter
     internal sealed record PlanTrack(string Path, List<PlanCue> Cues, NewTrack? New = null);
     /// <param name="Exact">Same order and repeats as <paramref name="TrackPaths"/>; false only adds what is missing.</param>
     /// <param name="KeepOthers">With Exact: tracks that are only in Rekordbox's playlist stay, at the end.</param>
-    internal sealed record PlanPlaylist(string Name, List<string> TrackPaths, bool Exact = false, bool KeepOthers = true);
-    internal sealed record Plan(bool Replace, List<PlanTrack> Tracks, PlanPlaylist? Playlist = null);
+    /// <param name="Folder">The folder it is in in ORBIT: tells playlists with the same name apart.</param>
+    internal sealed record PlanPlaylist(string Name, List<string> TrackPaths, bool Exact = false, bool KeepOthers = true, string? Folder = null);
+    internal sealed record Plan(bool Replace, List<PlanTrack> Tracks, PlanPlaylist? Playlist = null, FolderWriter.PlanNode? Folder = null, bool KeepOthersInFolder = true);
 
-    private sealed record ContentRow(string Id, string? Uuid, string? CueUpdated, int ExistingCues, bool Ambiguous = false);
+    internal sealed record ContentRow(string Id, string? Uuid, string? CueUpdated, int ExistingCues, bool Ambiguous = false);
 
     private static readonly JsonSerializerOptions PlanJson = new() { PropertyNameCaseInsensitive = true };
 
@@ -64,16 +65,20 @@ internal static class CueWriter
             if (!string.IsNullOrWhiteSpace(plName))
                 playlist = new PlanPlaylist(plName.Trim(), plPaths,
                     Exact: pl.TryGetProperty("exact", out var ex) && ex.ValueKind == JsonValueKind.True,
-                    KeepOthers: !pl.TryGetProperty("keepOthers", out var ko) || ko.ValueKind != JsonValueKind.False);
+                    KeepOthers: !pl.TryGetProperty("keepOthers", out var ko) || ko.ValueKind != JsonValueKind.False,
+                    Folder: pl.TryGetProperty("folder", out var pf) ? pf.GetString() : null);
         }
-        return new Plan(replace, tracks, playlist);
+        var folder = root.TryGetProperty("folder", out var fo) && fo.ValueKind == JsonValueKind.Object ? fo.Deserialize<FolderWriter.PlanNode>(PlanJson) : null;
+        return new Plan(replace, tracks, playlist, folder,
+            KeepOthersInFolder: !root.TryGetProperty("keepOthersInFolder", out var kf) || kf.ValueKind != JsonValueKind.False);
     }
 
     /// <summary>
     /// Runs the plan (or, with <paramref name="dryRun"/>, only works out what it would do) and writes
     /// the report: { dryRun, dbVersion, replace, written[], skippedHasCues[], notInRekordbox[],
     /// invalid[], localUpdateCountBefore, localUpdateCountAfter, cuesWritten, cuesRemoved, quickCheck }.
-    /// Returns the process exit code: 0 ok, 5 unsupported database version, 6 database busy.
+    /// Returns the process exit code: 0 ok, 5 unsupported database version, 6 database busy, 7 two playlists or
+    /// folders of one name, so nothing says which to change.
     /// </summary>
     public static int Run(SqliteConnection c, Plan plan, bool dryRun, Utf8JsonWriter json, TextWriter errors)
     {
@@ -167,6 +172,14 @@ internal static class CueWriter
                     out playlistTracksMoved, out playlistTracksRemoved);
             }
 
+            FolderWriter? folder = null;
+            if (plan.Folder != null)
+            {
+                if (!HasPlaylistTables(c, tx)) throw new InvalidOperationException("This Rekordbox library has no playlist tables.");
+                folder = new FolderWriter(c, tx, content, plan.KeepOthersInFolder, dryRun, now);
+                folder.Sync(plan.Folder, ref usn);
+            }
+
             string? quickCheck = null;
             if (!dryRun)
             {
@@ -220,11 +233,18 @@ internal static class CueWriter
                 json.WriteNumber("playlistTracksRemoved", playlistTracksRemoved);
                 json.WriteNumber("playlistUpdatedAtMs", playlistUpdatedAtMs);
             }
+            folder?.Report(json);
             json.WriteNumber("localUpdateCountBefore", usnBefore);
             json.WriteNumber("localUpdateCountAfter", usn);
             json.WriteString("quickCheck", quickCheck);
             json.WriteEndObject();
             return 0;
+        }
+        catch (SameNameException ex)
+        {
+            tx?.Rollback();
+            errors.WriteLine(ex.Message);
+            return 7;
         }
         catch
         {
@@ -282,7 +302,7 @@ internal static class CueWriter
     internal static long Frames(long msec) => msec * 15 / 100;
 
     /// <summary>Rekordbox's cue IDs are random 32-bit numbers stored as text.</summary>
-    private static string NewCueId(HashSet<string> taken)
+    internal static string NewCueId(HashSet<string> taken)
     {
         while (true)
         {
@@ -353,25 +373,24 @@ internal static class CueWriter
         created = false;
         tracksAdded = tracksMoved = tracksRemoved = 0;
 
-        if (pl.Exact && ScalarLong(c, tx, "SELECT count(*) FROM djmdPlaylist WHERE rb_local_deleted = 0 AND coalesce(Attribute, 0) = 0 AND lower(Name) = lower($name)", ("$name", pl.Name)) > 1)
-            throw new InvalidOperationException($"Rekordbox has more than one playlist called '{pl.Name}', so ORBIT can't tell which to change. Rename one of them. Nothing was written.");
-
+        var sameName = new List<(string Id, string Parent, string? Folder)>();
         using (var find = c.CreateCommand())
         {
             find.Transaction = tx;
-            find.CommandText = "SELECT ID, ParentID FROM djmdPlaylist WHERE rb_local_deleted = 0 AND coalesce(Attribute, 0) = 0 AND lower(Name) = lower($name) LIMIT 1";
+            find.CommandText = """
+                SELECT p.ID, coalesce(p.ParentID, 'root'), f.Name FROM djmdPlaylist p LEFT JOIN djmdPlaylist f ON f.ID = p.ParentID
+                WHERE p.rb_local_deleted = 0 AND coalesce(p.Attribute, 0) = 0 AND lower(p.Name) = lower($name)
+                """;
             find.Parameters.AddWithValue("$name", pl.Name);
             using var r = find.ExecuteReader();
-            if (r.Read())
-            {
-                if (!r.IsDBNull(0)) playlistId = Convert.ToString(r.GetValue(0), CultureInfo.InvariantCulture);
-                parentId = r.IsDBNull(1) ? "root" : Convert.ToString(r.GetValue(1), CultureInfo.InvariantCulture);
-            }
+            while (r.Read())
+                sameName.Add((Convert.ToString(r.GetValue(0), CultureInfo.InvariantCulture)!, Convert.ToString(r.GetValue(1), CultureInfo.InvariantCulture)!, r.IsDBNull(2) ? null : r.GetString(2)));
         }
-
-        var existingContentIds = new HashSet<string>(StringComparer.Ordinal);
-        var existingRows = new List<(string Id, string ContentId, long TrackNo)>();
-        long nextTrackNo = 1;
+        if (sameName.Count > 1 && pl.Folder != null
+            && sameName.Where(p => string.Equals(p.Folder?.Trim(), pl.Folder.Trim(), StringComparison.OrdinalIgnoreCase)).ToList() is { Count: 1 } inFolder) sameName = inFolder;
+        if (pl.Exact && sameName.Count > 1)
+            throw new SameNameException($"Rekordbox has more than one playlist called '{pl.Name}', so ORBIT can't tell which to change. Rename one of them.");
+        if (sameName.Count > 0) (playlistId, parentId) = (sameName[0].Id, sameName[0].Parent);
 
         if (playlistId == null)
         {
@@ -381,24 +400,43 @@ internal static class CueWriter
                 var takenPlIds = LoadTableIds(c, tx, "djmdPlaylist");
                 playlistId = NewCueId(takenPlIds);
                 long nextSeq = (ScalarLong(c, tx, "SELECT coalesce(max(Seq), 0) FROM djmdPlaylist WHERE ParentID = 'root' AND rb_local_deleted = 0") ?? 0) + 1;
-                usn++;
-                Exec(c, tx, """
-                    INSERT INTO djmdPlaylist (ID, Seq, Name, ImagePath, Attribute, ParentID, SmartList, UUID,
-                                              rb_data_status, rb_local_data_status, rb_local_deleted, rb_local_synced,
-                                              usn, rb_local_usn, created_at, updated_at)
-                    VALUES ($id, $seq, $name, NULL, 0, 'root', NULL, $uuid,
-                            0, 0, 0, 0,
-                            NULL, $usn, $now, $now)
-                    """,
-                    ("$id", playlistId),
-                    ("$seq", nextSeq),
-                    ("$name", pl.Name),
-                    ("$uuid", Guid.NewGuid().ToString("D")),
-                    ("$usn", usn),
-                    ("$now", now));
+                InsertPlaylist(c, tx, playlistId, pl.Name, "root", nextSeq, folder: false, now, ref usn);
             }
         }
-        else
+        var done = SyncTracks(c, tx, playlistId, created, pl, content, dryRun, now, LoadTableIdsOnce(), ref usn);
+        (tracksAdded, tracksMoved, tracksRemoved) = (done.Added, done.Moved, done.Removed);
+
+        HashSet<string> LoadTableIdsOnce() => dryRun ? new HashSet<string>() : LoadTableIds(c, tx, "djmdSongPlaylist");
+    }
+
+    /// <summary>One row of djmdPlaylist: a playlist, or a folder (Attribute 1).</summary>
+    internal static void InsertPlaylist(SqliteConnection c, SqliteTransaction? tx, string id, string name, string parentId, long seq, bool folder, string now, ref long usn)
+    {
+        usn++;
+        Exec(c, tx, """
+            INSERT INTO djmdPlaylist (ID, Seq, Name, ImagePath, Attribute, ParentID, SmartList, UUID,
+                                      rb_data_status, rb_local_data_status, rb_local_deleted, rb_local_synced,
+                                      usn, rb_local_usn, created_at, updated_at)
+            VALUES ($id, $seq, $name, NULL, $attribute, $parent, NULL, $uuid,
+                    0, 0, 0, 0,
+                    NULL, $usn, $now, $now)
+            """,
+            ("$id", id), ("$seq", seq), ("$name", name), ("$attribute", folder ? 1 : 0), ("$parent", parentId),
+            ("$uuid", Guid.NewGuid().ToString("D")), ("$usn", usn), ("$now", now));
+    }
+
+    /// <summary>Brings the tracks of one playlist in line with the plan.</summary>
+    /// <returns>What changed, and the content IDs of the tracks that are only in Rekordbox's playlist.</returns>
+    internal static (int Added, int Moved, int Removed, List<string> Others) SyncTracks(SqliteConnection c, SqliteTransaction? tx, string? playlistId, bool created,
+        PlanPlaylist pl, Dictionary<string, ContentRow> content, bool dryRun, string now, HashSet<string> takenSongIds, ref long usn)
+    {
+        int tracksAdded = 0, tracksMoved = 0, tracksRemoved = 0;
+        var others = new List<string>();
+        var existingContentIds = new HashSet<string>(StringComparer.Ordinal);
+        var existingRows = new List<(string Id, string ContentId, long TrackNo)>();
+        long nextTrackNo = 1;
+
+        if (playlistId != null && !created)
         {
             using (var existing = c.CreateCommand())
             {
@@ -416,7 +454,6 @@ internal static class CueWriter
             }
         }
 
-        var takenSongIds = dryRun ? new HashSet<string>() : LoadTableIds(c, tx, "djmdSongPlaylist");
         if (pl.Exact)
         {
             // Rows that stay keep their identity; only their number changes. Rekordbox numbers from 1 without gaps
@@ -442,11 +479,12 @@ internal static class CueWriter
             }
             foreach (var old in existingRows.Where(x => !kept.Contains(x.Id)))
             {
+                others.Add(old.ContentId);
                 if (pl.KeepOthers) { Renumber(old, ++no, ref usn); continue; }
                 tracksRemoved++;
                 if (!dryRun) Exec(c, tx, "DELETE FROM djmdSongPlaylist WHERE ID = $id", ("$id", old.Id));
             }
-            return;
+            return (tracksAdded, tracksMoved, tracksRemoved, others);
 
             void Renumber((string Id, string ContentId, long TrackNo) row, long number, ref long count)
             {
@@ -466,9 +504,10 @@ internal static class CueWriter
                 InsertPlaylistRow(c, tx, playlistId, row.Id, nextTrackNo, takenSongIds, now, ref usn);
             nextTrackNo++;
         }
+        return (tracksAdded, tracksMoved, tracksRemoved, others);
     }
 
-    private static void InsertPlaylistRow(SqliteConnection c, SqliteTransaction? tx, string playlistId, string contentId, long trackNo,
+    internal static void InsertPlaylistRow(SqliteConnection c, SqliteTransaction? tx, string playlistId, string contentId, long trackNo,
         HashSet<string> takenIds, string now, ref long usn)
     {
         usn++;
@@ -484,7 +523,7 @@ internal static class CueWriter
             ("$uuid", Guid.NewGuid().ToString("D")), ("$usn", usn), ("$now", now));
     }
 
-    private static HashSet<string> LoadTableIds(SqliteConnection c, SqliteTransaction? tx, string table)
+    internal static HashSet<string> LoadTableIds(SqliteConnection c, SqliteTransaction? tx, string table)
     {
         var ids = new HashSet<string>(StringComparer.Ordinal);
         using var cmd = c.CreateCommand();
@@ -504,7 +543,7 @@ internal static class CueWriter
         json.WriteEndArray();
     }
 
-    private static void Exec(SqliteConnection c, SqliteTransaction? tx, string sql, params (string Name, object Value)[] args)
+    internal static void Exec(SqliteConnection c, SqliteTransaction? tx, string sql, params (string Name, object Value)[] args)
     {
         using var cmd = c.CreateCommand();
         cmd.Transaction = tx;
@@ -513,7 +552,7 @@ internal static class CueWriter
         cmd.ExecuteNonQuery();
     }
 
-    private static long? ScalarLong(SqliteConnection c, SqliteTransaction? tx, string sql, params (string Name, object Value)[] args)
+    internal static long? ScalarLong(SqliteConnection c, SqliteTransaction? tx, string sql, params (string Name, object Value)[] args)
     {
         using var cmd = c.CreateCommand();
         cmd.Transaction = tx;
@@ -532,3 +571,6 @@ internal static class CueWriter
         return v is null or DBNull ? null : Convert.ToString(v, CultureInfo.InvariantCulture);
     }
 }
+
+/// <summary>Rekordbox has a name twice, so nothing says which one to change. Nothing is written.</summary>
+internal sealed class SameNameException(string message) : Exception(message);
