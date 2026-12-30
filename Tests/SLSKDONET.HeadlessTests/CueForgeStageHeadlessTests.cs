@@ -445,6 +445,40 @@ public sealed class CueForgeStageHeadlessTests
         string Shown() => m.Stage.ShowsOutgoingOnly ? "first" : m.Stage.ShowsIncomingOnly ? "second" : m.Stage.ShowsBoth ? "both" : m.Stage.ShowsOverlap ? "overlap" : "";
     });
 
+    /// <summary>The next view's button is where you saw it: what a view shows or hides never moves the bar.</summary>
+    [Theory]
+    [InlineData(1440, 900)]
+    [InlineData(1180, 760)]
+    public void TheViewButtons_StayWhereTheyAre_InEveryView(double width, double height) => InStage(m =>
+    {
+        (m.S.Window.Width, m.S.Window.Height) = (width, height);
+        string[] names = { "FirstOnlyButton", "OverlapButton", "BothButton", "SecondOnlyButton", "TestMixButton", "StageMoreButton", "MixBeforeButton", "MixAfterButton" };
+        Dictionary<string, Rect>? first = null;
+        var toast = new ToastNotificationViewModel("Saved", "A message of a line or two, as you get after most actions.", SLSKDONET.Views.NotificationType.Information);
+        m.S.MainVm.Toasts.Add(toast);
+        try
+        {
+            foreach (var view in Views.Concat(Views.Reverse()))
+            {
+                view.Show(m.Stage);
+                m.Until(() => !m.Stage.IsShowingOther && !m.Vm.IsWaveformLoading && m.Stage.HasPair);
+                m.S.PumpUi(10);
+                // A message never lies over a button you may want next.
+                foreach (var n in names.Append(m.Stage.OffersEdit ? "EditCuesButton" : "SaveMixButton"))
+                {
+                    var b = m.Named(n);
+                    if (!b.IsEffectivelyEnabled) continue; // the first track has no mix before it
+                    Assert.True(m.Under(b.TranslatePoint(new Point(b.Bounds.Width / 2, b.Bounds.Height / 2), m.S.Window)!.Value)!.GetSelfAndVisualAncestors().Contains(b), $"{view.Name}: something lies over {n}");
+                }
+                Assert.Equal(view.Name == "overlap", m.Page.FindControl<Border>("ToolbarBorder")!.Opacity == 0);
+                var now = names.ToDictionary(n => n, n => new Rect(m.Named(n).TranslatePoint(default, m.Page)!.Value, m.Named(n).Bounds.Size));
+                first ??= now;
+                foreach (var n in names) Assert.True(first[n] == now[n], $"{view.Name}: {n} went from {first[n]} to {now[n]}");
+            }
+        }
+        finally { m.S.MainVm.Toasts.Remove(toast); }
+    });
+
     // ── One waveform, every tool in sight ─────────────────────────────────
 
     [Fact]
@@ -847,10 +881,14 @@ public sealed class CueForgeStageHeadlessTests
             var button = Page.GetVisualDescendants().OfType<Button>().Single(b => b.Name == name);
             Assert.True(button.IsEffectivelyVisible && button.IsEffectivelyEnabled, name);
             var at = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), S.Window)!.Value;
+            var hit = Under(at);
+            Assert.True(hit != null && hit.GetSelfAndVisualAncestors().Contains(button), $"{name} at {at} lies under {string.Join(" < ", hit?.GetSelfAndVisualAncestors().Take(8).Select(v => $"{v.GetType().Name} {(v as Control)?.Name}") ?? [])}");
             S.Window.MouseDown(at, MouseButton.Left);
             S.Window.MouseUp(at, MouseButton.Left);
             S.PumpUi(5);
         }
+        /// <summary>What the pointer finds there, once it has been drawn.</summary>
+        public Visual? Under(Point at) { AvaloniaHeadlessPlatform.ForceRenderTimerTick(); S.PumpUi(1); return S.Window.InputHitTest(at) as Visual; }
         /// <summary>The meeting line, and a moment 10 s after it, are at the same x in both lanes.</summary>
         public void AssertLinked()
         {

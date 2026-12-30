@@ -24,6 +24,7 @@
     </UserControl.Resources>
 
     <UserControl.Styles>
+        <Style Selector="Border#ToolbarBorder.away"><Setter Property="Opacity" Value="0"/></Style>
         <!-- Hot cue pad: neutral raised tile; the cue's own colour (data) shows as a top strip. -->
         <Style Selector="Button.pad">
             <Setter Property="Background" Value="{StaticResource BrushBg3}"/>
@@ -411,13 +412,17 @@
         </Border>
 
         <!-- ═══ Toolbar: the one action row ═══ -->
-        <Border x:Name="ToolbarBorder" Grid.Column="1" Grid.Row="1" Classes="toolbar" IsEnabled="{Binding HasTrackLoaded}">
-            <Border.IsVisible>
+        <StackPanel Grid.Column="1" Grid.Row="1" IsVisible="{Binding !Transitions.IsMixView, FallbackValue=True}">
+        <Panel>
+        <!-- V2's overlap has no use for the toolbar. Its room stays, so nothing below it moves. -->
+        <ctrl:MeetingLine HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !Stage.ShowsTrackTools, FallbackValue=False}"/>
+        <Border x:Name="ToolbarBorder" Classes="toolbar" Classes.away="{Binding !Stage.ShowsTrackTools, FallbackValue=False}">
+            <Border.IsEnabled>
                 <MultiBinding Converter="{x:Static BoolConverters.And}">
-                    <Binding Path="!Transitions.IsMixView" FallbackValue="True"/>
+                    <Binding Path="HasTrackLoaded"/>
                     <Binding Path="Stage.ShowsTrackTools" FallbackValue="True"/>
                 </MultiBinding>
-            </Border.IsVisible>
+            </Border.IsEnabled>
             <!-- Keep controls reachable: groups wrap onto a second row instead of scrolling out of sight. -->
             <WrapPanel Orientation="Horizontal">
                 <!-- Transport -->
@@ -582,6 +587,16 @@
                 </StackPanel>
             </WrapPanel>
         </Border>
+        </Panel>
+        <ctrl:CueForgeStageBar x:Name="StageBar">
+            <ctrl:CueForgeStageBar.IsVisible>
+                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                    <Binding Path="HasTrackLoaded"/>
+                    <Binding Path="Stage.IsEnabled" FallbackValue="False"/>
+                </MultiBinding>
+            </ctrl:CueForgeStageBar.IsVisible>
+        </ctrl:CueForgeStageBar>
+        </StackPanel>
 
         <!-- ═══ Workspace ═══ -->
         <Grid x:Name="WorkspaceGrid" Grid.Column="1" Grid.Row="2" IsEnabled="{Binding !Transitions.IsMixView, FallbackValue=True}" IsVisible="{Binding HasTrackLoaded}">
@@ -699,8 +714,7 @@
                     <!-- V2: the overview shows which part you see, so this is where you change it. -->
                     <ctrl:CueViewTools x:Name="StageViewTools" Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center" IsVisible="{Binding Stage.IsEnabled, FallbackValue=False}"/>
                 </Grid>
-                <!-- Right on the waveform: up there a notification would lie over its buttons. -->
-                <ctrl:CueForgeStageBar x:Name="StageBar" IsVisible="{Binding Stage.IsEnabled, FallbackValue=False}"/>
+                <ctrl:MeetingLine HorizontalAlignment="Center" Margin="16,4,16,0" IsVisible="{Binding Stage.OffersClose, FallbackValue=False}"/>
             </StackPanel>
 
             <!-- Detail waveform -->
