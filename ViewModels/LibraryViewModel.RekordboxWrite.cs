@@ -99,7 +99,7 @@ public partial class LibraryViewModel
                     bool exportMissing = await _dialogService.ConfirmAsync(
                         "Tracks aren't in Rekordbox yet",
                         preview.Message + notInCollection + "\n\n" +
-                        "Export these missing tracks as a rekordbox.xml file so you can import them into Rekordbox (File → Import → rekordbox xml)?",
+                        "Export these missing tracks as a rekordbox.xml file so you can import them into Rekordbox?",
                         "Export these as rekordbox.xml", "Close");
                     if (exportMissing)
                         await ExportMissingTracksToRekordboxXmlAsync(tracks, preview.NotInRekordbox, playlist?.Name ?? "ORBIT Missing Tracks", folderId);
@@ -174,7 +174,7 @@ public partial class LibraryViewModel
             await _exportService.ExportToRekordboxXmlAsync(playlistName, missingTracks, outputPath, folderId: folderId);
             _notificationService.Show(
                 "Rekordbox XML exported",
-                $"Exported {SLSKDONET.Utils.CountFormat.Of(missingTracks.Count, "missing track", "missing tracks")} to {outputPath}. Import it in Rekordbox (File → Import → rekordbox xml).",
+                $"Exported {SLSKDONET.Utils.CountFormat.Of(missingTracks.Count, "missing track", "missing tracks")} to {outputPath}. {Services.Export.RekordboxImportHelp.Short}",
                 NotificationType.Success);
         }
         catch (Exception ex)

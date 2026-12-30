@@ -226,7 +226,8 @@ public class PlaylistExportService
                     Genre = track.Genres ?? "",
                     Kind = ResolveKind(effectivePath),
                     Size = fileInfo.Length,
-                    TotalTime = Math.Max(0, track.CanonicalDuration.GetValueOrDefault() / 1000),
+                    TotalTime = (int)RekordboxExportIntegrity.GetDurationSeconds(
+                        track, beatDataByHash.GetValueOrDefault(track.TrackUniqueHash ?? string.Empty)),
                     DateAdded = track.AddedAt.ToString("yyyy-MM-dd"),
                     BitRate = track.Bitrate ?? 0,
                     SampleRate = track.SpectralSampleRateHz.GetValueOrDefault() > 0 ? track.SpectralSampleRateHz!.Value : 44100,
@@ -639,6 +640,11 @@ public class PlaylistExportService
 
         // Same cue layout as the opt-in direct Rekordbox database write (RekordboxCueLayout).
         var allCues = RekordboxCueLayout.MergeCueSources(dbCues, src?.CuePointsJson, t.Name, _logger);
+        if (src != null)
+        {
+            var fileSeconds = RekordboxExportIntegrity.GetDurationSeconds(src, beatData);
+            allCues.RemoveAll(c => RekordboxExportIntegrity.IsPastEnd(c.Timestamp, c.IsLoop, c.LoopEndSeconds, fileSeconds));
+        }
         foreach (var mark in RekordboxCueLayout.Build(allCues, bpm))
         {
             var (r, g, b) = HexToRgb(mark.ColorHex, t.Name);
