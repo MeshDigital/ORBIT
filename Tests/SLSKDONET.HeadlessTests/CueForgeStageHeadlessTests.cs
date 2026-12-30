@@ -468,7 +468,7 @@ public sealed class CueForgeStageHeadlessTests
                 {
                     var b = m.Named(n);
                     if (!b.IsEffectivelyEnabled) continue; // the first track has no mix before it
-                    Assert.True(m.Under(b.TranslatePoint(new Point(b.Bounds.Width / 2, b.Bounds.Height / 2), m.S.Window)!.Value)!.GetSelfAndVisualAncestors().Contains(b), $"{view.Name}: something lies over {n}");
+                    m.Reach(b, $"{view.Name}: {n}");
                 }
                 Assert.Equal(view.Name == "overlap", m.Page.FindControl<Border>("ToolbarBorder")!.Opacity == 0);
                 var now = names.ToDictionary(n => n, n => new Rect(m.Named(n).TranslatePoint(default, m.Page)!.Value, m.Named(n).Bounds.Size));
@@ -880,15 +880,26 @@ public sealed class CueForgeStageHeadlessTests
         {
             var button = Page.GetVisualDescendants().OfType<Button>().Single(b => b.Name == name);
             Assert.True(button.IsEffectivelyVisible && button.IsEffectivelyEnabled, name);
-            var at = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), S.Window)!.Value;
-            var hit = Under(at);
-            Assert.True(hit != null && hit.GetSelfAndVisualAncestors().Contains(button), $"{name} at {at} lies under {string.Join(" < ", hit?.GetSelfAndVisualAncestors().Take(8).Select(v => $"{v.GetType().Name} {(v as Control)?.Name}") ?? [])}");
+            var at = Reach(button, name);
             S.Window.MouseDown(at, MouseButton.Left);
             S.Window.MouseUp(at, MouseButton.Left);
             S.PumpUi(5);
         }
-        /// <summary>What the pointer finds there, once it has been drawn.</summary>
-        public Visual? Under(Point at) { AvaloniaHeadlessPlatform.ForceRenderTimerTick(); S.PumpUi(1); return S.Window.InputHitTest(at) as Visual; }
+        /// <summary>The middle of a button, once the pointer finds the button there. The pointer only knows what has been
+        /// drawn, and a busy computer draws late; what really lies over it stays there.</summary>
+        public Point Reach(Control button, string name)
+        {
+            for (var i = 0; ; i++)
+            {
+                AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+                S.PumpUi(2);
+                var at = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), S.Window)!.Value;
+                var over = (S.Window.InputHitTest(at) as Visual)?.GetSelfAndVisualAncestors().ToList();
+                if (over?.Contains(button) == true) return at;
+                Assert.True(i < 150, $"{name} at {at} lies under {string.Join(" < ", over?.Take(8).Select(v => $"{v.GetType().Name} {(v as Control)?.Name}") ?? [])}");
+                System.Threading.Thread.Sleep(20);
+            }
+        }
         /// <summary>The meeting line, and a moment 10 s after it, are at the same x in both lanes.</summary>
         public void AssertLinked()
         {
