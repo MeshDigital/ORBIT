@@ -335,19 +335,87 @@ public sealed class CueForgeStageHeadlessTests
         var lanes = stage.Children;
         bool swung = false;
         m.Stage.Open();
-        for (int i = 0; i < 300 && stage.Fold < 1; i++)
+        for (int i = 0; i < 300 && stage.IsMoving; i++)
         {
             AvaloniaHeadlessPlatform.ForceRenderTimerTick();
             m.S.PumpUi(1);
             System.Threading.Thread.Sleep(10);
-            swung |= stage.Fold is > 0.1 and < 0.9 && lanes[0].RenderTransform != null && lanes[1].RenderTransform != null && lanes[2].IsVisible;
+            swung |= stage.Parting is > 0.1 and < 0.9 && lanes[0].RenderTransform != null && lanes[1].RenderTransform != null && lanes[2].IsVisible;
         }
         Assert.True(swung);
-        Assert.Equal(1, stage.Fold, 6);
+        Assert.Equal(1, stage.Parting, 6);
         Assert.Null(lanes[0].RenderTransform);
         Assert.Null(lanes[1].RenderTransform);
         Assert.False(lanes[2].IsVisible);
         Assert.True(lanes[0].IsHitTestVisible && lanes[1].IsHitTestVisible);
+    });
+
+    private static readonly (string Name, Action<CueForgeStageViewModel> Show)[] Views =
+    {
+        ("first", s => s.ShowsOutgoingOnly = true), ("overlap", s => s.ShowsOverlap = true),
+        ("both", s => s.ShowsBoth = true), ("second", s => s.ShowsIncomingOnly = true),
+    };
+
+    /// <summary>From any view to any other: the same time, never a jump, and the way back is the way there.</summary>
+    [Fact]
+    public void EveryViewGoesToEveryOther_InOneEvenMovement() => InStage(m =>
+    {
+        var stage = m.Page.FindControl<FoldingStage>("MixStage")!;
+        var paths = new Dictionary<string, List<(double Step, double Upper, double Lower, double Overlap)>>();
+        var slow = new List<double>();
+        foreach (var from in Views)
+            foreach (var to in Views.Where(v => v.Name != from.Name))
+            {
+                string name = $"{from.Name} to {to.Name}";
+                Motion.State.IsOn = false;
+                m.S.PumpUi(3);
+                from.Show(m.Stage);
+                m.Until(() => !stage.IsMoving && Shown() == from.Name && !m.Vm.IsWaveformLoading);
+                Motion.State.IsOn = true;
+                m.S.PumpUi(3);
+
+                var path = paths[name] = new();
+                double zoom = m.Own.ZoomLevel;
+                string track = m.Vm.TrackHash!;
+                var zooms = new List<(double Step, double Zoom)>();
+                to.Show(m.Stage);
+                m.Until(() => stage.IsMoving || Shown() == to.Name);
+                Assert.True(stage.IsMoving, $"{name} jumped");
+                for (int i = 0; i < 400 && stage.IsMoving; i++)
+                {
+                    var clock = System.Diagnostics.Stopwatch.StartNew();
+                    AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+                    m.S.PumpUi(1);
+                    slow.Add(clock.Elapsed.TotalMilliseconds);
+                    if (!stage.IsMoving) break;
+                    var (upper, lower) = m.Stage.IsBefore ? (stage.Children[1], stage.Children[0]) : (stage.Children[0], stage.Children[1]);
+                    path.Add((stage.Progress, upper.Opacity, lower.Opacity, stage.Children[2].Opacity));
+                    zooms.Add((stage.Progress, m.Own.ZoomLevel));
+                    System.Threading.Thread.Sleep(8);
+                }
+                m.Until(() => !stage.IsMoving && Shown() == to.Name);
+                Assert.True(path.Count > 5, $"{name}: {path.Count} frames");
+                Assert.All(stage.Children, c => Assert.Null(c.RenderTransform));
+                Assert.Null(stage.Clip);
+                // The zoom is as far along as everything else.
+                double whole = Math.Log(m.Own.ZoomLevel / zoom);
+                if (m.Vm.TrackHash == track)
+                    Assert.All(zooms, z => Assert.Equal(whole * z.Step, Math.Log(z.Zoom / zoom), 0.03));
+            }
+
+        // The same progress shows the same mixture both ways round.
+        foreach (var (a, b) in new[] { ("overlap", "both"), ("both", "first"), ("both", "second"), ("overlap", "first"), ("overlap", "second"), ("first", "second") })
+            foreach (var p in paths[$"{a} to {b}"])
+            {
+                var back = paths[$"{b} to {a}"].MinBy(q => Math.Abs(1 - q.Step - p.Step));
+                double slack = Math.Abs(1 - back.Step - p.Step) + 0.02;
+                Assert.True(Math.Abs(back.Upper - p.Upper) <= slack && Math.Abs(back.Lower - p.Lower) <= slack && Math.Abs(back.Overlap - p.Overlap) <= slack, $"{a} and {b} differ at {p}: {back}");
+            }
+        slow.Sort();
+        if (Environment.GetEnvironmentVariable("ORBIT_FRAMES") is { Length: > 0 } file)
+            System.IO.File.WriteAllText(file, $"frames {slow.Count}, median {slow[slow.Count / 2]:F1} ms, 95% {slow[slow.Count * 95 / 100]:F1} ms, most {slow[^1]:F1} ms");
+
+        string Shown() => m.Stage.ShowsOutgoingOnly ? "first" : m.Stage.ShowsIncomingOnly ? "second" : m.Stage.ShowsBoth ? "both" : m.Stage.ShowsOverlap ? "overlap" : "";
     });
 
     // ── One waveform, every tool in sight ─────────────────────────────────
@@ -768,7 +836,7 @@ public sealed class CueForgeStageHeadlessTests
         public void Settle(bool open)
         {
             var stage = Page.FindControl<FoldingStage>("MixStage")!;
-            Until(() => Math.Abs(stage.Fold - (open ? 1 : 0)) < 1e-6);
+            Until(() => !stage.IsMoving && stage.IsOpen == open);
             S.PumpUi(5);
         }
         public void Until(Func<bool> done)

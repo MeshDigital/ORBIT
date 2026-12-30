@@ -319,7 +319,24 @@ static partial class AppSnapshots
                 yield return ("v2-back", () => { forge.Stage!.ShowsOutgoingOnly = true; WorkstationSnapshots.Settle(() => Dispatcher.UIThread.RunJobs(), 1500); forge.Stage.ShowsBoth = true; });
                 yield return ("v2-before", () => { forge.Stage!.Tool = CueForgeTool.Mix; forge.Stage.MixBeforeCommand.Execute().Subscribe(); });
                 yield return ("v2-details", () => forge.Stage!.ShowsCueDetails = true);
-                yield return ("v2-halfway", () => { forge.Stage!.IsOpen = false; window.GetVisualDescendants().OfType<FoldingStage>().Single().Transitions = null; window.GetVisualDescendants().OfType<FoldingStage>().Single().Fold = 0.45; });
+                // Each movement between the views, held a third of the way and two thirds.
+                foreach (var (name, from, to) in new (string, Action<CueForgeStageViewModel>, Action<CueForgeStageViewModel>)[]
+                {
+                    ("open", s => s.ShowsOverlap = true, s => s.ShowsBoth = true), ("close", s => s.ShowsBoth = true, s => s.ShowsOverlap = true),
+                    ("first", s => s.ShowsBoth = true, s => s.ShowsOutgoingOnly = true), ("second", s => s.ShowsOutgoingOnly = true, s => s.ShowsIncomingOnly = true),
+                })
+                    foreach (int percent in new[] { 33, 67 })
+                        yield return ($"v2-move-{name}-{percent}", () =>
+                        {
+                            var stage = window.GetVisualDescendants().OfType<FoldingStage>().Single();
+                            stage.Transitions = null;
+                            from(forge.Stage!);
+                            WorkstationSnapshots.Settle(() => Dispatcher.UIThread.RunJobs(), 1500);
+                            // A transition that takes an hour stands still; the held step is set by hand.
+                            stage.Transitions = new Avalonia.Animation.Transitions { new Avalonia.Animation.DoubleTransition { Property = FoldingStage.StepProperty, Duration = TimeSpan.FromHours(1) } };
+                            to(forge.Stage!);
+                            stage.HoldAt(percent / 100.0);
+                        });
                 break;
             case "Analysis":
                 var analysis = provider.GetRequiredService<AnalysisPageViewModel>();

@@ -705,7 +705,7 @@
 
             <!-- Detail waveform -->
             <ctrl:FoldingStage x:Name="MixStage" Classes="folds" Grid.Row="2" Margin="16,4,16,4" MinHeight="120"
-                               IsSplit="{Binding Stage.IsLinked, FallbackValue=False}" Fold="{Binding Stage.Fold, FallbackValue=1}"
+                               IsSplit="{Binding Stage.HasLanes, FallbackValue=False}" IsOpen="{Binding Stage.IsOpen, FallbackValue=True}" Solo="{Binding Stage.Solo, FallbackValue=0}"
                                EditedIsLower="{Binding Stage.IsBefore, FallbackValue=False}">
             <Border views:DarkScope.IsOn="True" x:Name="WaveformBorder" Classes="inset" Padding="0" ClipToBounds="True">
                 <Grid RowDefinitions="*,Auto,Auto,Auto,Auto">
@@ -860,7 +860,7 @@
                                                PlayerPosition="{Binding Stage.Editor.OverlayPlayerSeconds}" IsPlayerPlaying="{Binding Stage.Editor.IsPlayerPlaying}"
                                                PlayerBrush="{StaticResource BrushAccent}"
                                                SetFaderPointCommand="{Binding Stage.Editor.SetFaderPointFromOverlayCommand}"
-                                               MeetSeconds="{Binding Stage.MeetSeconds}" ShowBass="True"
+                                               MeetSeconds="{Binding Stage.MeetSeconds}" ShowBass="True" Split="{Binding #MixStage.Parting}"
                                                OutgoingFill="{StaticResource BrushOverlayOutgoing}" IncomingFill="{StaticResource BrushOverlayIncoming}"
                                                OutgoingCurveBrush="{StaticResource BrushAccent}" IncomingCurveBrush="{StaticResource BrushInfo}"
                                                OverlapFill="{StaticResource BrushOverlayOverlap}" GridBrush="{StaticResource BrushBorder0}"

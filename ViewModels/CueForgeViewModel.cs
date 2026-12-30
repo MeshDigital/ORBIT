@@ -1328,7 +1328,7 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
     public double WaveformScroll
     {
         get => _waveformScroll;
-        set => this.RaiseAndSetIfChanged(ref _waveformScroll, Stage is { IsLinked: true } ? CueForgeGrid.ClampLinkedScroll(value, _waveformZoom) : CueForgeGrid.ClampScroll(value, _waveformZoom));
+        set => this.RaiseAndSetIfChanged(ref _waveformScroll, Stage is { HasFreeView: true } ? CueForgeGrid.ClampLinkedScroll(value, _waveformZoom) : CueForgeGrid.ClampScroll(value, _waveformZoom));
     }
 
     public double WaveformScrollMaximum => CueForgeGrid.MaxScroll(_waveformZoom);
