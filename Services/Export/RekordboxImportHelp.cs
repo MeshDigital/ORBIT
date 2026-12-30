@@ -20,4 +20,12 @@ public static class RekordboxImportHelp
         "3. In the tree on the left, press the reload arrow next to rekordbox xml and open Playlists.",
         "4. Right-click the playlist → Import Playlist.",
         "5. For tracks Rekordbox already had: open the playlist there, select all tracks, right-click → Import To Collection. This replaces their cues, beat grid and other details. Without it they keep their old ones.");
+
+    /// <summary>For a file whose list only updates tracks Rekordbox already has.</summary>
+    public static string TrackSteps(string xmlPath, string listName) => string.Join(Environment.NewLine,
+        "1. Preferences → View: turn on \"rekordbox xml\" in the tree.",
+        "2. Preferences → Advanced → Database → Imported Library: press Browse and choose this file:",
+        $"    {xmlPath}",
+        "3. In the tree on the left, press the reload arrow next to rekordbox xml and open Playlists.",
+        $"4. Open \"{listName}\", select all tracks, right-click → Import To Collection. This replaces their cues and beat grid.");
 }

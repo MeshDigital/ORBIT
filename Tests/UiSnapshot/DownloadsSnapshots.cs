@@ -105,8 +105,9 @@ static class DownloadsSnapshots
             (T("c2", "Chase & Status", "Baddadan", "2 Ruff", dnb, Dnb, 4, t => Done(t, "flac", 934, 174, "5A", 22, IntegrityLevel.Suspicious, "Likely transcode | cutoff: 16.0 kHz | confidence: 91%")), PlaylistTrackState.Completed),
             (T("c3", "Barry Can't Swim", "Sunsleeper", "When Will We Land?", summer, Summer, 5, t => Done(t, "mp3", 320, 124, "11B", 60 * 26, IntegrityLevel.None, null)), PlaylistTrackState.Completed),
         };
+        var more = new[] { ("Sub Focus", "Tidal Wave"), ("Camelphat", "Cola"), ("Pendulum", "Watercolour"), ("Fisher", "Losing It"), ("High Contrast", "If We Ever"), ("Bonobo", "Kerala") };
         for (int i = 0; i < 12; i++)
-            rows.Add((T($"more{i}", "Queued Artist", $"Queued track {i + 1}", "Album", i % 2 == 0 ? summer : dnb, i % 2 == 0 ? Summer : Dnb, i % 7), PlaylistTrackState.Pending));
+            rows.Add((T($"more{i}", more[i % 6].Item1, more[i % 6].Item2 + (i < 6 ? "" : " (Extended Mix)"), "Single", i % 2 == 0 ? summer : dnb, i % 2 == 0 ? Summer : Dnb, i % 7), PlaylistTrackState.Pending));
         bus.Publish(new BatchTracksAddedEvent(rows));
         pump();
 
