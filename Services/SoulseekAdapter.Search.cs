@@ -44,7 +44,7 @@ public partial class SoulseekAdapter
         // Correctness-first: serialize outbound searches until per-query callback isolation exists.
         // Every exit must release the slot: leaving early when the client wasn't ready used to keep it,
         // which blocked all later searches.
-        await _outboundSearchSlot.WaitAsync(executionProfile?.Interactive == true, ct);
+        await WaitForSearchTurnAsync(executionProfile?.Interactive == true, ct);
         try
         {
             return await SearchInSlotAsync(query, formatFilter, bitrateFilter, mode, onTracksFound,
@@ -96,6 +96,7 @@ public partial class SoulseekAdapter
         // are ahead of us at the peer we kept.
         var seenThisSearch = new ConcurrentDictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         var searchSent = false;
+        var sentAt = 0L;
 
         // Every way out of a sent search reports what peers answered, exactly once.
         void ReportReplies()
@@ -116,6 +117,14 @@ public partial class SoulseekAdapter
                     tally.Rejected(reason), reason, query, string.Join(" | ", tally.Samples(reason)));
             }
             executionProfile?.Replied?.Invoke(replies);
+
+            // One peer being away, or a search ended before anyone could answer, says nothing about Soulseek.
+            var hadTime = Stopwatch.GetElapsedTime(sentAt) >= TimeSpan.FromSeconds(4);
+            if (executionProfile?.IsSilenceCheck != true && scope?.Type != Soulseek.SearchScopeType.User
+                && (replies.PeersAnswered > 0 || hadTime))
+            {
+                OnSearchAnswered(query, replies.PeersAnswered);
+            }
         }
 
         try
@@ -126,9 +135,8 @@ public partial class SoulseekAdapter
             // Golden Rule: Rate Limiting (configurable global delay, default 200ms)
             while (true)
             {
-                var extraDelay = Math.Max(0, executionProfile?.AdditionalThrottleDelayMs ?? 0);
-                var tokenCapacity = Math.Max(1, executionProfile?.TokenBucketCapacity ?? _config.SearchTokenBucketCapacity);
-                var tokenRefillMs = Math.Max(500, executionProfile?.TokenRefillIntervalMs ?? _config.SearchTokenBucketRefillMs);
+                var tokenCapacity = Math.Max(1, _config.SearchTokenBucketCapacity);
+                var tokenRefillMs = SearchLoadSheddingPolicy.PaceMs(_config, SearchSilence.Status);
                 var waitMs = 0;
 
                 await _rateLimitLock.WaitAsync(effectiveCt);
@@ -141,7 +149,7 @@ public partial class SoulseekAdapter
                         break;
                     }
 
-                    waitMs = MillisecondsUntilNextToken(tokenRefillMs) + extraDelay;
+                    waitMs = MillisecondsUntilNextToken(tokenRefillMs);
                     _logger.LogDebug(
                         "Search token bucket empty. Waiting {WaitMs}ms before dispatch (capacity={Capacity}, refill={RefillMs}ms).",
                         waitMs,
@@ -229,6 +237,7 @@ public partial class SoulseekAdapter
             }
 
             searchSent = true;
+            sentAt = Stopwatch.GetTimestamp();
             // Every reply restarts the library's idle timer, so a popular query could run for a minute
             // (#870: a 43 s first search). The right file arrived within 2.5 s for every track found in
             // the 2026-12-21 test, so automatic searches end at LongestAutomaticSearch. A search the
@@ -387,6 +396,9 @@ public partial class SoulseekAdapter
                      query, LongestAutomaticSearch.TotalSeconds, Volatile.Read(ref resultCount));
              else
                  _logger.LogInformation("Search cancelled for query {SearchQuery}", query);
+             // The caller found what it needed: that is a success, and only the failures used to be counted.
+             if (Volatile.Read(ref resultCount) > 0)
+                 _healthService.RecordSearch(query, Volatile.Read(ref totalFilesReceived), Volatile.Read(ref resultCount), true);
              return Volatile.Read(ref resultCount); // Return whatever we found before cancellation
         }
         catch (Exception ex)

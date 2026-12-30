@@ -123,6 +123,7 @@ static class DownloadsSnapshots
             Say(h, "Rejected beat_digger: High-Risk Duration Mismatch", true);
             Say(h, $"🧠 Selected {user}'s file");
         }
+        bus.Publish(new TrackSearchSentEvent("s1")); // s2 still waits its turn
         Say("s1", "Rejected lofi_larry: Bitrate Too Low (Lossy Fallback)", true);
         Say("s1", "Rejected crate_cat: High-Risk Duration Mismatch", true);
         Say("s1", "Rejected old_files: Bitrate Too Low (Lossy Fallback)", true);
@@ -164,6 +165,16 @@ static class DownloadsSnapshots
         Thread.Sleep(1200);
         pump();
         save(window, Path.Combine(output, "downloads-1-tracks.png"));
+
+        foreach (var status in new[] { ThrottleStatus.Suspected, ThrottleStatus.Confirmed })
+        {
+            bus.Publish(new SearchLimitChangedEvent(status, DateTime.UtcNow.AddMinutes(5)));
+            Thread.Sleep(1200);
+            pump();
+            save(window, Path.Combine(output, $"downloads-8-soulseek-{status}.png"));
+        }
+        bus.Publish(new SearchLimitChangedEvent(ThrottleStatus.None, null));
+        pump();
 
         vm.ShowPeerLanes = true;
         pump();
