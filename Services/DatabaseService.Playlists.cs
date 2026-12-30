@@ -94,6 +94,34 @@ public partial class DatabaseService
         await context.SaveChangesAsync();
     }
 
+    public async Task<List<PlaylistJobEntity>> LoadPlaylistDividersAsync()
+    {
+        using var context = new AppDbContext();
+        return await context.Projects.AsNoTracking()
+            .Where(j => !j.IsDeleted && j.SourceType == PlaylistJob.DividerSourceType)
+            .OrderBy(j => j.ManualSortOrder)
+            .ToListAsync().ConfigureAwait(false);
+    }
+
+    public async Task SavePlaylistDividerAsync(Guid id, string name, Guid? folderId, int sortOrder)
+    {
+        using var context = new AppDbContext();
+        var line = await context.Projects.FirstOrDefaultAsync(j => j.Id == id).ConfigureAwait(false);
+        if (line == null)
+            context.Projects.Add(line = new PlaylistJobEntity { Id = id, SourceType = PlaylistJob.DividerSourceType, CreatedAt = DateTime.UtcNow });
+        else if (line.SourceType != PlaylistJob.DividerSourceType)
+            throw new InvalidOperationException("That is a playlist, not a line between playlists.");
+        (line.SourceTitle, line.FolderId, line.ManualSortOrder, line.DateUpdated) = (name, folderId, sortOrder, DateTime.UtcNow);
+        await context.SaveChangesAsync().ConfigureAwait(false);
+    }
+
+    /// <summary>Removes the line for good. Only ever touches a line, never a playlist.</summary>
+    public async Task DeletePlaylistDividerAsync(Guid id)
+    {
+        using var context = new AppDbContext();
+        await context.Projects.Where(j => j.Id == id && j.SourceType == PlaylistJob.DividerSourceType).ExecuteDeleteAsync().ConfigureAwait(false);
+    }
+
     public async Task DeletePlaylistJobAsync(Guid jobId)
     {
         using var context = new AppDbContext();

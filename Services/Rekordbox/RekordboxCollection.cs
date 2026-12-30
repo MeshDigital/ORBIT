@@ -12,7 +12,8 @@ public sealed record RekordboxCollectionTrack(
     string? Remixer, string? Composer, string? Comment, string? Added, string? Analysis,
     int Bpm, int Rating, int Color, int Year, int TrackNo, int DiscNo, int PlayCount, int BitRate, int SampleRate, int Length, long Size);
 
-public sealed record RekordboxPlaylist(string Id, string? Name, IReadOnlyList<string> Tracks);
+/// <param name="Folder">The name of the folder it is in; null at the top level.</param>
+public sealed record RekordboxPlaylist(string Id, string? Name, IReadOnlyList<string> Tracks, string? Folder = null);
 
 public sealed record RekordboxCollectionResult(bool Success, string Message, RekordboxCollection Collection)
 {

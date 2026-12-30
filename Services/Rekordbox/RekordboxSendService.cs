@@ -65,6 +65,15 @@ public sealed record RekordboxSendPlan(string? PlaylistName, IReadOnlyList<Playl
     public bool PlaylistDiffers { get; init; }
     /// <summary>Rekordbox has several playlists of this name, so nothing says which one to change: it gets the tracks only.</summary>
     public bool PlaylistIsAmbiguous { get; init; }
+    /// <summary>Set when a whole folder is sent; <see cref="PlaylistName"/> is null then.</summary>
+    public RekordboxListNode? Folder { get; init; }
+    /// <summary>What sending the folder would do to Rekordbox's playlists.</summary>
+    public IReadOnlyList<RekordboxListChange> FolderChanges { get; init; } = Array.Empty<RekordboxListChange>();
+    /// <summary>Why the folder can't be sent, such as two playlists of one name in it.</summary>
+    public string? FolderProblem { get; init; }
+    public bool FolderDiffers => Folder != null && FolderProblem == null && (ReadProblem != null || FolderChanges.Any(c => c.Any));
+    /// <summary>The folder of a single playlist, by which Rekordbox's playlists of one name are told apart.</summary>
+    internal string? InFolder { get; init; }
     /// <summary>When Rekordbox's library had last changed, as compared.</summary>
     internal DateTime? ComparedAt { get; init; }
     /// <summary>Why Rekordbox's library couldn't be read; everything then goes through the import file.</summary>
@@ -138,8 +147,36 @@ public sealed class RekordboxSendService
 
     /// <param name="playlistName">Null sends the tracks without a playlist.</param>
     /// <param name="progress">Tracks listened to, of how many.</param>
+    /// <param name="inFolder">The playlist's folder in ORBIT, if any.</param>
     public async Task<RekordboxSendPlan> PlanAsync(string? playlistName, IReadOnlyList<PlaylistTrack> tracks,
-        IProgress<(int Done, int Total)>? progress = null, CancellationToken ct = default)
+        IProgress<(int Done, int Total)>? progress = null, CancellationToken ct = default, string? inFolder = null) =>
+        (await CompareAsync(playlistName, tracks, inFolder, progress, ct).ConfigureAwait(false)).Plan;
+
+    /// <summary>Compares a whole folder: every track once, and all playlists with Rekordbox's.</summary>
+    public async Task<RekordboxSendPlan> PlanFolderAsync(RekordboxListNode folder, IProgress<(int Done, int Total)>? progress = null, CancellationToken ct = default)
+    {
+        var (plan, collection) = await CompareAsync(null, folder.All.SelectMany(n => n.Tracks).ToList(), null, progress, ct).ConfigureAwait(false);
+        plan = plan with { Folder = folder.Only(plan.Entries.ToHashSet()), LeftOut = plan.LeftOut.Distinct().ToList() };
+        if (plan.ReadProblem != null) return plan;
+
+        // The bridge works it out itself, the way it will write it. It has to know which tracks will be new.
+        var added = plan.Items.Where(i => i.IsNew).Select(i => new RekordboxPlannedTrack(i.Track.ResolvedFilePath, i.Label, Array.Empty<RekordboxPlannedCue>())
+            { New = new RekordboxNewTrack(i.Label, null, null, null, null, null, null, 0, 0, 0, 0, 0, 0, "", "") }).ToList();
+        var preview = await _writer.PreviewAsync(added, RekordboxWriteMode.Replace, ct, folder: new RekordboxPlannedFolder(plan.Folder)).ConfigureAwait(false);
+        if (!preview.Success) return plan with { FolderProblem = preview.Message };
+        var titles = Titles(collection);
+        return plan with
+        {
+            FolderChanges = preview.FolderChanges,
+            OnlyInTheirPlaylist = preview.FolderChanges.SelectMany(c => c.Others.Select(id => $"{c.Name}: {titles.GetValueOrDefault(id, "?")}")).ToList(),
+        };
+    }
+
+    private static Dictionary<string, string> Titles(RekordboxCollection collection) =>
+        collection.Tracks.ToDictionary(t => t.Id, t => $"{t.Artist} - {t.Title}".Trim(' ', '-'), StringComparer.Ordinal);
+
+    private async Task<(RekordboxSendPlan Plan, RekordboxCollection Collection)> CompareAsync(string? playlistName, IReadOnlyList<PlaylistTrack> tracks, string? inFolder,
+        IProgress<(int Done, int Total)>? progress, CancellationToken ct)
     {
         playlistName = string.IsNullOrWhiteSpace(playlistName) ? null : playlistName.Trim();
         var comparedAt = _library.LastChange; // before reading: a change halfway counts as one
@@ -211,12 +248,15 @@ public sealed class RekordboxSendService
 
         var sameName = playlistName == null ? new List<RekordboxPlaylist>()
             : collection.Playlists.Where(p => string.Equals(p.Name?.Trim(), playlistName, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (sameName.Count > 1 && inFolder != null
+            && sameName.Where(p => string.Equals(p.Folder?.Trim(), inFolder.Trim(), StringComparison.OrdinalIgnoreCase)).ToList() is { Count: 1 } here) sameName = here;
         bool ambiguous = sameName.Count > 1;
         var theirList = ambiguous ? null : sameName.FirstOrDefault();
         var ourIds = entries.Select(t => collection.Find(t.ResolvedFilePath)?.Id).ToList();
-        var titles = collection.Tracks.ToDictionary(t => t.Id, t => $"{t.Artist} - {t.Title}".Trim(' ', '-'), StringComparer.Ordinal);
-        return new RekordboxSendPlan(playlistName, entries, items)
+        var titles = Titles(collection);
+        return (new RekordboxSendPlan(playlistName, entries, items)
         {
+            InFolder = inFolder,
             LeftOut = leftOut,
             ReadProblem = problem,
             ComparedAt = comparedAt,
@@ -225,7 +265,7 @@ public sealed class RekordboxSendService
             PlaylistDiffers = playlistName != null && !ambiguous && (theirList == null || !theirList.Tracks.SequenceEqual(ourIds.Select(id => id ?? ""))),
             OnlyInTheirPlaylist = theirList == null ? Array.Empty<string>()
                 : theirList.Tracks.Where(id => !ourIds.Contains(id)).Select(id => titles.GetValueOrDefault(id, "?")).ToList(),
-        };
+        }, collection);
     }
 
     private static RekordboxGridChoice Suggested(RekordboxSendItem item) => item.Verdict switch
@@ -240,6 +280,7 @@ public sealed class RekordboxSendService
 
     public async Task<RekordboxSendResult> SendAsync(RekordboxSendPlan plan, RekordboxSendOptions options, CancellationToken ct = default)
     {
+        if (plan.FolderProblem != null) return new RekordboxSendResult(false, plan.FolderProblem);
         bool direct = CanWriteDirectly(plan);
         if (direct && _writer.RunningBlockers() is { Count: > 0 } running)
             return new RekordboxSendResult(false, $"{OpenText(running)} Nothing was sent.");
@@ -267,7 +308,7 @@ public sealed class RekordboxSendService
 
         string message = "";
         var importItems = plan.Items.ToList();
-        string importList = plan.PlaylistName ?? "ORBIT tracks";
+        string importList = plan.PlaylistName ?? plan.Folder?.Name ?? "ORBIT tracks";
         var importEntries = plan.Entries;
         if (direct)
         {
@@ -275,11 +316,14 @@ public sealed class RekordboxSendService
             var tracks = plan.Items.Where(i => i.IsNew || (i.Grid != RekordboxGridChoice.Orbit && SendsCues(i)))
                 .Select(i => new RekordboxPlannedTrack(i.Track.ResolvedFilePath, i.Label, i.OurCues) { New = i.IsNew ? NewDetails(i.Track) : null }).ToList();
             var playlist = plan is { PlaylistName: not null, PlaylistDiffers: true }
-                ? new RekordboxPlannedPlaylist(plan.PlaylistName, plan.Entries.Select(t => t.ResolvedFilePath).ToList(), Exact: true, KeepOthers: !options.RemoveOthersFromPlaylist)
+                ? new RekordboxPlannedPlaylist(plan.PlaylistName, plan.Entries.Select(t => t.ResolvedFilePath).ToList(), Exact: true, KeepOthers: !options.RemoveOthersFromPlaylist, plan.InFolder)
                 : null;
-            if (tracks.Count > 0 || playlist != null)
+            var folder = plan.Folder != null && (plan.FolderDiffers || (options.RemoveOthersFromPlaylist && plan.OnlyInTheirPlaylist.Count > 0))
+                ? new RekordboxPlannedFolder(plan.Folder, KeepOthers: !options.RemoveOthersFromPlaylist)
+                : null;
+            if (tracks.Count > 0 || playlist != null || folder != null)
             {
-                var report = await _writer.WriteAsync(tracks, RekordboxWriteMode.Replace, ct, playlist).ConfigureAwait(false);
+                var report = await _writer.WriteAsync(tracks, RekordboxWriteMode.Replace, ct, playlist, folder).ConfigureAwait(false);
                 if (!report.Success) return new RekordboxSendResult(false, report.Message);
                 await RememberSentAsync(plan.Items.Where(i => report.WrittenPaths.Contains(i.Track.ResolvedFilePath)), ct).ConfigureAwait(false);
                 message = report.Message;
@@ -298,6 +342,7 @@ public sealed class RekordboxSendService
             Update: !i.IsNew && (i.Grid == RekordboxGridChoice.Orbit || SendsCues(i)))))
         {
             CopyPadsToMemory = _writer.CopiesPadsToMemory,
+            Folder = direct ? null : plan.Folder,
         };
         try
         {

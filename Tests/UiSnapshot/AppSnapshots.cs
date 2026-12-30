@@ -185,6 +185,10 @@ static partial class AppSnapshots
         {
             case "Library":
                 yield return ("playlist", () => library.Projects.SelectedProject = library.Projects.AllProjects.First(p => p.Id == playlist));
+                yield return ("dividers", () =>
+                {
+                    foreach (var item in window.GetVisualDescendants().OfType<TreeViewItem>().Where(i => i.DataContext is PlaylistTreeFolderNodeViewModel).ToList()) item.IsExpanded = true;
+                });
                 yield return ("track", () => Select(1));
                 yield return ("tracks", () => Select(3));
                 yield return ("mix", () => library.Tracks.IsMixModeEnabled = true);
@@ -564,8 +568,15 @@ static partial class AppSnapshots
         yield return ("export-mix", new SLSKDONET.Views.Avalonia.Workstation.ExportDialog { DataContext = ActivatorUtilities.CreateInstance<SLSKDONET.ViewModels.Workstation.ExportDialogViewModel>(provider) });
         provider.GetRequiredService<RekordboxLibraryService>().DatabasePathOverride = Path.Combine(AppContext.BaseDirectory, "no-rekordbox", "master.db"); // never this computer's own
         yield return ("rekordbox-send", new RekordboxSendDialog { DataContext = new RekordboxSendViewModel(provider.GetRequiredService<RekordboxSendService>(), "Friday DnB warm-up", tracks, Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance) });
+        yield return ("rekordbox-send-folder", new RekordboxSendDialog { DataContext = new RekordboxSendViewModel(provider.GetRequiredService<RekordboxSendService>(), DemoFolder(tracks), Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance) });
         yield return ("errors", new ErrorStreamWindow());
     }
+
+    private static RekordboxListNode DemoFolder(IReadOnlyList<PlaylistTrack> tracks) => RekordboxListNode.Folder("Summer sets", new[]
+    {
+        RekordboxListNode.Divider("House"), RekordboxListNode.Playlist("Sunset terrace", tracks.Take(5).ToList()), RekordboxListNode.Playlist("Late night", tracks.Skip(3).ToList()),
+        RekordboxListNode.Divider(null), RekordboxListNode.Playlist("Closing", tracks.Take(2).ToList()),
+    });
 
     /// <summary>The comparison as it looks with a Rekordbox library that already has some of the tracks (made up; nothing is read).</summary>
     private static void ShowDemoPlan(RekordboxSendViewModel send)
@@ -583,7 +594,9 @@ static partial class AppSnapshots
             Grid = i == 0 ? RekordboxGridChoice.Orbit : i == 2 ? RekordboxGridChoice.Rekordbox : RekordboxGridChoice.Nothing,
         }).ToList();
         var hidden = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
-        typeof(RekordboxSendViewModel).GetField("_plan", hidden)!.SetValue(send, new RekordboxSendPlan("Friday DnB warm-up", items.Select(i => i.Track).ToList(), items) { PlaylistExists = true, PlaylistDiffers = true });
+        typeof(RekordboxSendViewModel).GetField("_plan", hidden)!.SetValue(send, new RekordboxSendPlan("Friday DnB warm-up", items.Select(i => i.Track).ToList(), items) { PlaylistExists = true, PlaylistDiffers = true, Folder = send.Heading.Contains("folder") ? DemoFolder(items.Select(i => i.Track).ToList()) : null,
+            FolderChanges = new[] { ("Summer sets", RekordboxListKind.Folder, true), ("Sunset terrace", RekordboxListKind.Playlist, false), ("Late night", RekordboxListKind.Playlist, true), ("Closing", RekordboxListKind.Playlist, true) }
+                .Select(c => new RekordboxListChange(c.Item2, c.Item1, "1", "root", c.Item2 == RekordboxListKind.Folder, c.Item3, !c.Item3, false, false, true, 0, 0, 0, Array.Empty<string>())).ToList() });
         var refresh = typeof(RekordboxSendViewModel).GetMethod("Refresh", hidden)!;
         send.Rows.Clear();
         foreach (var row in items.Select(i => new RekordboxSendRow(i, () => refresh.Invoke(send, null), () => send.ReplaceOwnCues)).OrderBy(r => r.Order)) send.Rows.Add(row);
@@ -623,6 +636,11 @@ static partial class AppSnapshots
         db.LibraryFolders.Add(new LibraryFolderEntity { FolderPath = folder });
         var lists = new[] { ("Friday DnB warm-up", 18), ("Summer Set 2026", 32), ("Late night", 9), ("Wishlist", 24) }
             .Select(l => new PlaylistJobEntity { Id = Guid.NewGuid(), SourceTitle = l.Item1, SourceType = "Manual", TotalTracks = l.Item2, CreatedAt = DateTime.UtcNow.AddDays(-9), AlbumArtUrl = null }).ToList();
+        // A folder with lines between its playlists, as the sidebar and "Send to Rekordbox" show them.
+        var sets = new PlaylistFolderEntity { Id = Guid.NewGuid(), Name = "Summer sets", CreatedAt = DateTime.UtcNow };
+        db.Add(sets);
+        db.Projects.AddRange(new[] { ("House", PlaylistJob.DividerSourceType), ("Sunset terrace", "Manual"), ("Late night", "Manual"), ("", PlaylistJob.DividerSourceType), ("Closing", "Manual") }
+            .Select((l, i) => new PlaylistJobEntity { Id = Guid.NewGuid(), SourceTitle = l.Item1, SourceType = l.Item2, FolderId = sets.Id, ManualSortOrder = i, CreatedAt = DateTime.UtcNow }));
         db.Projects.AddRange(lists);
         db.Projects.Add(new PlaylistJobEntity
         {

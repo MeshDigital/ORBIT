@@ -711,7 +711,43 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
     private readonly PlaylistJob _recentlyAddedList = new() { Id = RecentlyAddedListId, SourceTitle = "Recently added" };
     private readonly PlaylistJob _allTracksList = new() { Id = AllTracksListId, SourceTitle = "All tracks" };
 
-    private static bool IsLibraryList(Guid id) => id == AllTracksListId || id == RecentlyAddedListId;
+    /// <summary>The Library's smart playlists, after the playlists in the picker. They fill themselves, so like the
+    /// library lists they have no order of their own to plan transitions in.</summary>
+    private readonly Dictionary<Guid, Library.SmartPlaylist> _smartLists = new();
+    internal Func<Task<List<Library.SmartPlaylist>>>? LoadSmartLists { get; set; }
+    internal Func<Library.SmartPlaylist, Task<List<PlaylistTrack>>>? LoadSmartListTracks { get; set; }
+
+    private bool IsLibraryList(Guid id) => id == AllTracksListId || id == RecentlyAddedListId || _smartLists.ContainsKey(id);
+
+    /// <summary>Puts the smart playlists in the picker as they are now: made, renamed or deleted in the Library meanwhile.</summary>
+    internal async Task RefreshSmartListsAsync()
+    {
+        if (LoadSmartLists is not { } load) return;
+        try
+        {
+            var lists = await load();
+            await _ui(() =>
+            {
+                foreach (var gone in Playlists.Where(p => _smartLists.ContainsKey(p.Id) && lists.All(l => l.Id != p.Id)).ToList())
+                {
+                    if (ReferenceEquals(SelectedPlaylist, gone)) SelectedPlaylist = _allTracksList;
+                    Playlists.Remove(gone);
+                    _smartLists.Remove(gone.Id);
+                }
+                foreach (var list in lists)
+                {
+                    _smartLists[list.Id] = list;
+                    string title = $"{list.Name} (smart playlist)";
+                    if (Playlists.FirstOrDefault(p => p.Id == list.Id) is { } shown) shown.SourceTitle = title;
+                    else Playlists.Add(new PlaylistJob { Id = list.Id, SourceTitle = title });
+                }
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "CueForge: failed to load the smart playlists");
+        }
+    }
 
     private PlaylistJob? _selectedPlaylist;
     public PlaylistJob? SelectedPlaylist
@@ -1015,7 +1051,17 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
         try
         {
             List<CueBrowserItem> items;
-            if (IsLibraryList(playlistId))
+            if (_smartLists.TryGetValue(playlistId, out var smart) && LoadSmartListTracks is { } loadTracks)
+            {
+                items = (await loadTracks(smart)).Where(t => !string.IsNullOrEmpty(t.TrackUniqueHash)).DistinctBy(t => t.TrackUniqueHash).Select(t => new CueBrowserItem
+                {
+                    GlobalId = t.TrackUniqueHash,
+                    Title = string.IsNullOrEmpty(t.Title) ? "Unknown" : t.Title,
+                    Artist = t.Artist ?? "",
+                    CheckAgain = CheckAgainCommand,
+                }).ToList();
+            }
+            else if (IsLibraryList(playlistId))
             {
                 items = await LoadLibraryListAsync(playlistId);
             }
@@ -1155,9 +1201,10 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
             this.RaisePropertyChanged(nameof(ReviewCount));
 
             var isLibraryList = SelectedPlaylist is { } list && IsLibraryList(list.Id);
+            var smartEmpty = SelectedPlaylist is { } open && _smartLists.TryGetValue(open.Id, out var smart) ? smart.EmptyText : null;
             BrowserStatus = filtered.Count > 0 ? ""
                 : _allPlaylistTracks.Count == 0
-                    ? (isLibraryList ? "No tracks in the library yet." : "No downloaded tracks in this playlist.")
+                    ? smartEmpty ?? (isLibraryList ? "No tracks in the library yet." : "No downloaded tracks in this playlist.")
                 : "No tracks match the filter.";
             this.RaisePropertyChanged(nameof(HasBrowserStatus));
             RaiseBrowserPosition();
@@ -1734,6 +1781,11 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
                vocalActivity: vocalActivity, lyricsService: lyricsService, componentManager: componentManager)
     {
         _rekordboxSend = serviceProvider?.GetService(typeof(Services.Rekordbox.RekordboxSendService)) as Services.Rekordbox.RekordboxSendService;
+        if (serviceProvider?.GetService(typeof(Library.SmartPlaylistViewModel)) is Library.SmartPlaylistViewModel smartLists)
+        {
+            LoadSmartLists = smartLists.LoadAsync;
+            LoadSmartListTracks = list => smartLists.LoadTracksAsync(list, libraryService);
+        }
         if (serviceProvider?.GetService(typeof(Services.Audio.NowPlayingClock)) is Services.Audio.NowPlayingClock clock)
             clock.Samples.ObserveOn(RxApp.MainThreadScheduler).Subscribe(ApplyNowPlaying).DisposeWith(_disposables);
         // Transitions between the playlist's tracks (#911): the same decision playback makes.
@@ -2851,6 +2903,8 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
     /// </summary>
     public async Task OnViewActivatedAsync()
     {
+        _ = RefreshSmartListsAsync(); // logs its own failures; the page needn't wait for it
+
         // A return point is only valid for the visit it was set for; a plain visit gets the
         // generic "Back to <previous page>" (see CueForgeVisitStartedEvent).
         if (DateTime.UtcNow >= _returnPointArmedUntilUtc) ReturnPoint = _previousPageReturn;

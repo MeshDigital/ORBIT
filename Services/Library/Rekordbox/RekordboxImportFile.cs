@@ -35,6 +35,20 @@ public sealed class RekordboxImportFile
     /// <summary>The user's setting for sends: hot cues also as memory cues.</summary>
     public bool CopyPadsToMemory { get; init; }
 
+    /// <summary>Set to send a whole folder: its playlists and dividers go in instead of one playlist.</summary>
+    public RekordboxListNode? Folder { get; init; }
+
+    /// <summary>The PLAYLISTS element of a folder send.</summary>
+    internal static XElement FolderPlaylists(RekordboxListNode folder, Func<SLSKDONET.Models.PlaylistTrack, int> trackId)
+    {
+        return new XElement("PLAYLISTS", new XElement("NODE", new XAttribute("Type", "0"), new XAttribute("Name", "ROOT"), Node(folder)));
+
+        XElement Node(RekordboxListNode n) => n.Kind == RekordboxListKind.Folder
+            ? new XElement("NODE", new XAttribute("Type", "0"), new XAttribute("Name", n.Name), new XAttribute("Count", n.Nodes.Count), n.Nodes.Select(Node))
+            : new XElement("NODE", new XAttribute("Name", n.Name), new XAttribute("Type", "1"), new XAttribute("KeyType", "0"),
+                new XAttribute("Entries", n.Tracks.Count), n.Tracks.Select(t => new XElement("TRACK", new XAttribute("Key", trackId(t)))));
+    }
+
     /// <summary>Turns ORBIT's TRACK element into what Rekordbox should end up with.</summary>
     public void Adjust(XElement track, string? path)
     {
@@ -71,7 +85,7 @@ public sealed class RekordboxImportFile
     {
         var ids = tracks.Where(t => t.Path != null && _tracks.TryGetValue(RekordboxLibraryService.NormalizePath(t.Path), out var p) && p.Update)
             .Select(t => t.TrackId).ToList();
-        if (ids.Count == 0 || ids.Count == _tracks.Count) return; // every track: the playlist itself is the list
+        if (ids.Count == 0 || (Folder == null && ids.Count == _tracks.Count)) return; // every track: the playlist itself is the list
         playlists.Element("NODE")!.Add(new XElement("NODE",
             new XAttribute("Name", playlistName + UpdateSuffix), new XAttribute("Type", "1"), new XAttribute("KeyType", "0"),
             new XAttribute("Entries", ids.Count), ids.Select(id => new XElement("TRACK", new XAttribute("Key", id)))));
