@@ -26,11 +26,16 @@ internal static class CueWriter
     private static readonly HashSet<string> KnownDbVersions = new(StringComparer.Ordinal) { "6000" };
 
     internal sealed record PlanCue(int Kind, long InMsec, long OutMsec, int ColorTableIndex, string? Comment);
-    internal sealed record PlanTrack(string Path, List<PlanCue> Cues);
-    internal sealed record PlanPlaylist(string Name, List<string> TrackPaths);
+    /// <param name="New">Set for a file ORBIT may add to the collection when Rekordbox doesn't have it.</param>
+    internal sealed record PlanTrack(string Path, List<PlanCue> Cues, NewTrack? New = null);
+    /// <param name="Exact">Same order and repeats as <paramref name="TrackPaths"/>; false only adds what is missing.</param>
+    /// <param name="KeepOthers">With Exact: tracks that are only in Rekordbox's playlist stay, at the end.</param>
+    internal sealed record PlanPlaylist(string Name, List<string> TrackPaths, bool Exact = false, bool KeepOthers = true);
     internal sealed record Plan(bool Replace, List<PlanTrack> Tracks, PlanPlaylist? Playlist = null);
 
     private sealed record ContentRow(string Id, string? Uuid, string? CueUpdated, int ExistingCues, bool Ambiguous = false);
+
+    private static readonly JsonSerializerOptions PlanJson = new() { PropertyNameCaseInsensitive = true };
 
     public static Plan ReadPlan(string path)
     {
@@ -46,7 +51,8 @@ internal static class CueWriter
                 c.GetProperty("outMsec").GetInt64(),
                 c.GetProperty("colorTableIndex").GetInt32(),
                 c.TryGetProperty("comment", out var cm) ? cm.GetString() : null)).ToList();
-            tracks.Add(new PlanTrack(t.GetProperty("path").GetString() ?? "", cues));
+            tracks.Add(new PlanTrack(t.GetProperty("path").GetString() ?? "", cues,
+                t.TryGetProperty("new", out var n) && n.ValueKind == JsonValueKind.Object ? n.Deserialize<NewTrack>(PlanJson) : null));
         }
         PlanPlaylist? playlist = null;
         if (root.TryGetProperty("playlist", out var pl) && pl.ValueKind == JsonValueKind.Object)
@@ -56,7 +62,9 @@ internal static class CueWriter
                 ? tp.EnumerateArray().Select(x => x.GetString() ?? "").Where(x => !string.IsNullOrWhiteSpace(x)).ToList()
                 : new List<string>();
             if (!string.IsNullOrWhiteSpace(plName))
-                playlist = new PlanPlaylist(plName.Trim(), plPaths);
+                playlist = new PlanPlaylist(plName.Trim(), plPaths,
+                    Exact: pl.TryGetProperty("exact", out var ex) && ex.ValueKind == JsonValueKind.True,
+                    KeepOthers: !pl.TryGetProperty("keepOthers", out var ko) || ko.ValueKind != JsonValueKind.False);
         }
         return new Plan(replace, tracks, playlist);
     }
@@ -104,11 +112,26 @@ internal static class CueWriter
             var skipped = new List<string>();
             var missing = new List<string>();
             var invalid = new List<string>();
+            var added = new List<string>();
+            NewTrackWriter? adder = null;
             int cuesWritten = 0, cuesRemoved = 0;
 
             foreach (var track in plan.Tracks)
             {
-                if (!content.TryGetValue(Normalize(track.Path), out var row)) { missing.Add(track.Path); continue; }
+                if (!content.TryGetValue(Normalize(track.Path), out var row))
+                {
+                    if (track.New is null) { missing.Add(track.Path); continue; }
+                    if (track.Cues.Any(q => !IsValid(q))) { invalid.Add(track.Path); continue; }
+                    row = new ContentRow("new:" + track.Path, null, null, 0);
+                    if (!dryRun)
+                    {
+                        var (id, uuid) = (adder ??= new NewTrackWriter(c, tx!, now)).Insert(track.Path, track.New, ref usn);
+                        row = row with { Id = id, Uuid = uuid };
+                    }
+                    content[Normalize(track.Path)] = row;
+                    added.Add(track.Path);
+                    if (track.Cues.Count == 0) continue;
+                }
                 if (row.Ambiguous || (row.ExistingCues > 0 && !plan.Replace)) { skipped.Add(track.Path); continue; }
                 if (track.Cues.Count == 0 || track.Cues.Any(q => !IsValid(q))) { invalid.Add(track.Path); continue; }
 
@@ -134,13 +157,14 @@ internal static class CueWriter
             string? playlistId = null;
             string? playlistParentId = null;
             bool playlistCreated = false;
-            int playlistTracksAdded = 0;
+            int playlistTracksAdded = 0, playlistTracksMoved = 0, playlistTracksRemoved = 0;
             long playlistUpdatedAtMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             if (plan.Playlist is { Name.Length: > 0 } pl && HasPlaylistTables(c, tx))
             {
                 playlistName = pl.Name;
                 SyncPlaylist(c, tx, pl, content, dryRun, now, ref usn,
-                    out playlistId, out playlistParentId, out playlistCreated, out playlistTracksAdded);
+                    out playlistId, out playlistParentId, out playlistCreated, out playlistTracksAdded,
+                    out playlistTracksMoved, out playlistTracksRemoved);
             }
 
             string? quickCheck = null;
@@ -180,6 +204,7 @@ internal static class CueWriter
             WriteStrings(json, "skippedHasCues", skipped);
             WriteStrings(json, "notInRekordbox", missing);
             WriteStrings(json, "invalid", invalid);
+            WriteStrings(json, "addedToCollection", added);
             json.WriteNumber("cuesWritten", cuesWritten);
             json.WriteNumber("cuesRemoved", cuesRemoved);
             if (playlistName != null)
@@ -191,6 +216,8 @@ internal static class CueWriter
                 else json.WriteNull("playlistParentId");
                 json.WriteBoolean("playlistCreated", playlistCreated);
                 json.WriteNumber("playlistTracksAdded", playlistTracksAdded);
+                json.WriteNumber("playlistTracksMoved", playlistTracksMoved);
+                json.WriteNumber("playlistTracksRemoved", playlistTracksRemoved);
                 json.WriteNumber("playlistUpdatedAtMs", playlistUpdatedAtMs);
             }
             json.WriteNumber("localUpdateCountBefore", usnBefore);
@@ -317,12 +344,17 @@ internal static class CueWriter
         out string? playlistId,
         out string? parentId,
         out bool created,
-        out int tracksAdded)
+        out int tracksAdded,
+        out int tracksMoved,
+        out int tracksRemoved)
     {
         playlistId = null;
         parentId = "root";
         created = false;
-        tracksAdded = 0;
+        tracksAdded = tracksMoved = tracksRemoved = 0;
+
+        if (pl.Exact && ScalarLong(c, tx, "SELECT count(*) FROM djmdPlaylist WHERE rb_local_deleted = 0 AND coalesce(Attribute, 0) = 0 AND lower(Name) = lower($name)", ("$name", pl.Name)) > 1)
+            throw new InvalidOperationException($"Rekordbox has more than one playlist called '{pl.Name}', so ORBIT can't tell which to change. Rename one of them. Nothing was written.");
 
         using (var find = c.CreateCommand())
         {
@@ -338,6 +370,7 @@ internal static class CueWriter
         }
 
         var existingContentIds = new HashSet<string>(StringComparer.Ordinal);
+        var existingRows = new List<(string Id, string ContentId, long TrackNo)>();
         long nextTrackNo = 1;
 
         if (playlistId == null)
@@ -370,7 +403,7 @@ internal static class CueWriter
             using (var existing = c.CreateCommand())
             {
                 existing.Transaction = tx;
-                existing.CommandText = "SELECT ContentID, coalesce(TrackNo, 0) FROM djmdSongPlaylist WHERE PlaylistID = $pid AND rb_local_deleted = 0";
+                existing.CommandText = "SELECT ContentID, coalesce(TrackNo, 0), ID FROM djmdSongPlaylist WHERE PlaylistID = $pid AND rb_local_deleted = 0 ORDER BY TrackNo";
                 existing.Parameters.AddWithValue("$pid", playlistId);
                 using var r = existing.ExecuteReader();
                 while (r.Read())
@@ -378,11 +411,51 @@ internal static class CueWriter
                     if (!r.IsDBNull(0)) existingContentIds.Add(Convert.ToString(r.GetValue(0), CultureInfo.InvariantCulture)!);
                     long tno = r.IsDBNull(1) ? 0 : Convert.ToInt64(r.GetValue(1), CultureInfo.InvariantCulture);
                     if (tno >= nextTrackNo) nextTrackNo = tno + 1;
+                    existingRows.Add((r.GetString(2), r.IsDBNull(0) ? "" : Convert.ToString(r.GetValue(0), CultureInfo.InvariantCulture)!, tno));
                 }
             }
         }
 
         var takenSongIds = dryRun ? new HashSet<string>() : LoadTableIds(c, tx, "djmdSongPlaylist");
+        if (pl.Exact)
+        {
+            // Rows that stay keep their identity; only their number changes. Rekordbox numbers from 1 without gaps
+            // and deletes rows outright (no soft-deleted rows in a real library).
+            var free = existingRows.GroupBy(x => x.ContentId, StringComparer.Ordinal)
+                .ToDictionary(g => g.Key, g => new Queue<(string Id, string ContentId, long TrackNo)>(g), StringComparer.Ordinal);
+            var kept = new HashSet<string>(StringComparer.Ordinal);
+            long no = 0, last = 0;
+            foreach (var path in pl.TrackPaths)
+            {
+                if (!content.TryGetValue(Normalize(path), out var row) || row.Ambiguous) continue;
+                no++;
+                if (free.TryGetValue(row.Id, out var queue) && queue.TryDequeue(out var old))
+                {
+                    kept.Add(old.Id);
+                    if (old.TrackNo < last) tracksMoved++; // out of order; a track that only shifts along isn't "moved"
+                    else last = old.TrackNo;
+                    Renumber(old, no, ref usn);
+                    continue;
+                }
+                tracksAdded++;
+                if (!dryRun && playlistId != null) InsertPlaylistRow(c, tx, playlistId, row.Id, no, takenSongIds, now, ref usn);
+            }
+            foreach (var old in existingRows.Where(x => !kept.Contains(x.Id)))
+            {
+                if (pl.KeepOthers) { Renumber(old, ++no, ref usn); continue; }
+                tracksRemoved++;
+                if (!dryRun) Exec(c, tx, "DELETE FROM djmdSongPlaylist WHERE ID = $id", ("$id", old.Id));
+            }
+            return;
+
+            void Renumber((string Id, string ContentId, long TrackNo) row, long number, ref long count)
+            {
+                if (row.TrackNo == number || dryRun) return;
+                count++;
+                Exec(c, tx, "UPDATE djmdSongPlaylist SET TrackNo = $no, rb_local_usn = $usn, updated_at = $now WHERE ID = $id",
+                    ("$no", number), ("$usn", count), ("$now", now), ("$id", row.Id));
+            }
+        }
         foreach (var path in pl.TrackPaths)
         {
             if (!content.TryGetValue(Normalize(path), out var row) || row.Ambiguous) continue;
@@ -390,26 +463,25 @@ internal static class CueWriter
 
             tracksAdded++;
             if (!dryRun && playlistId != null)
-            {
-                usn++;
-                Exec(c, tx, """
-                    INSERT INTO djmdSongPlaylist (ID, PlaylistID, ContentID, TrackNo, UUID,
-                                                  rb_data_status, rb_local_data_status, rb_local_deleted, rb_local_synced,
-                                                  usn, rb_local_usn, created_at, updated_at)
-                    VALUES ($id, $pid, $cid, $tno, $uuid,
-                            0, 0, 0, 0,
-                            NULL, $usn, $now, $now)
-                    """,
-                    ("$id", NewCueId(takenSongIds)),
-                    ("$pid", playlistId),
-                    ("$cid", row.Id),
-                    ("$tno", nextTrackNo),
-                    ("$uuid", Guid.NewGuid().ToString("D")),
-                    ("$usn", usn),
-                    ("$now", now));
-            }
+                InsertPlaylistRow(c, tx, playlistId, row.Id, nextTrackNo, takenSongIds, now, ref usn);
             nextTrackNo++;
         }
+    }
+
+    private static void InsertPlaylistRow(SqliteConnection c, SqliteTransaction? tx, string playlistId, string contentId, long trackNo,
+        HashSet<string> takenIds, string now, ref long usn)
+    {
+        usn++;
+        Exec(c, tx, """
+            INSERT INTO djmdSongPlaylist (ID, PlaylistID, ContentID, TrackNo, UUID,
+                                          rb_data_status, rb_local_data_status, rb_local_deleted, rb_local_synced,
+                                          usn, rb_local_usn, created_at, updated_at)
+            VALUES ($id, $pid, $cid, $tno, $uuid,
+                    0, 0, 0, 0,
+                    NULL, $usn, $now, $now)
+            """,
+            ("$id", NewCueId(takenIds)), ("$pid", playlistId), ("$cid", contentId), ("$tno", trackNo),
+            ("$uuid", Guid.NewGuid().ToString("D")), ("$usn", usn), ("$now", now));
     }
 
     private static HashSet<string> LoadTableIds(SqliteConnection c, SqliteTransaction? tx, string table)

@@ -401,6 +401,11 @@
                         <PathIcon Data="{StaticResource icon_check}" Width="12" Height="12" Foreground="{StaticResource BrushText2}"/>
                         <TextBlock Classes="caption" Text="Saved"/>
                     </StackPanel>
+                    <Button x:Name="SendToRekordboxButton" Classes="icon small" Command="{Binding SendToRekordboxCommand}" IsVisible="{Binding CanSendToRekordbox}"
+                            AutomationProperties.Name="Send to Rekordbox"
+                            ToolTip.Tip="Send this track's cues and beat grid to Rekordbox. Saves first, and shows what changes.">
+                        <PathIcon Data="{StaticResource icon_export}" Width="14" Height="14"/>
+                    </Button>
                     <Button Classes="primary small" IsVisible="{Binding !Stage.HasPair, FallbackValue=True}" Command="{Binding Session.SaveCommand}" ToolTip.Tip="Save cues to the library (Ctrl+S)">
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <PathIcon Data="{StaticResource cf_save}" Width="14" Height="14"/>

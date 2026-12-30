@@ -42,6 +42,30 @@ public partial class LibraryViewModel
         if (tracks.Count > 0) await WriteCuesToRekordboxAsync(tracks, $"{SLSKDONET.Utils.CountFormat.Of(tracks.Count, "selected track", "selected tracks")}", playlist: null, folderId: null);
     });
 
+    private ICommand? _sendToRekordboxCommand;
+    private ICommand? _batchSendToRekordboxCommand;
+
+    /// <summary>"Send to Rekordbox…" on a playlist: tracks, cues, beat grids and the playlist itself.</summary>
+    public ICommand SendToRekordboxCommand => _sendToRekordboxCommand ??= new AsyncRelayCommand<object>(async param =>
+    {
+        if (param is not PlaylistJob project) return;
+        await SendToRekordboxAsync(project.SourceTitle, (await _libraryService.LoadPlaylistTracksAsync(project.Id)).ToList());
+    });
+
+    public ICommand BatchSendToRekordboxCommand => _batchSendToRekordboxCommand ??= new AsyncRelayCommand(
+        () => SendToRekordboxAsync(null, Tracks.SelectedTracks.Select(t => t.Model).ToList()));
+
+    private async Task SendToRekordboxAsync(string? playlistName, IReadOnlyList<PlaylistTrack> tracks)
+    {
+        if (tracks.Count == 0)
+        {
+            _notificationService.Show("Nothing to send", "This playlist has no tracks.", NotificationType.Information);
+            return;
+        }
+        if (_serviceProvider?.GetService<RekordboxSendService>() is not { } sender) return;
+        await _dialogService.ShowRekordboxSendAsync(new RekordboxSendViewModel(sender, playlistName, tracks, _logger));
+    }
+
     private void OnRekordboxDbWriteSettingChanged() =>
         Avalonia.Threading.Dispatcher.UIThread.Post(() => OnPropertyChanged(nameof(IsRekordboxDbWriteEnabled)));
 

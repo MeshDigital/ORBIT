@@ -179,7 +179,7 @@ public sealed class HalfBeatGridRepairService
         _logger.LogInformation("[HalfBeatRepair] Backup before the first change: {Backup}", target);
     }
 
-    private static async Task<(float[] Mono, int SampleRate)> DecodeAsync(AudioIngestionPipeline ingestion, string path, CancellationToken ct)
+    internal static async Task<(float[] Mono, int SampleRate)> DecodeAsync(AudioIngestionPipeline ingestion, string path, CancellationToken ct)
     {
         var mono = new List<float>(AudioIngestionPipeline.TargetSampleRate * 300);
         float sum = 0;

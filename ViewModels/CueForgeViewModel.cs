@@ -48,6 +48,7 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
     private readonly IDialogService? _dialogService;
     private readonly IEventBus? _eventBus;
     private readonly Services.Rekordbox.RekordboxLibraryService? _rekordbox;
+    private Services.Rekordbox.RekordboxSendService? _rekordboxSend;
     private readonly Services.AudioAnalysis.IBeatGridEditService? _gridEditService;
     private readonly Func<Action, Task> _ui;
     private readonly CompositeDisposable _disposables = new();
@@ -1192,6 +1193,10 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
     /// <summary>Loads this track's hot and memory cues from Rekordbox's own library (read-only).</summary>
     public ReactiveCommand<Unit, Unit> ImportRekordboxCuesCommand { get; }
 
+    /// <summary>Saves, then opens "Send to Rekordbox" for this track.</summary>
+    public ReactiveCommand<Unit, Unit> SendToRekordboxCommand { get; }
+    public bool CanSendToRekordbox => _rekordboxSend != null && _dialogService != null;
+
     /// <summary>Only offered when a Rekordbox 6/7 library and the reader are present.</summary>
     public bool CanImportRekordbox => _rekordbox?.IsAvailable == true;
 
@@ -1728,6 +1733,7 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
                cueSessions, ui: null, restoreSession: true, rekordbox: rekordbox, gridEditService: gridEditService,
                vocalActivity: vocalActivity, lyricsService: lyricsService, componentManager: componentManager)
     {
+        _rekordboxSend = serviceProvider?.GetService(typeof(Services.Rekordbox.RekordboxSendService)) as Services.Rekordbox.RekordboxSendService;
         if (serviceProvider?.GetService(typeof(Services.Audio.NowPlayingClock)) is Services.Audio.NowPlayingClock clock)
             clock.Samples.ObserveOn(RxApp.MainThreadScheduler).Subscribe(ApplyNowPlaying).DisposeWith(_disposables);
         // Transitions between the playlist's tracks (#911): the same decision playback makes.
@@ -1935,6 +1941,8 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
         ClearCuesCommand = ReactiveCommand.Create(ClearCues, canChangeCues);
         RefreshWaveformCommand = ReactiveCommand.CreateFromTask(RefreshWaveformAsync, canRefresh);
         ImportRekordboxCuesCommand = ReactiveCommand.CreateFromTask(ImportRekordboxCuesAsync, canChangeCues);
+
+        SendToRekordboxCommand = ReactiveCommand.CreateFromTask(SendToRekordboxAsync, hasTrack);
 
         BeatJumpCommand = ReactiveCommand.Create<int>(dir => BeatJump(dir), hasTrack);
         SetDownbeatAtPlayheadCommand = ReactiveCommand.CreateFromTask(SetDownbeatAtPlayheadAsync, canAct);
@@ -3299,6 +3307,30 @@ public sealed partial class CueForgeViewModel : ReactiveObject, IDisposable
     }
 
     // ── Auto-generate ──────────────────────────────────────────────────────
+
+    internal async Task SendToRekordboxAsync()
+    {
+        if (_rekordboxSend == null || _dialogService == null || _libraryService == null || TrackHash is not { } hash) return;
+        if (Session.IsDirty && !await Session.SaveAsync()) return; // the session says why it couldn't save
+        try
+        {
+            var entry = await _libraryService.FindLibraryEntryAsync(hash);
+            var track = new PlaylistTrack
+            {
+                TrackUniqueHash = hash, Title = entry?.Title ?? TrackName, Artist = entry?.Artist ?? TrackArtist, Album = entry?.Album ?? "",
+                ResolvedFilePath = entry?.FilePath ?? _trackFilePath ?? "",
+                // For the countdown cues, and for a track that is new in Rekordbox.
+                BPM = entry?.ManualBPM ?? entry?.BPM, MusicalKey = entry?.ManualKey ?? entry?.MusicalKey, Genres = entry?.Genres, Label = entry?.Label,
+                Comments = entry?.Comments, ReleaseDate = entry?.ReleaseDate, CanonicalDuration = entry?.CanonicalDuration, ActualDurationSeconds = entry?.DurationSeconds,
+            };
+            await _dialogService.ShowRekordboxSendAsync(new RekordboxSendViewModel(_rekordboxSend, null, new[] { track }, _logger));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "CueForge: opening Send to Rekordbox failed for {Hash}", hash);
+            Session.SetStatus("Couldn't open Send to Rekordbox. See the log for details.", isError: true);
+        }
+    }
 
     internal async Task ImportRekordboxCuesAsync()
     {

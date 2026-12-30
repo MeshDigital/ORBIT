@@ -352,6 +352,18 @@ public class DialogService : IDialogService
         });
     }
 
+    public async Task ShowRekordboxSendAsync(RekordboxSendViewModel vm)
+    {
+        using (vm)
+        {
+            await Dispatcher.UIThread.InvokeAsync(async () =>
+            {
+                if (GetOwnerWindow() is not { } owner) return;
+                await new Views.Avalonia.Dialogs.RekordboxSendDialog { DataContext = vm }.ShowDialog(owner);
+            });
+        }
+    }
+
     public async Task ShowSpectralForensicsAsync(UnifiedTrackViewModel vm)
     {
         await Dispatcher.UIThread.InvokeAsync(async () =>

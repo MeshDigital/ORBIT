@@ -329,6 +329,10 @@
                                                                       Command="{ReflectionBinding $parent[UserControl].DataContext.CombineSelectedPlaylistsCommand}"
                                                                       IsEnabled="{ReflectionBinding $parent[UserControl].DataContext.Projects.HasMultiplePlaylistsSelected}"
                                                                       ToolTip.Tip="Select 2+ playlists (Ctrl/Shift-click) to combine their tracks into a new, auto-arranged playlist"/>
+                                                            <MenuItem Header="Send to Rekordbox…"
+                                                                      Command="{ReflectionBinding $parent[UserControl].DataContext.SendToRekordboxCommand}"
+                                                                      CommandParameter="{Binding Card.Model}"
+                                                                      ToolTip.Tip="Compares this playlist with Rekordbox and brings its tracks, cues, beat grids and order up to date there. Shows what changes first."/>
                                                             <MenuItem Header="Export">
                                                                 <MenuItem Header="Export to USB / folder…"
                                                                           Command="{ReflectionBinding $parent[UserControl].DataContext.ExportPlaylistToUsbCommand}"
@@ -842,6 +846,8 @@
                                               ToolTip.Tip="Rename the selected tracks' files by pattern"/>
                                     <MenuItem Header="Move or copy files…" Command="{Binding BulkMoveOrCopyCommand}"/>
                                     <Separator/>
+                                    <MenuItem Header="Send to Rekordbox…" Command="{Binding BatchSendToRekordboxCommand}"
+                                              ToolTip.Tip="Compares the selected tracks with Rekordbox and brings their cues and beat grids up to date there. Shows what changes first."/>
                                     <MenuItem Header="Export to Rekordbox XML…" Command="{Binding BatchExportRekordboxCommand}"/>
                                     <MenuItem Header="Write cues to Rekordbox library…" Command="{Binding BatchWriteCuesToRekordboxCommand}"
                                               IsVisible="{Binding IsRekordboxDbWriteEnabled}"

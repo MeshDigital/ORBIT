@@ -113,6 +113,29 @@ public sealed class RekordboxLibraryService
         }
     }
 
+    /// <summary>The whole collection and every playlist (read-only). Not cached: read when the user sends something.</summary>
+    public async Task<RekordboxCollectionResult> ReadCollectionAsync(CancellationToken ct = default)
+    {
+        var db = DatabasePath;
+        if (db == null) return RekordboxCollectionResult.Fail("No Rekordbox 6/7 library found on this computer.");
+        if (!File.Exists(BridgePath)) return RekordboxCollectionResult.Fail("The Rekordbox reader isn't installed with this build of ORBIT.");
+
+        await _gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var (exit, stdout, stderr) = await RunBridgeAsync(new[] { "collection", "--db", db }, ct).ConfigureAwait(false);
+            if (exit == 0) return new RekordboxCollectionResult(true, "", RekordboxCollection.Parse(stdout, db));
+            _logger.LogWarning("Rekordbox collection read failed (exit {Exit}): {Error}", exit, FirstLine(stderr));
+            return RekordboxCollectionResult.Fail(exit == 3
+                ? "Couldn't unlock Rekordbox's library. This Rekordbox version may use a different key."
+                : $"Couldn't read Rekordbox's library: {FirstLine(stderr)}");
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
     /// <summary>Rekordbox's play-history playlists (read-only, #207). Not cached: imports are rare.</summary>
     public async Task<RekordboxHistoryResult> ReadHistoryAsync(CancellationToken ct = default)
     {

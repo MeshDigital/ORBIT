@@ -31,10 +31,22 @@ public enum RekordboxWriteMode
 public sealed record RekordboxPlannedCue(int Kind, long InMsec, long OutMsec, int ColorTableIndex, string? Comment);
 
 /// <summary>One file and the cues ORBIT would give it in Rekordbox.</summary>
-public sealed record RekordboxPlannedTrack(string Path, string Label, IReadOnlyList<RekordboxPlannedCue> Cues);
+public sealed record RekordboxPlannedTrack(string Path, string Label, IReadOnlyList<RekordboxPlannedCue> Cues)
+{
+    /// <summary>Set to add the file to Rekordbox's collection when it isn't there yet.</summary>
+    public RekordboxNewTrack? New { get; init; }
+}
+
+/// <summary>The details of a file ORBIT adds to Rekordbox's collection. Rekordbox makes its waveform and beat
+/// grid when it analyses the track.</summary>
+public sealed record RekordboxNewTrack(
+    string Title, string? Artist, string? Album, string? Genre, string? Label, string? Key, string? Comment,
+    int Rating, int Year, int TrackNo, int LengthSeconds, long FileSize, int FileType, string FileId, string DateCreated);
 
 /// <summary>Optional playlist to create or top up with missing tracks in Rekordbox's library.</summary>
-public sealed record RekordboxPlannedPlaylist(string Name, IReadOnlyList<string> TrackPaths);
+/// <param name="Exact">Also take over the order and repeats; false only adds what is missing.</param>
+/// <param name="KeepOthers">With Exact: tracks that are only in Rekordbox's playlist stay, at the end.</param>
+public sealed record RekordboxPlannedPlaylist(string Name, IReadOnlyList<string> TrackPaths, bool Exact = false, bool KeepOthers = true);
 
 /// <summary>One ORBIT-made copy of Rekordbox's library, taken before a write.</summary>
 public sealed record RekordboxBackup(string Folder, DateTime CreatedLocal, string? SourcePath, long Bytes);
@@ -61,6 +73,11 @@ public sealed record RekordboxWriteReport(
     long PlaylistUpdatedAtMs = 0,
     bool MasterPlaylistsXmlUpdated = false)
 {
+    public IReadOnlyList<string> AddedToCollection { get; init; } = Array.Empty<string>();
+    public int PlaylistTracksMoved { get; init; }
+    public int PlaylistTracksRemoved { get; init; }
+    public bool PlaylistChanged => PlaylistCreated || PlaylistTracksAdded > 0 || PlaylistTracksMoved > 0 || PlaylistTracksRemoved > 0;
+
     public static RekordboxWriteReport Fail(string message, bool dryRun, string? backupFolder = null) =>
         new(false, message, dryRun, 0, 0, 0, Array.Empty<string>(), Array.Empty<string>(), Array.Empty<string>(),
             Array.Empty<string>(), backupFolder, 0, Array.Empty<string>());
@@ -145,6 +162,9 @@ public sealed class RekordboxDbWriteService
 
     public bool IsAvailable => _library.IsAvailable;
 
+    /// <summary>The user's setting: hot cues also as memory cues.</summary>
+    public bool CopiesPadsToMemory => _config.RekordboxDuplicateHotCuesAsMemory;
+
     public string? DatabasePath => _library.DatabasePath;
 
     // ─── Plan ────────────────────────────────────────────────────────────────
@@ -183,7 +203,7 @@ public sealed class RekordboxDbWriteService
             string label = $"{track.Artist} - {track.Title}";
             var dbCues = cuesByHash.TryGetValue(track.TrackUniqueHash ?? "", out var list) ? list : new List<CuePointEntity>();
             var all = RekordboxCueLayout.MergeCueSources(dbCues, track.CuePointsJson, label, _logger);
-            var planned = ToPlannedCues(RekordboxCueLayout.Build(all, track.BPM ?? 0, _config.RekordboxDuplicateHotCuesAsMemory));
+            var planned = ToPlannedCues(RekordboxCueLayout.Build(all, track.BPM ?? 0, CopiesPadsToMemory));
             if (planned.Count > 0)
                 plan.Add(new RekordboxPlannedTrack(track.ResolvedFilePath, label, planned));
         }
@@ -264,7 +284,7 @@ public sealed class RekordboxDbWriteService
         string xmlNote = "";
         bool xmlUpdated = false;
         if (!string.IsNullOrWhiteSpace(report.PlaylistName)
-            && (report.PlaylistCreated || report.PlaylistTracksAdded > 0)
+            && report.PlaylistChanged
             && !string.IsNullOrWhiteSpace(report.PlaylistId))
         {
             string xmlPath = RekordboxMasterPlaylistsXml.GetXmlPathForDatabase(db);
@@ -514,12 +534,15 @@ public sealed class RekordboxDbWriteService
             tracks = plan.Select(t => new
             {
                 path = t.Path,
+                @new = t.New,
                 cues = t.Cues.Select(c => new { kind = c.Kind, inMsec = c.InMsec, outMsec = c.OutMsec, colorTableIndex = c.ColorTableIndex, comment = c.Comment }),
             }),
             playlist = playlist == null ? null : new
             {
                 name = playlist.Name,
                 trackPaths = playlist.TrackPaths,
+                exact = playlist.Exact,
+                keepOthers = playlist.KeepOthers,
             },
         });
 
@@ -535,6 +558,7 @@ public sealed class RekordboxDbWriteService
         var skipped = Strings(r, "skippedHasCues");
         var missing = Strings(r, "notInRekordbox");
         var invalid = Strings(r, "invalid");
+        var added = r.TryGetProperty("addedToCollection", out _) ? Strings(r, "addedToCollection") : new List<string>();
         string? playlistName = r.TryGetProperty("playlistName", out var pn) && pn.ValueKind == JsonValueKind.String ? pn.GetString() : null;
         string? playlistId = r.TryGetProperty("playlistId", out var pid) && pid.ValueKind == JsonValueKind.String ? pid.GetString() : null;
         string? playlistParentId = r.TryGetProperty("playlistParentId", out var ppid) && ppid.ValueKind == JsonValueKind.String ? ppid.GetString() : null;
@@ -559,8 +583,12 @@ public sealed class RekordboxDbWriteService
                 playlistNote = dryRun
                     ? $"; would add {SLSKDONET.Utils.CountFormat.Of(playlistAdded, "missing track", "missing tracks")} to playlist '{playlistName}'"
                     : $"; added {SLSKDONET.Utils.CountFormat.Of(playlistAdded, "missing track", "missing tracks")} to playlist '{playlistName}'";
-            else
+            else if (Number("playlistTracksMoved") + Number("playlistTracksRemoved") == 0)
                 playlistNote = $"; playlist '{playlistName}' is already up to date";
+            if (Number("playlistTracksMoved") > 0)
+                playlistNote += $"; {(dryRun ? "would put" : "put")} playlist '{playlistName}' in ORBIT's order";
+            if (Number("playlistTracksRemoved") > 0)
+                playlistNote += $"; {(dryRun ? "would remove" : "removed")} {SLSKDONET.Utils.CountFormat.Of(Number("playlistTracksRemoved"), "track")} from playlist '{playlistName}'";
 
             if (dryRun && (playlistCreated || playlistAdded > 0) && !string.IsNullOrWhiteSpace(databasePath))
             {
@@ -575,6 +603,7 @@ public sealed class RekordboxDbWriteService
         }
         string message = $"{verb} {SLSKDONET.Utils.CountFormat.Of(cues, "cue")} to {SLSKDONET.Utils.CountFormat.Of(written.Count, "track")}"
             + (removed > 0 ? $", replacing {SLSKDONET.Utils.CountFormat.Of(removed, "Rekordbox cue", "Rekordbox cues")}" : "")
+            + (added.Count > 0 ? $"; {(dryRun ? "would add" : "added")} {SLSKDONET.Utils.CountFormat.Of(added.Count, "new track")} to the collection" : "")
             + playlistNote
             + (skipped.Count > 0 ? $"; {SLSKDONET.Utils.CountFormat.Of(skipped.Count, "track")} skipped ({(skipped.Count == 1 ? "it already has" : "they already have")} cues in Rekordbox)" : "")
             + (missing.Count > 0 ? $"; {SLSKDONET.Utils.CountFormat.Of(missing.Count, "track")} {(missing.Count == 1 ? "isn't" : "aren't")} in your Rekordbox collection" : "")
@@ -582,7 +611,13 @@ public sealed class RekordboxDbWriteService
             + ".";
         return new RekordboxWriteReport(true, message, dryRun, written.Count, cues, removed, written, skipped, missing, invalid,
             backupFolder, 0, Array.Empty<string>(), playlistName, playlistCreated, playlistAdded,
-            playlistId, playlistParentId, playlistUpdatedAtMs);
+            playlistId, playlistParentId, playlistUpdatedAtMs)
+        {
+            AddedToCollection = added,
+            PlaylistTracksMoved = Number("playlistTracksMoved"),
+            PlaylistTracksRemoved = Number("playlistTracksRemoved"),
+        };
+        int Number(string name) => r.TryGetProperty(name, out var n) && n.ValueKind == JsonValueKind.Number ? n.GetInt32() : 0;
     }
 
     // ─── Backups ─────────────────────────────────────────────────────────────
