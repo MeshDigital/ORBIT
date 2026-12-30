@@ -454,8 +454,9 @@ public sealed class CueForgeStageHeadlessTests
         (m.S.Window.Width, m.S.Window.Height) = (width, height);
         string[] names = { "FirstOnlyButton", "OverlapButton", "BothButton", "SecondOnlyButton", "TestMixButton", "StageMoreButton", "MixBeforeButton", "MixAfterButton" };
         Dictionary<string, Rect>? first = null;
-        var toast = new ToastNotificationViewModel("Saved", "A message of a line or two, as you get after most actions.", SLSKDONET.Views.NotificationType.Information);
-        m.S.MainVm.Toasts.Add(toast);
+        // As many messages as ORBIT shows at once.
+        var toasts = Enumerable.Range(1, 4).Select(i => new ToastNotificationViewModel($"Saved {i}", "A message of a line or two, as you get after most actions.", SLSKDONET.Views.NotificationType.Information)).ToList();
+        toasts.ForEach(m.S.MainVm.Toasts.Add);
         try
         {
             foreach (var view in Views.Concat(Views.Reverse()))
@@ -476,7 +477,7 @@ public sealed class CueForgeStageHeadlessTests
                 foreach (var n in names) Assert.True(first[n] == now[n], $"{view.Name}: {n} went from {first[n]} to {now[n]}");
             }
         }
-        finally { m.S.MainVm.Toasts.Remove(toast); }
+        finally { toasts.ForEach(t => m.S.MainVm.Toasts.Remove(t)); }
     });
 
     // ── One waveform, every tool in sight ─────────────────────────────────
