@@ -44,6 +44,7 @@ public sealed class RekordboxSendRow : INotifyPropertyChanged
     public RekordboxSendItem Item { get; }
     public string Title => Item.Label;
     public IReadOnlyList<RekordboxGridOption> Options { get; } = Array.Empty<RekordboxGridOption>();
+    internal bool ChangedByUser { get; private set; }
     public bool HasChoice => Options.Count > 0;
 
     public RekordboxGridOption? Choice
@@ -53,6 +54,7 @@ public sealed class RekordboxSendRow : INotifyPropertyChanged
         {
             if (value is null || value == _choice) return;
             _choice = value;
+            ChangedByUser = true;
             Item.Grid = value.Choice;
             Refresh();
             _changed();
@@ -130,6 +132,51 @@ public sealed class RekordboxSendViewModel : INotifyPropertyChanged, IDisposable
     public string Steps { get => _steps; private set { if (Set(ref _steps, value)) Raise(nameof(HasSteps)); } }
     public bool HasSteps => _steps.Length > 0;
 
+    private string _rekordboxOpen = "";
+    private bool _checking;
+    /// <summary>Set while Rekordbox is open and ORBIT would write into its library.</summary>
+    public string RekordboxOpen { get => _rekordboxOpen; private set { if (Set(ref _rekordboxOpen, value)) Refresh(); } }
+    public bool IsRekordboxOpen => IsChoosing && Direct && HasWork && _rekordboxOpen.Length > 0;
+
+    /// <summary>
+    /// The window calls this every few seconds. Once Rekordbox is closed it compares again: Rekordbox saves
+    /// its library when it closes, and cues may have been changed there meanwhile.
+    /// </summary>
+    public async Task CheckRekordboxAsync()
+    {
+        if (_checking || !IsChoosing || !Direct) return;
+        _checking = true;
+        try
+        {
+            var open = await Task.Run(_service.RekordboxOpenText);
+            if (!IsChoosing) return;
+            bool closed = RekordboxOpen.Length > 0 && open.Length == 0;
+            RekordboxOpen = open;
+            if (closed) await CompareAgainAsync("Rekordbox is closed. Comparing again…");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Send to Rekordbox: couldn't tell whether Rekordbox is open; sending checks it again");
+        }
+        finally
+        {
+            _checking = false;
+        }
+    }
+
+    /// <summary>Compares again and keeps the grids the user chose by hand.</summary>
+    private async Task CompareAgainAsync(string status)
+    {
+        var chosen = Rows.Where(r => r.ChangedByUser).ToDictionary(r => r.Item.Track.ResolvedFilePath, r => r.Item.Grid);
+        (Status, Progress, Problem) = (status, 0, "");
+        IsBusy = true;
+        Rows.Clear();
+        _plan = null;
+        await LoadAsync();
+        foreach (var row in Rows)
+            if (chosen.TryGetValue(row.Item.Track.ResolvedFilePath, out var grid) && row.Options.FirstOrDefault(o => o.Choice == grid) is { } option) row.Choice = option;
+    }
+
     private bool Direct => _plan != null && _service.CanWriteDirectly(_plan);
     private bool SendsCues(RekordboxSendItem i) => !i.IsNew && i.CuesDiffer && i.Grid != RekordboxGridChoice.LeaveAlone && (!i.TheirCuesAreOwn || ReplaceOwnCues);
     private int OwnCueTracks => _plan?.Items.Count(i => i.TheirCuesAreOwn && i.CuesDiffer && i.Grid != RekordboxGridChoice.LeaveAlone) ?? 0;
@@ -189,7 +236,7 @@ public sealed class RekordboxSendViewModel : INotifyPropertyChanged, IDisposable
 
     private bool HasWork => _plan != null && (_plan.PlaylistDiffers
         || _plan.Items.Any(i => i.IsNew || i.Grid is RekordboxGridChoice.Orbit or RekordboxGridChoice.Rekordbox || SendsCues(i)));
-    public bool CanSend => IsChoosing && HasWork;
+    public bool CanSend => IsChoosing && HasWork && !IsRekordboxOpen;
     public string SendLabel => Direct ? "Back up and send" : "Make import file";
     public string CloseLabel => IsDone || (IsChoosing && !HasWork) ? "Close" : "Cancel";
 
@@ -206,6 +253,7 @@ public sealed class RekordboxSendViewModel : INotifyPropertyChanged, IDisposable
             });
             var plan = await Task.Run(() => _service.PlanAsync(_playlistName, _tracks, progress, _cts.Token), _cts.Token);
             _plan = plan;
+            _rekordboxOpen = Direct ? await Task.Run(_service.RekordboxOpenText) : "";
             foreach (var row in plan.Items.Select(i => new RekordboxSendRow(i, Refresh, () => ReplaceOwnCues)).OrderBy(r => r.Order)) Rows.Add(row);
         }
         catch (OperationCanceledException)
@@ -233,8 +281,14 @@ public sealed class RekordboxSendViewModel : INotifyPropertyChanged, IDisposable
             var plan = _plan!;
             // Not cancellable: closing the window mustn't stop a write halfway through its checks.
             var result = await Task.Run(() => _service.SendAsync(plan, options));
+            if (result.IsOutdated)
+            {
+                await CompareAgainAsync("Rekordbox's library changed. Comparing again…");
+                Problem = "Rekordbox's library changed after ORBIT compared it, so nothing was sent. This is the new comparison: check it and send again.";
+                return;
+            }
             if (!result.Success) { Problem = result.Message; return; }
-            Steps = result.ImportFile == null ? "" : StepsFor(result, plan);
+            Steps = StepsFor(result, plan);
             Result = result.Message.Length > 0 ? result.Message : "The import file is ready.";
             IsDone = true;
         }
@@ -251,7 +305,11 @@ public sealed class RekordboxSendViewModel : INotifyPropertyChanged, IDisposable
 
     private static string StepsFor(RekordboxSendResult result, RekordboxSendPlan plan)
     {
-        if (result.WroteDirectly || result.ImportList != plan.PlaylistName) return RekordboxImportHelp.TrackSteps(result.ImportFile!, result.ImportList!);
+        string newTracks = result.WroteDirectly && plan.Items.Any(i => i.IsNew)
+            ? "Open Rekordbox. If the new tracks have no waveform yet, select them, right-click → Analyze Track." : "";
+        if (result.ImportFile == null) return newTracks;
+        if (newTracks.Length > 0) newTracks += Environment.NewLine + Environment.NewLine + "Then, for ORBIT's beat grids:" + Environment.NewLine;
+        if (result.WroteDirectly || result.ImportList != plan.PlaylistName) return newTracks + RekordboxImportHelp.TrackSteps(result.ImportFile!, result.ImportList!);
         return RekordboxImportHelp.Steps(result.ImportFile!);
     }
 
@@ -263,7 +321,7 @@ public sealed class RekordboxSendViewModel : INotifyPropertyChanged, IDisposable
 
     private void Refresh()
     {
-        foreach (var name in new[] { nameof(IsChoosing), nameof(HasOwnCues), nameof(OwnCuesText), nameof(HasOthers), nameof(OthersText), nameof(OthersTip), nameof(Summary),
+        foreach (var name in new[] { nameof(IsChoosing), nameof(IsRekordboxOpen), nameof(RekordboxOpen), nameof(HasOwnCues), nameof(OwnCuesText), nameof(HasOthers), nameof(OthersText), nameof(OthersTip), nameof(Summary),
                      nameof(LeftOutText), nameof(LeftOutTip), nameof(HasLeftOut), nameof(RouteText), nameof(CanSend), nameof(SendLabel), nameof(CloseLabel) }) Raise(name);
         (SendCommand as AsyncRelayCommand)?.RaiseCanExecuteChanged();
     }

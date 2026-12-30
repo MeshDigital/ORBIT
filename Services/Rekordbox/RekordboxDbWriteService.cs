@@ -276,6 +276,10 @@ public sealed class RekordboxDbWriteService
             return RekordboxWriteReport.Fail($"Couldn't back up Rekordbox's library, so nothing was written: {ex.Message}", dryRun: false);
         }
 
+        // The backup takes a moment; Rekordbox may have been opened in the meantime.
+        if (RunningBlockers() is { Count: > 0 } opened)
+            return RekordboxWriteReport.Fail($"Rekordbox was opened while ORBIT made the backup ({string.Join(", ", opened)}). Nothing was written.", dryRun: false);
+
         var report = await RunAsync(plan, mode, dryRun: false, backup, ct, playlist).ConfigureAwait(false);
         if (!report.Success) return report;
 

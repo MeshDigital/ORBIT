@@ -198,7 +198,7 @@ public sealed class RekordboxSendServiceTests : IAsyncLifetime
         var a = await TrackAsync("a", 0.5, 0);
         var result = await _send.SendAsync(await _send.PlanAsync("Friday", new[] { a }), new RekordboxSendOptions(false, false));
         Assert.False(result.Success);
-        Assert.Contains("Close Rekordbox", result.Message);
+        Assert.Contains("Rekordbox is open", result.Message);
         Assert.Empty(_regenerated);
         Assert.False(Directory.Exists(Path.Combine(_dir, "backups")));
     }
@@ -287,6 +287,67 @@ public sealed class RekordboxSendServiceTests : IAsyncLifetime
         await again.LoadAsync();
         Assert.False(again.CanSend);
         Assert.Equal("1 track: nothing to change. The playlist is already the same.", again.Summary);
+    }
+
+    [Fact]
+    public async Task Window_WaitsForRekordboxToClose_ThenComparesAgain()
+    {
+        var a = await TrackAsync("a", 0, 0);
+        _running = new[] { "rekordbox", "rekordboxAgent" };
+        using var vm = new RekordboxSendViewModel(_send, "Friday", new[] { a }, NullLogger.Instance);
+        string shown = ""; // what the window's text shows
+        vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(vm.RekordboxOpen)) shown = vm.RekordboxOpen; };
+        await vm.LoadAsync();
+        Assert.Contains("Rekordbox is open", shown);
+        Assert.True(vm.IsRekordboxOpen);
+        Assert.False(vm.CanSend);
+
+        _running = new[] { "rekordboxAgent" };
+        await vm.CheckRekordboxAsync();
+        Assert.Contains("system tray", vm.RekordboxOpen);
+        Assert.False(vm.CanSend);
+
+        OwnCue(); // made in Rekordbox while the window was open
+        _running = Array.Empty<string>();
+        await vm.CheckRekordboxAsync();
+        Assert.True(vm.CanSend, vm.Problem);
+        Assert.True(vm.HasOwnCues); // seen, so it's asked about
+
+        _running = new[] { "rekordbox" }; // and opened again later
+        await vm.CheckRekordboxAsync();
+        Assert.False(vm.CanSend);
+    }
+
+    [Fact]
+    public async Task ChangedInRekordboxSinceTheComparison_NothingIsSent_AndItComparesAgain()
+    {
+        var a = await TrackAsync("a", 0, 0);
+        using var vm = new RekordboxSendViewModel(_send, null, new[] { a }, NullLogger.Instance);
+        await vm.LoadAsync();
+        OwnCue();
+        await vm.SendAsync();
+        Assert.False(vm.IsDone);
+        Assert.Contains("nothing was sent", vm.Problem);
+        Assert.Equal(1L, Scalar("SELECT count(*) FROM djmdCue WHERE ID = 'own'"));
+        Assert.True(vm.HasOwnCues);
+    }
+
+    [Fact]
+    public async Task RekordboxOpenedDuringTheBackup_NothingIsWritten()
+    {
+        var a = await TrackAsync("a", 0, 0);
+        var plan = await _send.PlanAsync(null, new[] { a });
+        _writer.RunningBlockers = () => Directory.Exists(Path.Combine(_dir, "backups")) ? new[] { "rekordbox" } : Array.Empty<string>();
+        var result = await _send.SendAsync(plan, new RekordboxSendOptions(false, false));
+        Assert.False(result.Success);
+        Assert.Contains("opened while", result.Message);
+        Assert.Equal(0L, Scalar("SELECT count(*) FROM djmdCue"));
+    }
+
+    private void OwnCue()
+    {
+        Execute("INSERT INTO djmdCue (ID, ContentID, InMsec, InFrame, OutMsec, Kind, Color, ColorTableIndex, ContentUUID, UUID, created_at, updated_at) VALUES ('own', 'id-a', 5000, 750, -1, 1, 255, 22, 'uuid-a', 'u', '2025-01-01', '2025-01-01')");
+        File.SetLastWriteTimeUtc(_db, DateTime.UtcNow.AddSeconds(5));
     }
 
     // ── Made-up music and library ────────────────────────────────────────

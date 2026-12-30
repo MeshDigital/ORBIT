@@ -65,6 +65,8 @@ public sealed record RekordboxSendPlan(string? PlaylistName, IReadOnlyList<Playl
     public bool PlaylistDiffers { get; init; }
     /// <summary>Rekordbox has several playlists of this name, so nothing says which one to change: it gets the tracks only.</summary>
     public bool PlaylistIsAmbiguous { get; init; }
+    /// <summary>When Rekordbox's library had last changed, as compared.</summary>
+    internal DateTime? ComparedAt { get; init; }
     /// <summary>Why Rekordbox's library couldn't be read; everything then goes through the import file.</summary>
     public string? ReadProblem { get; init; }
 }
@@ -72,7 +74,11 @@ public sealed record RekordboxSendPlan(string? PlaylistName, IReadOnlyList<Playl
 public sealed record RekordboxSendOptions(bool ReplaceOwnCues, bool RemoveOthersFromPlaylist);
 
 /// <param name="ImportFile">Set when Rekordbox still has to import something.</param>
-public sealed record RekordboxSendResult(bool Success, string Message, string? ImportFile = null, string? ImportList = null, bool WroteDirectly = false);
+public sealed record RekordboxSendResult(bool Success, string Message, string? ImportFile = null, string? ImportList = null, bool WroteDirectly = false)
+{
+    /// <summary>Nothing was sent: Rekordbox's library is no longer the one that was compared.</summary>
+    public bool IsOutdated { get; init; }
+}
 
 /// <summary>
 /// "Send to Rekordbox": compares a track or playlist with Rekordbox's library, lets the audio decide whose beat
@@ -121,6 +127,13 @@ public sealed class RekordboxSendService
     public bool CanWriteDirectly(RekordboxSendPlan plan) =>
         _writer.IsEnabled && _writer.IsAvailable && plan.ReadProblem is null && plan.Items.All(i => !i.IsNew || CanAddDirectly(i.Track.ResolvedFilePath));
 
+    /// <summary>Why direct writing has to wait: Rekordbox is open. Empty when it isn't.</summary>
+    public string RekordboxOpenText() => _writer.RunningBlockers() is { Count: > 0 } running ? OpenText(running) : "";
+
+    private static string OpenText(IReadOnlyList<string> running) => running.Contains("rekordbox", StringComparer.OrdinalIgnoreCase)
+        ? "Rekordbox is open. Close it first, and quit its icon in the system tray."
+        : "Rekordbox is still running in the background. Right-click its icon in the system tray and quit it.";
+
     // ─── Compare ─────────────────────────────────────────────────────────────
 
     /// <param name="playlistName">Null sends the tracks without a playlist.</param>
@@ -129,6 +142,7 @@ public sealed class RekordboxSendService
         IProgress<(int Done, int Total)>? progress = null, CancellationToken ct = default)
     {
         playlistName = string.IsNullOrWhiteSpace(playlistName) ? null : playlistName.Trim();
+        var comparedAt = _library.LastChange; // before reading: a change halfway counts as one
         var collectionRead = await _library.ReadCollectionAsync(ct).ConfigureAwait(false);
         var cueRead = collectionRead.Success ? await _library.ReadCuesAsync(ct).ConfigureAwait(false) : RekordboxReadResult.Fail(collectionRead.Message);
         string? problem = collectionRead.Success && cueRead.Success ? null : cueRead.Message;
@@ -205,6 +219,7 @@ public sealed class RekordboxSendService
         {
             LeftOut = leftOut,
             ReadProblem = problem,
+            ComparedAt = comparedAt,
             PlaylistExists = theirList != null,
             PlaylistIsAmbiguous = ambiguous,
             PlaylistDiffers = playlistName != null && !ambiguous && (theirList == null || !theirList.Tracks.SequenceEqual(ourIds.Select(id => id ?? ""))),
@@ -227,7 +242,10 @@ public sealed class RekordboxSendService
     {
         bool direct = CanWriteDirectly(plan);
         if (direct && _writer.RunningBlockers() is { Count: > 0 } running)
-            return new RekordboxSendResult(false, $"Close Rekordbox first ({string.Join(", ", running)} is running; also quit its agent in the system tray). Nothing was sent.");
+            return new RekordboxSendResult(false, $"{OpenText(running)} Nothing was sent.");
+        // Whatever was changed in Rekordbox since the comparison must not be overwritten unseen.
+        if (plan.ReadProblem is null && _library.LastChange != plan.ComparedAt)
+            return new RekordboxSendResult(false, "Rekordbox's library changed since it was compared. Nothing was sent.") { IsOutdated = true };
 
         var takeOver = plan.Items.Where(i => i.Grid == RekordboxGridChoice.Rekordbox && !i.GridIsUsers).ToList();
         if (takeOver.Count > 0)
