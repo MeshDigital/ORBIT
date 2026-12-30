@@ -161,6 +161,8 @@ public sealed class CueForgeStageViewModel : ReactiveObject, IMixLane, IDisposab
 
     // ── From one view to another ──────────────────────────────────────────
 
+    /// <summary>The other track is on its way: its lane takes the room, then it is loaded.</summary>
+    internal bool IsShowingOther => _showing != 0;
     private int _showing, _show;
     /// <summary>The one track that has the whole waveform area: -1 the first of the mix, 1 the second, 0 neither.</summary>
     public int Solo => _showing != 0 ? _showing : !_oneTrack ? 0 : EditsIncoming ? 1 : -1;
