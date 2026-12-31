@@ -1510,46 +1510,32 @@ public partial class DatabaseService
         
         var trackEntities = await context.PlaylistTracks
             .AsNoTracking()
+            .Include(t => t.TechnicalDetails)
+            .Include(t => t.AudioFeatures)
             .Where(t => trackIds.Contains(t.Id))
             .ToDictionaryAsync(t => t.Id); // Dictionary for O(1) lookup
-            
+
+        // Tracks queued from All tracks are in no playlist: their id is the library entry's.
+        var otherIds = trackIds.Where(id => !trackEntities.ContainsKey(id)).Distinct().ToList();
+        if (otherIds.Count > 0)
+            foreach (var row in await Repositories.TrackRepository.LoadAllTracksRowsAsync(context, otherIds))
+                trackEntities[row.Id] = row;
+
         var result = new List<(PlaylistTrack, bool)>();
-        
+
         foreach (var queueItem in queueItems)
         {
-            if (trackEntities.TryGetValue(queueItem.PlaylistTrackId, out var trackEntity))
-            {
-                var track = new PlaylistTrack
-                {
-                    Id = trackEntity.Id,
-                    PlaylistId = trackEntity.PlaylistId,
-                    Artist = trackEntity.Artist,
-                    Title = trackEntity.Title,
-                    Album = trackEntity.Album,
-                    TrackUniqueHash = trackEntity.TrackUniqueHash,
-                    Status = trackEntity.Status,
-                    ResolvedFilePath = trackEntity.ResolvedFilePath ?? "",
-                    TrackNumber = trackEntity.TrackNumber,
-                    Priority = trackEntity.Priority,
-                    SourcePlaylistId = trackEntity.SourcePlaylistId,
-                    SourcePlaylistName = trackEntity.SourcePlaylistName,
-                    AddedAt = trackEntity.AddedAt,
-                    SortOrder = trackEntity.SortOrder,
-                    SpotifyTrackId = trackEntity.SpotifyTrackId,
-                    AlbumArtUrl = trackEntity.AlbumArtUrl,
-                    ArtistImageUrl = trackEntity.ArtistImageUrl,
-                    Arousal = trackEntity.Arousal,
-                    IsDjTool = trackEntity.IsDjTool,
-                    IsLiked = trackEntity.IsLiked,
-                    // Without it a restored track plays without volume matching.
-                    Loudness = SLSKDONET.Services.AudioAnalysis.IntegratedLoudnessMeter.AsLufs(trackEntity.Loudness),
-                    // Map other fields as needed...
-                };
-                
-                result.Add((track, queueItem.IsCurrentTrack));
-            }
+            if (!trackEntities.TryGetValue(queueItem.PlaylistTrackId, out var trackEntity)) continue;
+
+            // The Library's own conversion. A copy of some fields here lost BPM, key, cues and length, so after a
+            // restart the same queue mixed differently.
+            var track = LibraryService.EntityToPlaylistTrack(trackEntity);
+            track.Priority = trackEntity.Priority;
+            track.Arousal = trackEntity.Arousal;
+            track.IsDjTool = trackEntity.IsDjTool;
+            result.Add((track, queueItem.IsCurrentTrack));
         }
-        
+
         return result;
 
     }
