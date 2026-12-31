@@ -564,12 +564,22 @@ static partial class AppSnapshots
         yield return ("export", new ExportPlaylistChoiceDialog("Friday DnB warm-up", tracks));
         yield return ("smart-playlist", new CreateSmartPlaylistDialog { DataContext = new CreateSmartPlaylistViewModel() });
         yield return ("smart-crate", new SmartCrateEditorDialog { DataContext = ActivatorUtilities.CreateInstance<SmartCrateEditorViewModel>(provider) });
-        yield return ("feedback", new FeedbackDialog(new FeedbackDialogViewModel(provider.GetRequiredService<FeedbackReportService>(), Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance, null)));
+        yield return ("feedback", new FeedbackDialog(new FeedbackDialogViewModel(provider.GetRequiredService<FeedbackReportService>(), Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance, null, DemoErrors())));
         yield return ("export-mix", new SLSKDONET.Views.Avalonia.Workstation.ExportDialog { DataContext = ActivatorUtilities.CreateInstance<SLSKDONET.ViewModels.Workstation.ExportDialogViewModel>(provider) });
         provider.GetRequiredService<RekordboxLibraryService>().DatabasePathOverride = Path.Combine(AppContext.BaseDirectory, "no-rekordbox", "master.db"); // never this computer's own
         yield return ("rekordbox-send", new RekordboxSendDialog { DataContext = new RekordboxSendViewModel(provider.GetRequiredService<RekordboxSendService>(), "Friday DnB warm-up", tracks, Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance) });
         yield return ("rekordbox-send-folder", new RekordboxSendDialog { DataContext = new RekordboxSendViewModel(provider.GetRequiredService<RekordboxSendService>(), DemoFolder(tracks), Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance) });
-        yield return ("errors", new ErrorStreamWindow());
+        yield return ("errors", new ErrorStreamWindow(DemoErrors()));
+        yield return ("errors-none", new ErrorStreamWindow(new ErrorLog()));
+    }
+
+    private static ErrorLog DemoErrors()
+    {
+        var log = new ErrorLog();
+        void Add(Exception ex) { try { throw ex; } catch (Exception thrown) { log.Add(new AggregateException(thrown), "Unobserved Task Exception", out _); } }
+        Add(new InvalidCastException("Specified cast is not valid."));
+        for (int i = 0; i < 3; i++) Add(new System.Net.Sockets.SocketException(10055));
+        return log;
     }
 
     private static RekordboxListNode DemoFolder(IReadOnlyList<PlaylistTrack> tracks) => RekordboxListNode.Folder("Summer sets", new[]

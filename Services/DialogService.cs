@@ -394,6 +394,8 @@ public class DialogService : IDialogService
                 return;
             }
 
+            if (!owner.IsVisible) owner.Show(); // from the error list while ORBIT is in the tray
+
             // Before the dialog opens, so the picture shows the problem rather than the dialog.
             var screenshot = CaptureWindowPng(owner);
             using var vm = new ViewModels.Diagnostics.FeedbackDialogViewModel(reports, logger, screenshot);
