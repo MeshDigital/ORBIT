@@ -59,6 +59,13 @@ public sealed class PlaylistDividersHeadlessTests
             {
                 Assert.DoesNotContain(await store.LoadAllPlaylistJobsAsync(), p => p.Id == line!.Id);
                 Assert.DoesNotContain(await store.GetHistoricalJobsAsync(), p => p.Id == line!.Id);
+                // Home reads the newest ones itself. A smart playlist has only rules, so it would be an empty card there too.
+                var rules = new PlaylistJob { Id = Guid.NewGuid(), SourceTitle = tag + " smart", SourceType = PlaylistJob.SmartSourceType, FolderId = folder.Id };
+                await store.SavePlaylistJobWithTracksAsync(rules);
+                made.Add(rules.Id);
+                var home = await s.Provider.GetRequiredService<DashboardService>().GetRecentPlaylistsAsync(1000);
+                Assert.Contains(home, p => p.Id == made[0]);
+                Assert.DoesNotContain(home, p => p.Id == line!.Id || p.Id == rules.Id);
             });
 
             // What goes to Rekordbox.
