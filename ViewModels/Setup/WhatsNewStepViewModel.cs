@@ -23,6 +23,7 @@ public sealed class WhatsNewStepViewModel : SetupStepViewModel
         new WhatsNewItem("Songs that could never download", "A ?, * or quotation mark in the artist or title made every attempt fail. That is fixed. Choose Retry all failed on the Downloads page to give those songs another go."),
         new WhatsNewItem("All your downloads in view", "The Downloads page shows every active track again, and says which ones are still waiting their turn to search."),
         new WhatsNewItem("When Soulseek limits you", "Soulseek doesn't say when it stops answering your searches. ORBIT now tests for it, warns you, slows down by itself and goes back to normal when it's over."),
+        new WhatsNewItem("Your queue, as you left it", "After a restart the queue keeps each track's tempo, key and cues, so Sync works straight away. Tracks you queued from All tracks no longer disappear."),
         new WhatsNewItem("Calmer errors, better reports", "An error is now a small notice in plain words instead of a window that jumps in front. Send feedback includes the errors of the last 7 days and leaves out IP addresses and your Soulseek name."),
     };
 }

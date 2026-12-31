@@ -649,8 +649,9 @@ static partial class AppSnapshots
         // A folder with lines between its playlists, as the sidebar and "Send to Rekordbox" show them.
         var sets = new PlaylistFolderEntity { Id = Guid.NewGuid(), Name = "Summer sets", CreatedAt = DateTime.UtcNow };
         db.Add(sets);
-        db.Projects.AddRange(new[] { ("House", PlaylistJob.DividerSourceType), ("Sunset terrace", "Manual"), ("Late night", "Manual"), ("", PlaylistJob.DividerSourceType), ("Closing", "Manual") }
-            .Select((l, i) => new PlaylistJobEntity { Id = Guid.NewGuid(), SourceTitle = l.Item1, SourceType = l.Item2, FolderId = sets.Id, ManualSortOrder = i, CreatedAt = DateTime.UtcNow }));
+        var inFolder = new[] { ("House", PlaylistJob.DividerSourceType, 0), ("Sunset terrace", "Manual", 21), ("Late night", "Manual", 14), ("", PlaylistJob.DividerSourceType, 0), ("Closing", "Manual", 12) }
+            .Select((l, i) => new PlaylistJobEntity { Id = Guid.NewGuid(), SourceTitle = l.Item1, SourceType = l.Item2, TotalTracks = l.Item3, FolderId = sets.Id, ManualSortOrder = i, CreatedAt = DateTime.UtcNow.AddDays(-12) }).ToList();
+        db.Projects.AddRange(inFolder);
         db.Projects.AddRange(lists);
         db.Projects.Add(new PlaylistJobEntity
         {
@@ -695,7 +696,7 @@ static partial class AppSnapshots
         }
 
         var offset = 0;
-        foreach (var list in lists)
+        foreach (var list in lists.Concat(inFolder.Where(l => l.TotalTracks > 0)))
         {
             for (int i = 0; i < list.TotalTracks; i++)
             {
