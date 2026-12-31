@@ -29,10 +29,10 @@ Older and pre-release builds (alpha/beta) live on the [releases page](https://gi
 ## What it actually does
 
 - **Cue Forge**: automatic cues on the intro, build, drops and outro, with rules per genre, plus hot cues, loops, beat grid and vocal parts. The new version (press **V2** on the page) puts a track and the mix into the next one together, so you can set a cue and hear straight away whether the two fit.
-- **Send to Rekordbox**: sends a track or playlist with its cues and beat grids. It compares with your Rekordbox library first, shows what will change, and listens to the music where the beat grids differ. You import one file, or turn on direct writing: Rekordbox must be closed, and ORBIT makes a backup first.
-- **Search and download**: ranks Soulseek results by how well they match, spots MP3s dressed up as FLAC, waits its turn in a busy person's queue, and shows *why* an offer was rejected.
+- **Send to Rekordbox**: sends a track, playlist, smart playlist or whole folder with its cues and beat grids. It compares with your Rekordbox library first, shows what will change, and listens to the music where the beat grids differ. You import one file, or turn on direct writing: Rekordbox must be closed, and ORBIT makes a backup first.
+- **Search and download**: ranks Soulseek results by how well they match, spots MP3s dressed up as FLAC, waits its turn in a busy person's queue, slows down when Soulseek stops answering, and shows *why* an offer was rejected.
 - **Player**: mixes a playlist by tempo, key and phrase, and shows both tracks sliding over each other. Sync button, full screen with lyrics and a visualiser, and a mini player.
-- **Library**: playlists in folders, ratings, smart playlists, duplicate detection, similar tracks, bulk tagging and renaming, and statistics.
+- **Library**: playlists in folders with dividers between them, ratings, smart playlists, duplicate detection, similar tracks, bulk tagging and renaming, and statistics.
 - **Analysis**: tempo, key, energy, loudness, genre, mood, vocals and song parts, on your own computer.
 - **Import**: Spotify, YouTube and SoundCloud playlists, pasted tracklists, M3U, CSV and text files. Check a playlist again later and get only the new tracks.
 - **Intake and Backup**: check the music on a USB drive before any of it joins your library, and back up your music, cues and database to an external disk.
@@ -45,14 +45,14 @@ It's under active development, so expect some rough edges — but the core loop 
 <table>
   <tr>
     <td width="50%"><img src="DOCS/screenshots/readme/cue-forge-mix.png" alt="Cue Forge: two tracks in one waveform, with volume curves and mix length"><br><b>Cue Forge, the mix</b>: both tracks in one waveform, with the volume and bass of each.</td>
-    <td width="50%"><img src="DOCS/screenshots/readme/send-to-rekordbox.png" alt="Send to Rekordbox: what will change for each track"><br><b>Send to Rekordbox</b>: what will change for each track, before anything does.</td>
+    <td width="50%"><img src="DOCS/screenshots/readme/send-to-rekordbox.png" alt="Send to Rekordbox: what will change for each track"><br><b>Send to Rekordbox</b>: a whole folder, with what will change before anything does.</td>
   </tr>
   <tr>
     <td width="50%"><img src="DOCS/screenshots/readme/mix.png" alt="Library with the player bar open during a mix"><br><b>Mixing</b>: the player bar opens up and shows the mix as it happens.</td>
     <td width="50%"><img src="DOCS/screenshots/readme/player.png" alt="Full-screen player with lyrics and queue"><br><b>Full-screen player</b>: lyrics that follow the song, and what is next.</td>
   </tr>
   <tr>
-    <td width="50%"><img src="DOCS/screenshots/readme/library.png" alt="Library with a track selected"><br><b>Library</b>: playlists, tempo, key and quality, with every detail of a track beside it.</td>
+    <td width="50%"><img src="DOCS/screenshots/readme/library.png" alt="Library with a track selected"><br><b>Library</b>: folders with dividers, tempo, key and quality, with every detail of a track beside it.</td>
     <td width="50%"><img src="DOCS/screenshots/readme/search.png" alt="Ranked Soulseek results"><br><b>Search</b>: ranked results, with each person's speed and queue.</td>
   </tr>
   <tr>
@@ -65,7 +65,7 @@ It's under active development, so expect some rough edges — but the core loop 
   </tr>
 </table>
 
-<sub>Screenshots of ORBIT 0.7.0 with a demo library.</sub>
+<sub>Screenshots of ORBIT 0.7 with a demo library.</sub>
 
 ---
 

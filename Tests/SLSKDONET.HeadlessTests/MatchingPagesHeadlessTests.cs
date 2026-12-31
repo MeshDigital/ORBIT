@@ -147,13 +147,20 @@ public sealed class MatchingPagesHeadlessTests
                 && b.Classes.Contains("track-row") && b.DataContext is PlaylistTrackViewModel { Title: "dropped" })) != null);
 
             // The real pointer, from the row to the bar.
-            var from = row!.TranslatePoint(new Point(row.Bounds.Width / 3, row.Bounds.Height / 2), s.Window)!.Value;
             var deck = s.Window.GetVisualDescendants().OfType<PlayerDeck>().First();
             var to = deck.TranslatePoint(new Point(deck.Bounds.Width / 3, deck.Bounds.Height / 2), s.Window)!.Value;
-            Until(s, () => // the pointer only finds what has been drawn
+            var (from, width, still) = (default(Point), 0.0, 0);
+            Until(s, () => // the pointer only finds what has been drawn, and the side panel can still make the row narrower
             {
                 AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-                return s.Window.InputHitTest(from) is Visual hit && hit.GetSelfAndVisualAncestors().Contains(row);
+                (still, width) = (row!.Bounds.Width == width ? still + 1 : 0, row.Bounds.Width);
+                if (still < 5) return false;
+                foreach (var part in new[] { 3.0, 4.0, 2.5, 2.0, 1.5 }) // a spot without a button: pressing one is not dragging the row
+                {
+                    from = row.TranslatePoint(new Point(width / part, row.Bounds.Height / 2), s.Window)!.Value;
+                    if (s.Window.InputHitTest(from) is Visual hit && hit.GetSelfAndVisualAncestors().TakeWhile(v => v != row).All(v => v is not Button) && hit.GetSelfAndVisualAncestors().Contains(row)) return true;
+                }
+                return false;
             });
             var seen = new System.Collections.Generic.List<string>(); // failed once on CI without saying where the drag stopped
             deck.AddHandler(DragDrop.DragOverEvent, (_, _) => seen.Add("over"), Avalonia.Interactivity.RoutingStrategies.Bubble, handledEventsToo: true);

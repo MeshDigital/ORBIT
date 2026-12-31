@@ -18,14 +18,12 @@ public sealed class WhatsNewStepViewModel : SetupStepViewModel
 
     public IReadOnlyList<WhatsNewItem> Items { get; } = new[]
     {
-        new WhatsNewItem("A new Cue Forge", "Open Cue Forge and press V2 at the top right. A track and the mix into the next one now share a page: set a cue and hear straight away whether the two fit. The mix is one waveform that splits in two when you edit. Press V2 again for the page you know."),
-        new WhatsNewItem("Every track checked once", "Good, next track in the new Cue Forge marks a track as checked and opens the next one that still needs a look. The page shows how many are left."),
-        new WhatsNewItem("Send to Rekordbox", "Right-click a track or playlist, or use the button in Cue Forge. ORBIT compares with your Rekordbox library, shows what will change, and sends cues, playlist and beat grids. Where the beat grids differ it listens to the music. Cues you set in Rekordbox stay unless you say otherwise."),
-        new WhatsNewItem("Straight into Rekordbox, if you want", "Normally you import one file in Rekordbox. Turn on Settings → Advanced → Rekordbox library write and ORBIT adds new tracks (on Windows), cues and playlists itself, after a backup. Rekordbox must be closed; ORBIT checks and waits."),
-        new WhatsNewItem("Loops that play in the mix", "Loop the outgoing track before or during a mix, for as many bars as you choose. The waveform shows where the loop starts, repeats and stops."),
-        new WhatsNewItem("Sync", "The Sync button in the player keeps the next tracks at the tempo that is playing and starts mixes where the beats meet. It is off until you press it."),
-        new WhatsNewItem("A smoother order", "If the tempos in your list jump around, ORBIT offers a better order when you press Mix. Your saved playlist stays as it is. Afterwards each track glides back to its own tempo. Settings → Playback has the choice."),
-        new WhatsNewItem("Better beats, drops and genres", "Beat grids that were half a beat off are corrected, both drops land on the bass swap, and genres are worked out better."),
-        new WhatsNewItem("One waveform, always moving", "Every player view shows one waveform, and the play line keeps moving wherever you look. Listening in Cue Forge pauses the player and has its own line."),
+        new WhatsNewItem("Whole folders to Rekordbox", "Right-click a folder in the Library and choose Send to Rekordbox. All its playlists go over in one go, in the same order, after an overview of what will change. Smart playlists can be sent too, and they open in Cue Forge."),
+        new WhatsNewItem("Dividers in the Library", "Right-click a playlist and choose Add divider below to put a line between sets or genres, with a name if you like. In Rekordbox a divider becomes an empty playlist with a line as its name."),
+        new WhatsNewItem("Songs that could never download", "A ?, * or quotation mark in the artist or title made every attempt fail. That is fixed. Choose Retry all failed on the Downloads page to give those songs another go."),
+        new WhatsNewItem("All your downloads in view", "The Downloads page shows every active track again, and says which ones are still waiting their turn to search."),
+        new WhatsNewItem("When Soulseek limits you", "Soulseek doesn't say when it stops answering your searches. ORBIT now tests for it, warns you, slows down by itself and goes back to normal when it's over."),
+        new WhatsNewItem("Your queue, as you left it", "After a restart the queue keeps each track's tempo, key and cues, so Sync works straight away. Tracks you queued from All tracks no longer disappear."),
+        new WhatsNewItem("Calmer errors, better reports", "An error is now a small notice in plain words instead of a window that jumps in front. Send feedback includes the errors of the last 7 days and leaves out IP addresses and your Soulseek name."),
     };
 }
