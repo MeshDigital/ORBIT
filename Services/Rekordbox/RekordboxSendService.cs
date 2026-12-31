@@ -101,6 +101,9 @@ public sealed class RekordboxSendService
     /// <summary>Under this "file" the cue-sync table remembers what ORBIT last sent to Rekordbox's library.</summary>
     internal const string SnapshotKey = "rekordbox-library";
 
+    /// <summary>How an entry of <see cref="RekordboxSendPlan.LeftOut"/> without a usable file ends.</summary>
+    internal const string NoFile = ": no file";
+
     private readonly ILogger<RekordboxSendService> _logger;
     private readonly IDbContextFactory<AppDbContext> _dbFactory;
     private readonly RekordboxLibraryService _library;
@@ -190,7 +193,7 @@ public sealed class RekordboxSendService
         var entries = new List<PlaylistTrack>();
         foreach (var track in tracks)
         {
-            if (string.IsNullOrWhiteSpace(track.ResolvedFilePath) || !File.Exists(track.ResolvedFilePath)) leftOut.Add($"{LabelOf(track)}: no file");
+            if (string.IsNullOrWhiteSpace(track.ResolvedFilePath) || !File.Exists(track.ResolvedFilePath)) leftOut.Add(LabelOf(track) + NoFile);
             else if (collection.IsAmbiguous(track.ResolvedFilePath)) leftOut.Add($"{LabelOf(track)}: twice in Rekordbox's collection");
             else entries.Add(track);
         }

@@ -44,14 +44,19 @@ public sealed class RekordboxSendDialogHeadlessTests
 
             Assert.True(vm.IsChoosing, vm.Problem);
             Assert.Single(dialog.FindControl<ListBox>("TrackList")!.GetVisualDescendants().OfType<ListBoxItem>());
-            Assert.Equal("1 entry can't be sent", vm.LeftOutText);
+            Assert.Equal("Not sent: 1 track not downloaded yet, or the file is gone", vm.LeftOutText);
             var button = dialog.FindControl<Button>("SendButton")!;
             Assert.Equal("Make import file", button.Content);
             Assert.True(button.IsEffectivelyEnabled);
 
+            var whileSending = new List<string>();
+            vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(vm.LeftOutText) && vm.IsBusy) whileSending.Add(vm.LeftOutText); };
             button.Command!.Execute(null);
             Wait(() => vm.IsDone || vm.HasProblem);
             Assert.True(vm.IsDone, vm.Problem);
+            Assert.NotEmpty(whileSending);
+            Assert.All(whileSending, text => Assert.Equal("", text)); // "can't be sent" above a busy window looked like a failure
+            Assert.StartsWith("Left out: 1 track", dialog.FindControl<TextBlock>("LeftOutText")!.Text);
             Assert.True(File.Exists(send.ImportFilePath));
             Assert.Contains(send.ImportFilePath, dialog.FindControl<SelectableTextBlock>("StepsText")!.Text);
             Assert.False(button.IsVisible);

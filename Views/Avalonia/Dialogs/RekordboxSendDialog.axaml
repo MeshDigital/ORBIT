@@ -17,7 +17,7 @@
         <StackPanel Spacing="4" Margin="0,0,0,16">
             <TextBlock Classes="h2" Text="{Binding Heading}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Heading}"/>
             <TextBlock x:Name="SummaryText" Classes="body" Text="{Binding Summary}" ToolTip.Tip="{Binding SummaryTip}" TextWrapping="Wrap" IsVisible="{Binding IsChoosing}"/>
-            <TextBlock Classes="caption warning" Text="{Binding LeftOutText}" ToolTip.Tip="{Binding LeftOutTip}" IsVisible="{Binding HasLeftOut}" HorizontalAlignment="Left"/>
+            <TextBlock x:Name="LeftOutText" Classes="caption" Text="{Binding LeftOutText}" TextWrapping="Wrap" ToolTip.Tip="{Binding LeftOutTip}" IsVisible="{Binding HasLeftOut}" HorizontalAlignment="Left"/>
         </StackPanel>
 
         <!-- Busy: reading, listening or sending -->

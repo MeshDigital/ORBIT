@@ -248,7 +248,19 @@ public sealed class RekordboxSendViewModel : INotifyPropertyChanged, IDisposable
         .Where(c => c.Kind is RekordboxListKind.Playlist or RekordboxListKind.Divider)
         .Select(c => $"{c.Name}: {(c.Created ? "new" : c.Deleted ? "goes" : c.Moved ? "moves into the folder" : c.Renamed ? "new name" : c.TracksChanged ? "changes" : c.Touched ? "other place" : "stays as it is")}").Take(40));
 
-    public string LeftOutText => _plan is not { LeftOut.Count: > 0 } ? "" : $"{CountFormat.Of(_plan.LeftOut.Count, "entry", "entries")} can't be sent";
+    /// <summary>What stays behind and why. Not while sending: under "Sending…" it reads as if that went wrong.</summary>
+    public string LeftOutText
+    {
+        get
+        {
+            if (IsBusy || _plan is not { LeftOut.Count: > 0 }) return "";
+            int noFile = _plan.LeftOut.Count(l => l.EndsWith(RekordboxSendService.NoFile, StringComparison.Ordinal)), twice = _plan.LeftOut.Count - noFile;
+            var parts = new List<string>();
+            if (noFile > 0) parts.Add($"{CountFormat.Of(noFile, "track")} not downloaded yet, or the file is gone");
+            if (twice > 0) parts.Add($"{CountFormat.Of(twice, "track")} twice in Rekordbox's collection");
+            return $"{(IsDone ? "Left out" : "Not sent")}: {string.Join("; ", parts)}";
+        }
+    }
     public string LeftOutTip => string.Join(Environment.NewLine, (_plan?.LeftOut ?? Array.Empty<string>()).Take(20));
     public bool HasLeftOut => LeftOutText.Length > 0;
 
@@ -309,7 +321,7 @@ public sealed class RekordboxSendViewModel : INotifyPropertyChanged, IDisposable
     {
         if (!CanSend) return;
         Problem = "";
-        (Status, Progress) = ("Sending…", 0);
+        (Status, Progress) = (Direct ? "Backing up and sending. A big folder can take a minute…" : "Making the import file…", 0);
         IsBusy = true;
         try
         {
