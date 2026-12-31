@@ -72,7 +72,9 @@ public static class FirstRunDetector
     //      plus what master gained since: one-tempo mixes, waiting in peers' queues, upload limits, Library freezes fixed,
     //      the Soulseek connection check.
     // 27 = v0.7.0: Cue Forge V2, Send to Rekordbox, loops in a mix, the Sync button, a smoother order at Mix start.
-    public const int CurrentSetupVersion = 27;
+    // 28 = v0.7.1: folders, dividers and smart playlists to Rekordbox, downloads that were hidden or could never
+    //      start, the Soulseek limit warning, a calmer error list and a better feedback report.
+    public const int CurrentSetupVersion = 28;
 
     /// <param name="fallbackDownloadDirectory">
     /// The folder ORBIT fills in when config.ini has none (<see cref="Configuration.AppConfig.FallbackDownloadDirectory"/>).

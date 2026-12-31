@@ -29,7 +29,7 @@ Older and pre-release builds (alpha/beta) live on the [releases page](https://gi
 ## What it actually does
 
 - **Cue Forge**: automatic cues on the intro, build, drops and outro, with rules per genre, plus hot cues, loops, beat grid and vocal parts. The new version (press **V2** on the page) puts a track and the mix into the next one together, so you can set a cue and hear straight away whether the two fit.
-- **Send to Rekordbox**: sends a track or playlist with its cues and beat grids. It compares with your Rekordbox library first, shows what will change, and listens to the music where the beat grids differ. You import one file, or turn on direct writing: Rekordbox must be closed, and ORBIT makes a backup first.
+- **Send to Rekordbox**: sends a track, playlist or whole folder with its cues and beat grids. It compares with your Rekordbox library first, shows what will change, and listens to the music where the beat grids differ. You import one file, or turn on direct writing: Rekordbox must be closed, and ORBIT makes a backup first.
 - **Search and download**: ranks Soulseek results by how well they match, spots MP3s dressed up as FLAC, waits its turn in a busy person's queue, and shows *why* an offer was rejected.
 - **Player**: mixes a playlist by tempo, key and phrase, and shows both tracks sliding over each other. Sync button, full screen with lyrics and a visualiser, and a mini player.
 - **Library**: playlists in folders, ratings, smart playlists, duplicate detection, similar tracks, bulk tagging and renaming, and statistics.
