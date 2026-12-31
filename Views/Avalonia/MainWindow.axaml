@@ -390,8 +390,16 @@
                     </StackPanel>
                     <Rectangle Classes="sep"/>
                     <Button Classes="icon" Command="{Binding SendFeedbackCommand}"
-                            ToolTip.Tip="Send feedback: screenshot + recent log as a zip (Ctrl+Shift+F)">
-                        <PathIcon Data="{StaticResource icon_feedback}"/>
+                            ToolTip.Tip="Send feedback, or report an error (Ctrl+Shift+F)">
+                        <Panel>
+                            <PathIcon Data="{StaticResource icon_feedback}"/>
+                            <Border Classes="badge" x:Name="UnseenErrorsBadge"
+                                    IsVisible="{Binding ErrorLog.Unseen}"
+                                    HorizontalAlignment="Right" VerticalAlignment="Top"
+                                    Margin="0,-8,-10,0">
+                                <TextBlock Text="{Binding ErrorLog.Unseen}"/>
+                            </Border>
+                        </Panel>
                     </Button>
                     <Button Classes="icon" Command="{Binding Sidebar.OpenNotificationsCommand}"
                             ToolTip.Tip="Notifications — downloads, messages, room replies">
